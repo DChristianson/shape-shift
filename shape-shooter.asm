@@ -52,8 +52,12 @@ BROWN = $21
 SCANLINES = 262
 #endif
 
-
+MIN_PLAYER_X = 5
+MAX_PLAYER_X = 140
 AUDIO_VOLUME = 8
+SHAPE_ROT_MAX = 6 << 2
+SHAPE_ROT_MID = 3 << 2
+NUM_COLUMNS = 5
 
 ; ----------------------------------
 ; vars
@@ -63,9 +67,44 @@ AUDIO_VOLUME = 8
     ORG $80
 
 frame       ds 1
-player_x    ds 1
-shape_rot   ds 1
 
+jx_player_input ds 1 ; copy of controller position read from INPT4 | SWCHA
+player_input    ds 1 ; debounced input
+
+jx_move_addr ds 2
+jx_fire_addr ds 2
+
+player_x      ds 1
+shape_rot_dir ds 1
+shape_rot     ds 1
+
+grid ds NUM_COLUMNS
+
+grid_gfx
+grid_gfx_0 ds 5
+grid_gfx_1 ds 5
+grid_gfx_2 ds 5
+grid_gfx_3 ds 5
+grid_gfx_4 ds 5
+
+CODE_RAM = .
+
+    ORG CODE_RAM
+
+grid_draw_line ds __grid_draw_line_code_size
+grid_draw_col_0 = grid_draw_line + __grid_draw_col_0_offset
+grid_draw_col_1 = grid_draw_line + __grid_draw_col_1_offset
+grid_draw_col_2 = grid_draw_line + __grid_draw_col_2_offset
+grid_draw_col_3 = grid_draw_line + __grid_draw_col_3_offset
+grid_draw_col_4 = grid_draw_line + __grid_draw_col_4_offset
+
+    ORG CODE_RAM
+
+grid_rotate_row ds __grid_rotate_row_code_size
+grid_rotate_row_copy_addr = grid_rotate_row + __grid_rotate_row_copy_offset
+grid_rotate_row_dec_addr = grid_rotate_row + __grid_rotate_row_dec_offset
+
+tmp_grid_copy ds NUM_COLUMNS
 
 ; ----------------------------------
 ; code
@@ -73,12 +112,25 @@ shape_rot   ds 1
   SEG
     ORG $F000
 
-
 Reset
 CleanStart
     ; do the clean start macro
             CLEAN_START
 
+            lda #80
+            sta player_x
+            jsr copy_shape
+            jsr load_gfx
+
+            ; setup input
+            lda #<jx_game_move
+            sta jx_move_addr
+            lda #>jx_game_move
+            sta jx_move_addr+1
+            lda #<jx_game_fire
+            sta jx_fire_addr
+            lda #>jx_game_fire
+            sta jx_fire_addr+1
 
 newFrame
 
@@ -112,43 +164,89 @@ newFrame
             jmp CleanStart
 _end_switches
 
+            inc frame
 
-; ;; input
-;             lda SWCHA
-;             rol
-;             bcs _input6
-; _right
-;             inc player_x
-;             jmp _input5
-; _input6
-;             rol
-;             bcs _input5
-; _left
-;             dec player_x
-; _input5
-;             rol
-;             bcs _input4
-; _down       
-;             dec shape_rot
-;             jmp _input_end
-; _input4
-;             rol
-;             bcs _input_end
-; _up
-;             inc shape_rot
-; _input_end
-            inc shape_rot
+;; input
+jx_update
+            lda SWCHA
+            lsr
+            lsr
+            lsr
+            lsr
+_jx_update_loop
+            sta jx_player_input
+            lda #$80
+            and INPT4
+            ora jx_player_input
+            sta jx_player_input
+            bmi jx_on_press_fire_return
+            eor player_input ; debounce
+            bpl jx_on_press_fire_return
+            jmp (jx_fire_addr)
+jx_on_press_fire_return
+            lda jx_player_input
+            and #$0f
+            eor #$0f
+            and player_input ; debounce
+            beq jx_on_move_return
+            jmp (jx_move_addr)
+jx_on_move_return
+            lda jx_player_input
+            sta player_input
 
-
-;;
-            ldx #4
-_resp_all_loop
-            lda OBJ_Y,x
-            jsr resp_obj
+jx_game_player_move_lr
+            lda player_input
+            lsr
+            lsr
+            lsr
+            bcs ._jx_game_skip_left
             dex
-            bpl _resp_all_loop
-            sta WSYNC
-            sta HMOVE
+._jx_game_skip_left
+            lsr
+            bcs ._jx_game_skip_right
+            inx
+._jx_game_skip_right
+            txa
+            clc
+            adc player_x
+            cmp #MIN_PLAYER_X
+            bcs ._jx_game_move_check_right
+            lda #MIN_PLAYER_X
+._jx_game_move_check_right
+            cmp #MAX_PLAYER_X
+            bcc ._jx_game_move_save
+            lda #MAX_PLAYER_X
+._jx_game_move_save
+            sta player_x
+
+;; board rotation
+            lda shape_rot_dir
+            beq ._skip_shape_rot
+            clc
+            adc shape_rot
+            beq ._shape_rot_lock
+            bpl ._shape_rot_max_skip
+            lda #SHAPE_ROT_MAX
+._shape_rot_max_skip
+            cmp #(SHAPE_ROT_MAX+1)
+            bcc ._shape_rot_save
+            lda #0
+._shape_rot_lock
+            sta shape_rot_dir
+._shape_rot_save
+            sta shape_rot
+            bit shape_rot_dir
+            bpl ._shape_rot_flip_cc
+            clc
+            adc #1
+._shape_rot_flip_cc
+            cmp #(SHAPE_ROT_MID)
+            bne ._skip_shape_rot
+            jsr rotate_grid
+            jsr load_gfx
+._skip_shape_rot
+
+;; board colors
             lda #$0f
             sta COLUP0
             sta COLUP1
@@ -157,12 +255,15 @@ _resp_all_loop
             sta NUSIZ0
             sta NUSIZ1
             sta CTRLPF
-            lda shape_rot 
-            sta HMP0
-            sta HMP1
-            sta HMM0
-            sta HMM1
-            sta HMBL
+
+; setup board
+            jsr draw_line_copy 
+;             lda frame
+;             ldx #4
+; .grid_update_loop
+;             sta grid_cols,x
+;             dex
+;             bpl .grid_update_loop
 
 ;;;
 
@@ -175,28 +276,30 @@ waitOnVBlank
             stx VBLANK
             
 
-            ldx #20
+            ldx #5
 _header_loop
             sta WSYNC
             dex
             bpl _header_loop
 
-            ldy #4
-_margin_loop
-            lda #$ff
-            jsr enable_all
-            ldx #12
-_row_loop
-            sta WSYNC
-            dex
-            bpl _row_loop
-            lda #$00
-            jsr enable_all
-            sta WSYNC
-            sta HMOVE
-            sta WSYNC
-            dey
-            bpl _margin_loop
+
+            lda shape_rot
+            lsr
+            lsr
+            tax
+            lda DRAW_TABLE_HI,x
+            pha
+            lda DRAW_TABLE_LO,x
+            pha
+            rts
+draw_return
+            lda #0
+            sta GRP0
+            sta GRP1
+            sta ENAM0
+            sta ENAM1
+            sta ENABL
+
 
             ldx #20
 _mid_loop
@@ -204,7 +307,7 @@ _mid_loop
             dex
             bpl _mid_loop
 
-            ldx #1
+            ldx #0
             lda player_x
             jsr resp_obj
             sta WSYNC
@@ -219,7 +322,7 @@ _player_loop
 
 
 
-            ldx #20
+            ldx #10
 _footer_loop
             sta WSYNC
             dex
@@ -235,14 +338,25 @@ waitOnOverscan
             jmp newFrame
 
 
-enable_all
-            ldx #4
-_enable_loop
-            sta GRP0,x
-            dex 
-            bpl _enable_loop
-            rts
+jx_game_fire
+            ; HANDLE shooting
+            jmp jx_on_press_fire_return
 
+jx_game_move
+            ldx #0
+            lsr 
+            bcc ._jx_game_skip_up
+            lda #1
+            bcs .jx_game_rot_board
+._jx_game_skip_up
+            lsr 
+            bcc ._jx_game_skip_down
+            lda #-1
+.jx_game_rot_board
+            sta shape_rot_dir
+            jmp jx_on_move_return
+._jx_game_skip_down
+            jmp jx_on_move_return
 
 resp_obj
             sta WSYNC               ;-- --
@@ -255,6 +369,10 @@ _resp_obj_loop
             sta HMP0,x              ;4  16
             sta RESP0,x             ;4  20    
             rts
+
+    include "_board.asm"
+    include "_board_data.asm"
+    include "_shapes.asm"
 
    ORG $FF00
     
