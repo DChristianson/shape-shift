@@ -1,0 +1,33 @@
+
+DONE
+ - board can rotate
+ - player can move
+ALPHA
+ - shooting mechanic
+    - identify "exposed" pieces in a column
+    - player beams or missiles can hit exposed pieces
+    - fire button activates beam
+MVP
+ - sound
+ - start and end
+ - score
+ - visual
+  - display target shape
+ - gameplay
+  - detect target shape completion
+  - detect target shape fail
+  - grid moves downwards
+  - difficulty levels
+ - shapes
+  - 1k of shapes
+ - sprinkles
+  - colors
+STRETCH
+ - gameplay
+  - shoot during rotation
+  - aim and shoot at angles
+  - mini shapes
+ - sprinkles
+  - grid parts wobble and move
+  - particle effects when 
+  - intro out
