@@ -55,7 +55,7 @@ SCANLINES = 262
 MIN_PLAYER_X = 5
 MAX_PLAYER_X = 140
 AUDIO_VOLUME = 8
-SHAPE_ROT_MAX = 6 << 2
+SHAPE_ROT_MAX = 5 << 2
 SHAPE_ROT_MID = 3 << 2
 NUM_COLUMNS = 5
 
@@ -88,6 +88,18 @@ grid_gfx_3 ds 5
 grid_gfx_4 ds 5
 
 CODE_RAM = .
+
+    ORG CODE_RAM
+
+blit_rows_count ds 1
+blit_count ds 1
+
+blit_0 ds 5
+blit_1 ds 5
+blit_2 ds 5
+blit_3 ds 5
+blit_4 ds 5
+blit_5 ds 5
 
     ORG CODE_RAM
 
@@ -257,7 +269,13 @@ jx_game_player_move_lr
             sta CTRLPF
 
 ; setup board
+            lda shape_rot
+            and #$fc
+            bne ._board_spinning
+            jmp setup_blit
+._board_spinning
             jsr draw_line_copy 
+setup_gfx_return
 ;             lda frame
 ;             ldx #4
 ; .grid_update_loop

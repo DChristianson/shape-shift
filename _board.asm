@@ -164,37 +164,120 @@ __grid_draw_line_code_size = . - __grid_draw_line_code
         ENDM
 
 DRAW_TABLE_LO
-    byte <(DRAW_BOARD_0-1)
+    byte <(DRAW_BOARD_X-1)
     byte <(DRAW_BOARD_15-1)
     byte <(DRAW_BOARD_30-1)
     byte <(DRAW_BOARD_45-1)
     byte <(DRAW_BOARD_60-1)
     byte <(DRAW_BOARD_75-1)
-    byte <(DRAW_BOARD_0-1)
-    byte <(DRAW_BOARD_15-1)
-    byte <(DRAW_BOARD_30-1)
-    byte <(DRAW_BOARD_45-1)
-    byte <(DRAW_BOARD_60-1)
-    byte <(DRAW_BOARD_75-1)
-    byte <(DRAW_BOARD_0-1)
-    byte <(DRAW_BOARD_0-1)
-    byte <(DRAW_BOARD_0-1)
-    byte <(DRAW_BOARD_0-1)
 DRAW_TABLE_HI
-    byte >(DRAW_BOARD_0-1)  ; 63 - 111 48 +4-5 (43-44)  
+    byte >(DRAW_BOARD_X-1)  ; 63 - 111 48 +4-5 (43-44)  
     byte >(DRAW_BOARD_15-1) ; 63 - 116 53 +1-2 (51-52) +5 +8  -3
     byte >(DRAW_BOARD_30-1)
     byte >(DRAW_BOARD_45-1)
     byte >(DRAW_BOARD_60-1)
     byte >(DRAW_BOARD_75-1)
-    byte >(DRAW_BOARD_0-1)
-    byte >(DRAW_BOARD_15-1)
-    byte >(DRAW_BOARD_30-1)
-    byte >(DRAW_BOARD_45-1) ; 63 - 124 61 +5-6 (55-56) +12 +11 -1
-    byte >(DRAW_BOARD_60-1)
-    byte >(DRAW_BOARD_75-1)
-    byte >(DRAW_BOARD_0-1)
-    byte >(DRAW_BOARD_0-1)
-    byte >(DRAW_BOARD_0-1)
-    byte >(DRAW_BOARD_0-1)
 
+BLIT_COLUMNS_LO
+    byte %11111111
+    byte %01111111
+    byte %00111111
+    byte %00011111
+    byte %00001111
+
+setup_blit
+        ldy #0
+        ldx #NUM_COLUMNS
+.blit_init_loop
+        dex
+        sty blit_0,x
+        bne .blit_init_loop
+.blit_outer_loop
+        txa
+        clc
+        adc #NUM_COLUMNS
+        sta blit_count
+.blit_inner_loop
+        lda BLIT_COLUMNS_LO,y
+        and grid_gfx,x
+        ora blit_0,x
+        sta blit_0,x
+        lda BLIT_COLUMNS_LO,y
+        eor #$ff
+        and grid_gfx,x
+        sta blit_1,x
+        inx
+        cpx blit_count
+        bne .blit_inner_loop
+        iny
+        cpy #NUM_COLUMNS
+        bne .blit_outer_loop
+        jmp setup_gfx_return     
+    
+
+DRAW_BOARD_X
+        SET_X 0, -22
+        SET_X 1, -14
+        sta WSYNC
+        sta HMOVE
+        sta WSYNC
+        sta HMCLR
+        lda #3
+        sta NUSIZ0
+        sta NUSIZ1
+        sta VDELP0
+        sta VDELP1
+
+        SKIP_LINES 22
+
+        ldx #0
+.draw_board_rows_loop
+        stx blit_rows_count
+        lda #14
+        sta blit_count
+.draw_board_blit_loop
+        ldx blit_rows_count         ;3    3
+        lda blit_0,x                ;4    7
+        sta WSYNC                   ;----
+        SLEEP 2
+        sta GRP0                    ;3    3
+        lda blit_1,x              ;4    7
+        sta GRP1                    ;3   10
+        lda blit_2,x              ;4   14
+        sta GRP0                    ;3   17
+        ldy blit_3,x              ;4   21
+        lda blit_5,x              ;4   25
+        pha                         ;3   28
+        lda blit_4,x              ;4   32   
+        tax                         ;2   34
+        pla                         ;4   38
+
+        sty GRP1                    ;3   41
+        stx GRP0                    ;3   33
+        sta GRP1                    ;3   36
+        sta GRP0                    ;3   39
+        dec blit_count              ;5   44
+        bpl .draw_board_blit_loop   ;2*  46
+        sta WSYNC
+        lda #0
+        sta GRP0                    ;3   33
+        sta GRP1                    ;3   36
+        sta GRP0                    ;3   39
+        sta WSYNC
+        sta WSYNC
+        ldx blit_rows_count         ;5   51
+        inx
+        cpx #NUM_COLUMNS
+        bne .draw_board_rows_loop   ;2*  53
+        
+
+
+        lda #0
+        sta NUSIZ0
+        sta NUSIZ1
+        sta VDELP0
+        sta VDELP1
+        sta GRP0
+        sta GRP1
+        SKIP_LINES 19
+        DRAW_RETURN
