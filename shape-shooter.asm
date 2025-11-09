@@ -84,8 +84,23 @@ shape_rot     ds 1
 target_row    ds 1
 target_col    ds 1
 target_shape  ds NUM_COLUMNS
+target_match  ds 4
 
 grid ds NUM_COLUMNS
+
+grid_copy
+grid_copy_0 ds 1
+grid_copy_1 ds 1
+grid_copy_2 ds 1
+grid_copy_3 ds 1
+grid_copy_4 ds 1
+
+grid_test
+grid_test_0 ds 1
+grid_test_1 ds 1
+grid_test_2 ds 1
+grid_test_3 ds 1
+grid_test_4 ds 1
 
 grid_gfx
 grid_gfx_0 ds NUM_COLUMNS
@@ -117,13 +132,6 @@ grid_draw_col_2 = grid_draw_line + __grid_draw_col_2_offset
 grid_draw_col_3 = grid_draw_line + __grid_draw_col_3_offset
 grid_draw_col_4 = grid_draw_line + __grid_draw_col_4_offset
 
-    ORG CODE_RAM
-
-grid_rotate_row ds __grid_rotate_row_code_size
-grid_rotate_row_copy_addr = grid_rotate_row + __grid_rotate_row_copy_offset
-grid_rotate_row_dec_addr = grid_rotate_row + __grid_rotate_row_dec_offset
-
-tmp_grid_copy ds NUM_COLUMNS
 
 ; ----------------------------------
 ; code
@@ -140,6 +148,7 @@ CleanStart
             sta player_x
             lda #0
             jsr load_shape
+            jsr test_grid_copy
             jsr load_gfx
 
             ; setup input
@@ -245,6 +254,37 @@ jx_game_player_move_lr
 ._jx_game_move_save
             sta player_x
 
+
+;; test 
+            ; check grid match
+            jsr test_grid_match
+            tay
+            lda frame
+            and #$03
+            tax
+            sty target_match,x
+            ; check for win condition
+            ; check for fail condition
+            ldx #3
+.test_game_end_loop
+            lda target_match,x
+            beq .test_game_win
+            bpl .test_game_continue
+            dex
+            bpl .test_game_end_loop
+.test_game_fail
+            lda #RED
+            byte #$2c
+.test_game_win
+            lda #GREEN
+            byte #$2c
+.test_game_continue
+            lda #$0f
+            ;; board colors
+            sta COLUP0
+            sta COLUP1
+            sta COLUPF
+
 ;; board rotation
             lda shape_rot_dir
             beq ._skip_shape_rot
@@ -287,20 +327,19 @@ jx_game_player_move_lr
             tax
             lda grid,x
             beq ._skip_target_row_calc
+            lsr
+            lsr
+            lsr
             ldy #NUM_COLUMNS
 ._target_row_calc_loop
             dey
             bmi ._skip_target_row_calc
-            asl
+            lsr
             bcc ._target_row_calc_loop
 ._skip_target_row_calc
             sty target_row
 
-;; board colors
-            lda #$0f
-            sta COLUP0
-            sta COLUP1
-            sta COLUPF
+; board sizing
             lda #$30
             sta NUSIZ0
             sta NUSIZ1
@@ -420,8 +459,16 @@ jx_game_fire
             lda GRID_BITS,y
             and grid,x
             sta grid,x
-            jsr load_gfx
+            ; update graphics
+            txa
+            asl
+            asl
+            clc
+            adc target_col
+            adc target_row
+            tax
             lda #0
+            sta grid_gfx,x
             sta player_fire
 .game_fire_return
             jmp jx_on_press_fire_return

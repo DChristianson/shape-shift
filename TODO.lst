@@ -8,22 +8,33 @@ DONE
     - fire button activates beam
  - visual 1
   - display target shape
-MVP
  - gameplay 1
   - detect target shape completion
   - detect target shape fail
-  - score
- - modes
-  - title screen
-  - new game
+MVP
+ - gameplay 1
+  - target shape changes / restores as win/fail
+  - target completed counter
+  - timer
+ - visual 1
+  - beam effect
+  - colors of grid vs player
+  - visual of timer
+ - glitches 
+  - does fail color glitch
+  - is xpos of fail less somehow or is that an artifact
+ - shapes
+  - 1k of shapes
+ - transitions
   - play
   - success
   - fail
   - new shape
+  - attract screen
+  - new game
   - game over
  - sprinkles
-  - beam effect
-  - colors of grid
+  - visual of target shape shifts
   - refhraktor style beam charge
  - sounds
     - attract song
@@ -32,18 +43,10 @@ MVP
     - beam sounds
     - end song
  - complications
-  - timer
   - grid moves downwards
   - grid shifts side to side?
   - grids can regrow parts
   - categorize shape difficulty
- - shapes
-  - shapes change
-  - 1k of shapes
- - sprinkles
-  - beam effect
-  - colors of grid
-  - refhraktor style beam charge
 STRETCH
  - gameplay
   - shoot during rotation

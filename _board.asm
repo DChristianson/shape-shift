@@ -48,72 +48,98 @@ refill_grid
             bpl .refill_grid_loop  
             rts
 
-__grid_rotate_row_code
-            ldy #NUM_COLUMNS-1
-._grid_rotate_row_inner_loop
-            asl grid,x
-__grid_rotate_row_copy_offset = . - __grid_rotate_row_code + 1
-            rol 0 ; will be replaced
-__grid_rotate_row_dec_offset = . - __grid_rotate_row_code
-            inc grid_rotate_row_copy_addr
-            dey 
-            bpl ._grid_rotate_row_inner_loop
-            rts
-__grid_rotate_row_code_size = . - __grid_rotate_row_code
-
 rotate_grid
-.rotate_grid_copy
-            ldx #(__grid_rotate_row_code_size - 1)
-.rotate_grid_copy_loop
-            lda __grid_rotate_row_code,x
-            sta grid_rotate_row,x
-            dex 
-            bpl .rotate_grid_copy_loop
-.rotate_grid_dir
             bit shape_rot_dir
             bmi ._rotate_ccw
-._rotate_cw
-            ldx #NUM_COLUMNS-1
-._rotate_cw_outer_loop
-            lda #tmp_grid_copy
-            sta grid_rotate_row_copy_addr
-            jsr grid_rotate_row
-            dex 
-            bpl ._rotate_cw_outer_loop
-            bmi ._rotate_grid_swap
-._rotate_ccw 
             ldx #0
-            lda #$c6
-            sta grid_rotate_row_dec_addr
-._rotate_ccw_outer_loop
-            lda #(tmp_grid_copy + NUM_COLUMNS - 1)
-            sta grid_rotate_row_copy_addr
-            jsr grid_rotate_row
-            inx 
+._rotate_cw_loop
+            asl grid,x
+            ror grid_copy_0
+            asl grid,x
+            ror grid_copy_1
+            asl grid,x
+            ror grid_copy_2
+            asl grid,x
+            ror grid_copy_3
+            asl grid,x
+            ror grid_copy_4
+            inx
             cpx #NUM_COLUMNS
-            bne ._rotate_ccw_outer_loop
-            ;jmp ._rotate_grid_swap ; fallthrough
+            bne ._rotate_cw_loop
+            beq ._rotate_grid_swap
+._rotate_ccw 
+            ldx #NUM_COLUMNS-1
+._rotate_ccw_loop
+            asl grid,x
+            ror grid_copy_4
+            asl grid,x
+            ror grid_copy_3
+            asl grid,x
+            ror grid_copy_2
+            asl grid,x
+            ror grid_copy_1
+            asl grid,x
+            ror grid_copy_0
+            dex
+            bpl ._rotate_ccw_loop
 ._rotate_grid_swap
             ldx #NUM_COLUMNS-1
 ._grid_copy_swap_loop
-            lda tmp_grid_copy,x
-            asl
-            asl
-            asl
+            lda grid_copy,x
+            and #$f8
             sta grid,x
             dex 
             bpl ._grid_copy_swap_loop
             rts
 
-match_grid  
+test_grid_copy
             ldx #NUM_COLUMNS-1
-.match_grid_loop
-            lda grid,x
-            eor target_shape,x
-            bne .match_no_match
+._copy_test_grid_loop
+            lda target_shape,x
+            sta grid_test,x
             dex
-            bpl .match_grid_loop
-.match_no_match
+            bpl ._copy_test_grid_loop
+            rts
+
+test_grid_match
+            ldx #NUM_COLUMNS-1
+            ldy #NUM_COLUMNS
+._test_grid_match_loop
+            lda grid_test,x
+            cmp grid,x
+            bne ._test_grid_ne
+            dey
+._test_grid_ne
+            eor grid,x
+            and grid_test,x
+            bne ._test_grid_fail
+            dex
+            bpl ._test_grid_match_loop
+            byte $2c
+._test_grid_fail
+            ldy #-1
+            ldx #NUM_COLUMNS-1
+._test_grid_rotate_loop
+            asl grid_test,x
+            ror grid_copy_4
+            asl grid_test,x
+            ror grid_copy_3
+            asl grid_test,x
+            ror grid_copy_2
+            asl grid_test,x
+            ror grid_copy_1
+            asl grid_test,x
+            ror grid_copy_0
+            dex
+            bpl ._test_grid_rotate_loop
+            ldx #NUM_COLUMNS-1
+._test_grid_copy_swap_loop
+            lda grid_copy,x
+            and #$f8
+            sta grid_test,x
+            dex 
+            bpl ._test_grid_copy_swap_loop
+            tya
             rts
 
 load_gfx
@@ -128,9 +154,12 @@ load_gfx
 ._init_board_next_col
             dey
             lda grid,y
-            ora #%00000100 ; signal bit
+            sec
+            ror
+            lsr
+            lsr
 ._carve_shape_loop
-            asl
+            lsr
             beq ._init_board_next_col
             bcc ._init_board_next_row
             dec grid_gfx,x
@@ -187,25 +216,25 @@ __grid_draw_line_code_size = . - __grid_draw_line_code
 
 DRAW_TABLE_LO
     byte <(DRAW_BOARD_X-1)
-    byte <(DRAW_BOARD_15-1)
-    byte <(DRAW_BOARD_30-1)
-    byte <(DRAW_BOARD_45-1)
-    byte <(DRAW_BOARD_60-1)
     byte <(DRAW_BOARD_75-1)
+    byte <(DRAW_BOARD_60-1)
+    byte <(DRAW_BOARD_45-1)
+    byte <(DRAW_BOARD_30-1)
+    byte <(DRAW_BOARD_15-1)
 DRAW_TABLE_HI
     byte >(DRAW_BOARD_X-1)  ; 63 - 111 48 +4-5 (43-44)  
-    byte >(DRAW_BOARD_15-1) ; 63 - 116 53 +1-2 (51-52) +5 +8  -3
-    byte >(DRAW_BOARD_30-1)
-    byte >(DRAW_BOARD_45-1)
-    byte >(DRAW_BOARD_60-1)
     byte >(DRAW_BOARD_75-1)
+    byte >(DRAW_BOARD_60-1)
+    byte >(DRAW_BOARD_45-1)
+    byte >(DRAW_BOARD_30-1)
+    byte >(DRAW_BOARD_15-1) ; 63 - 116 53 +1-2 (51-52) +5 +8  -3
 
 GRID_BITS
-    byte %11110111
-    byte %11101111
-    byte %11011111
-    byte %10111111
     byte %01111111
+    byte %10111111
+    byte %11011111
+    byte %11101111
+    byte %11110111
 BLIT_COLUMNS_LO
     byte %11111111
     byte %01111111
