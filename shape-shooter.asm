@@ -58,6 +58,7 @@ AUDIO_VOLUME = 8
 SHAPE_ROT_MAX = 5 << 2
 SHAPE_ROT_MID = 3 << 2
 NUM_COLUMNS = 5
+BLOCK_FIRE_THRESHOLD = 255
 
 ; ----------------------------------
 ; vars
@@ -71,21 +72,27 @@ frame       ds 1
 jx_player_input ds 1 ; copy of controller position read from INPT4 | SWCHA
 player_input    ds 1 ; debounced input
 
-jx_move_addr ds 2
-jx_fire_addr ds 2
+jx_move_addr      ds 2
+jx_fire_down_addr ds 2
+jx_fire_up_addr   ds 2
 
 player_x      ds 1
+player_fire   ds 1
 shape_rot_dir ds 1
 shape_rot     ds 1
+
+target_row    ds 1
+target_col    ds 1
+target_shape  ds NUM_COLUMNS
 
 grid ds NUM_COLUMNS
 
 grid_gfx
-grid_gfx_0 ds 5
-grid_gfx_1 ds 5
-grid_gfx_2 ds 5
-grid_gfx_3 ds 5
-grid_gfx_4 ds 5
+grid_gfx_0 ds NUM_COLUMNS
+grid_gfx_1 ds NUM_COLUMNS
+grid_gfx_2 ds NUM_COLUMNS
+grid_gfx_3 ds NUM_COLUMNS
+grid_gfx_4 ds NUM_COLUMNS
 
 CODE_RAM = .
 
@@ -131,7 +138,8 @@ CleanStart
 
             lda #80
             sta player_x
-            jsr copy_shape
+            lda #0
+            jsr load_shape
             jsr load_gfx
 
             ; setup input
@@ -140,9 +148,13 @@ CleanStart
             lda #>jx_game_move
             sta jx_move_addr+1
             lda #<jx_game_fire
-            sta jx_fire_addr
+            sta jx_fire_down_addr
             lda #>jx_game_fire
-            sta jx_fire_addr+1
+            sta jx_fire_down_addr+1
+            lda #<jx_game_no_fire
+            sta jx_fire_up_addr
+            lda #>jx_game_no_fire
+            sta jx_fire_up_addr+1
 
 newFrame
 
@@ -191,10 +203,11 @@ _jx_update_loop
             and INPT4
             ora jx_player_input
             sta jx_player_input
-            bmi jx_on_press_fire_return
+            bmi jx_on_press_fire_up
             eor player_input ; debounce
-            bpl jx_on_press_fire_return
-            jmp (jx_fire_addr)
+            jmp (jx_fire_down_addr)
+jx_on_press_fire_up            
+            jmp (jx_fire_up_addr)
 jx_on_press_fire_return
             lda jx_player_input
             and #$0f
@@ -207,6 +220,7 @@ jx_on_move_return
             sta player_input
 
 jx_game_player_move_lr
+            ldx #0
             lda player_input
             lsr
             lsr
@@ -258,6 +272,30 @@ jx_game_player_move_lr
             jsr load_gfx
 ._skip_shape_rot
 
+;; target col
+            ldy #-1
+            lda player_x
+            sec
+            sbc #(CENTER_X - 22)
+            lsr
+            lsr
+            lsr
+            sta target_col
+            bmi ._skip_target_row_calc
+            cmp #NUM_COLUMNS
+            bpl ._skip_target_row_calc
+            tax
+            lda grid,x
+            beq ._skip_target_row_calc
+            ldy #NUM_COLUMNS
+._target_row_calc_loop
+            dey
+            bmi ._skip_target_row_calc
+            asl
+            bcc ._target_row_calc_loop
+._skip_target_row_calc
+            sty target_row
+
 ;; board colors
             lda #$0f
             sta COLUP0
@@ -294,12 +332,11 @@ waitOnVBlank
             stx VBLANK
             
 
-            ldx #5
+            ldx #4
 _header_loop
             sta WSYNC
             dex
             bpl _header_loop
-
 
             lda shape_rot
             lsr
@@ -318,14 +355,29 @@ draw_return
             sta ENAM1
             sta ENABL
 
-
             ldx #20
 _mid_loop
             sta WSYNC
             dex
             bpl _mid_loop
 
+
+            ldx #1
+            lda #150
+            jsr resp_obj
+            sta WSYNC
+            sta HMOVE
+            ldx #NUM_COLUMNS-1
+_target_shape_loop
+            sta WSYNC
+            lda target_shape,x
+            sta GRP1
+            sta WSYNC
+            dex
+            bpl _target_shape_loop
+
             ldx #0
+            stx GRP1
             lda player_x
             jsr resp_obj
             sta WSYNC
@@ -339,8 +391,7 @@ _player_loop
             bpl _player_loop
 
 
-
-            ldx #10
+            ldx #4
 _footer_loop
             sta WSYNC
             dex
@@ -358,7 +409,27 @@ waitOnOverscan
 
 jx_game_fire
             ; HANDLE shooting
+            bpl .game_fire_return
+            ; inc player_fire
+            ; lda #BLOCK_FIRE_THRESHOLD
+            ; cmp player_fire
+            ; bne .game_fire_return
+            ldx target_col
+            bmi .game_fire_return
+            ldy target_row
+            lda GRID_BITS,y
+            and grid,x
+            sta grid,x
+            jsr load_gfx
+            lda #0
+            sta player_fire
+.game_fire_return
             jmp jx_on_press_fire_return
+
+jx_game_no_fire
+            ; HANDLE shooting
+            lsr player_fire
+            jmp jx_on_press_fire_return            
 
 jx_game_move
             ldx #0

@@ -24,18 +24,29 @@ _skip_lines
             jsr resp_obj
         ENDM
 
-
-copy_shape
+load_shape
+            sta target_shape
+            asl
+            asl
+            clc
+            adc target_shape
+            adc #NUM_COLUMNS-1
+            tay
             ldx #NUM_COLUMNS-1
-            ldy #NUM_COLUMNS-1
 ._copy_shape_loop
             lda SHAPES,y
-            sta grid,x
+            sta target_shape,x
             dey
             dex
             bpl ._copy_shape_loop
+refill_grid
+            lda #$f8
+            ldx #NUM_COLUMNS-1
+.refill_grid_loop            
+            sta grid,x
+            dex
+            bpl .refill_grid_loop  
             rts
-
 
 __grid_rotate_row_code
             ldy #NUM_COLUMNS-1
@@ -92,6 +103,17 @@ rotate_grid
             sta grid,x
             dex 
             bpl ._grid_copy_swap_loop
+            rts
+
+match_grid  
+            ldx #NUM_COLUMNS-1
+.match_grid_loop
+            lda grid,x
+            eor target_shape,x
+            bne .match_no_match
+            dex
+            bpl .match_grid_loop
+.match_no_match
             rts
 
 load_gfx
@@ -178,6 +200,12 @@ DRAW_TABLE_HI
     byte >(DRAW_BOARD_60-1)
     byte >(DRAW_BOARD_75-1)
 
+GRID_BITS
+    byte %11110111
+    byte %11101111
+    byte %11011111
+    byte %10111111
+    byte %01111111
 BLIT_COLUMNS_LO
     byte %11111111
     byte %01111111
@@ -185,6 +213,9 @@ BLIT_COLUMNS_LO
     byte %00011111
     byte %00001111
 
+
+
+    
 setup_blit
         ldy #0
         ldx #NUM_COLUMNS
@@ -218,6 +249,15 @@ setup_blit
 DRAW_BOARD_X
         SET_X 0, -22
         SET_X 1, -14
+        ldx #4
+        lda target_col
+        asl
+        asl
+        asl
+        clc
+        adc target_col
+        adc #(CENTER_X - 21)
+        jsr resp_obj
         sta WSYNC
         sta HMOVE
         sta WSYNC
@@ -227,12 +267,21 @@ DRAW_BOARD_X
         sta NUSIZ1
         sta VDELP0
         sta VDELP1
+        lda #SKY_BLUE
+        sta COLUPF
+        lda #$34
+        sta CTRLPF
 
-        SKIP_LINES 22
+        SKIP_LINES 21
 
         ldx #0
 .draw_board_rows_loop
         stx blit_rows_count
+        cpx target_row
+        bne ._draw_board_skip_target
+        lda #2
+        sta ENABL
+._draw_board_skip_target       
         lda #14
         sta blit_count
 .draw_board_blit_loop
@@ -263,6 +312,7 @@ DRAW_BOARD_X
         sta GRP0                    ;3   33
         sta GRP1                    ;3   36
         sta GRP0                    ;3   39
+        sta ENABL
         sta WSYNC
         sta WSYNC
         ldx blit_rows_count         ;5   51

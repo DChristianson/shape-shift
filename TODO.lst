@@ -2,32 +2,56 @@
 DONE
  - board can rotate
  - player can move
-ALPHA
  - shooting mechanic
     - identify "exposed" pieces in a column
     - player beams or missiles can hit exposed pieces
     - fire button activates beam
-MVP
- - sound
- - start and end
- - score
- - visual
+ - visual 1
   - display target shape
- - gameplay
+MVP
+ - gameplay 1
   - detect target shape completion
   - detect target shape fail
+  - score
+ - modes
+  - title screen
+  - new game
+  - play
+  - success
+  - fail
+  - new shape
+  - game over
+ - sprinkles
+  - beam effect
+  - colors of grid
+  - refhraktor style beam charge
+ - sounds
+    - attract song
+    - start song
+    - new shape song
+    - beam sounds
+    - end song
+ - complications
+  - timer
   - grid moves downwards
-  - difficulty levels
+  - grid shifts side to side?
+  - grids can regrow parts
+  - categorize shape difficulty
  - shapes
+  - shapes change
   - 1k of shapes
  - sprinkles
-  - colors
+  - beam effect
+  - colors of grid
+  - refhraktor style beam charge
 STRETCH
  - gameplay
   - shoot during rotation
   - aim and shoot at angles
-  - mini shapes
+  - multiple shapes?
+  - mini shapes?
  - sprinkles
+  - more high res spin
   - grid parts wobble and move
-  - particle effects when 
+  - particle effects when pieces cleared
   - intro out
