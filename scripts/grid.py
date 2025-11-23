@@ -113,9 +113,8 @@ def emit_plan(positions, assignments, num_sprites, square_height):
     # initial positions
     initial_positions = [0] * num_sprites
     for n in range(0, num_sprites):
-        shim = 0 if n < 2 else 1
         x = int(current_xpos[n])
-        initial_positions[n] = x + shim
+        initial_positions[n] = x
 
     first_ypos = int(min(y for _, y in positions))
     last_ypos = int(max(y for _, y in positions)) 

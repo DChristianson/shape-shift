@@ -285,7 +285,7 @@ DRAW_BOARD_X
         asl
         clc
         adc target_col
-        adc #(CENTER_X - 21)
+        adc #(CENTER_X - 22)
         jsr resp_obj
         sta WSYNC
         sta HMOVE
@@ -358,5 +358,5 @@ DRAW_BOARD_X
         sta VDELP1
         sta GRP0
         sta GRP1
-        SKIP_LINES 19
+        SKIP_LINES 18
         DRAW_RETURN

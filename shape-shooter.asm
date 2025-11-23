@@ -58,7 +58,7 @@ AUDIO_VOLUME = 8
 SHAPE_ROT_MAX = 5 << 2
 SHAPE_ROT_MID = 3 << 2
 NUM_COLUMNS = 5
-BLOCK_FIRE_THRESHOLD = 255
+BLOCK_FIRE_THRESHOLD = 60
 
 ; ----------------------------------
 ; vars
@@ -67,11 +67,16 @@ BLOCK_FIRE_THRESHOLD = 255
 
     ORG $80
 
-frame       ds 1
+frame            ds 1
+countdown_timer  ds 2 ; game time
+level_counter    ds 1
+shapes_completed ds 1
+
 
 jx_player_input ds 1 ; copy of controller position read from INPT4 | SWCHA
 player_input    ds 1 ; debounced input
 
+; game mode behaviors
 jx_move_addr      ds 2
 jx_fire_down_addr ds 2
 jx_fire_up_addr   ds 2
@@ -263,6 +268,9 @@ jx_game_player_move_lr
             and #$03
             tax
             sty target_match,x
+            lda shape_rot
+            ora player_fire
+            bne .test_game_skip
             ; check for win condition
             ; check for fail condition
             ldx #3
@@ -284,6 +292,7 @@ jx_game_player_move_lr
             sta COLUP0
             sta COLUP1
             sta COLUPF
+.test_game_skip
 
 ;; board rotation
             lda shape_rot_dir
@@ -448,11 +457,10 @@ waitOnOverscan
 
 jx_game_fire
             ; HANDLE shooting
-            bpl .game_fire_return
-            ; inc player_fire
-            ; lda #BLOCK_FIRE_THRESHOLD
-            ; cmp player_fire
-            ; bne .game_fire_return
+            inc player_fire
+            lda #BLOCK_FIRE_THRESHOLD
+            cmp player_fire
+            bne .game_fire_return
             ldx target_col
             bmi .game_fire_return
             ldy target_row
@@ -467,8 +475,8 @@ jx_game_fire
             adc target_col
             adc target_row
             tax
-            lda #0
-            sta grid_gfx,x
+            ldy #0
+            sty grid_gfx,x
             sta player_fire
 .game_fire_return
             jmp jx_on_press_fire_return
@@ -494,16 +502,23 @@ jx_game_move
 ._jx_game_skip_down
             jmp jx_on_move_return
 
+    ; position object (x) at position (a)
+    ; https://forums.atariage.com/topic/308513-a-working-horizontal-positioning-routine/
 resp_obj
+            cpx #2 ; ball/missile carry
+            adc #0 ;
+            sec   
             sta WSYNC               ;-- --
-            sec                     ;2   2
 _resp_obj_loop
-            sbc #15                 ;2   4
-            bcs _resp_obj_loop       ;2*  6
-            tay                     ;2   8
-            lda LOOKUP_STD_HMOVE,y  ;4  12
-            sta HMP0,x              ;4  16
-            sta RESP0,x             ;4  20    
+            sbc #15                 ;2   2
+            bcs _resp_obj_loop      ;2*  4+
+            eor #$07                ;2   6
+            asl                     ;2   8
+            asl                     ;2  10
+            asl                     ;2  12
+            asl                     ;2  14
+            sta.w HMP0,x            ;5  19
+            sta RESP0,x             ;4  23    
             rts
 
     include "_board.asm"
@@ -515,12 +530,6 @@ _resp_obj_loop
     ;
     ; Lookup tables for graphics
     ;
-
-LOOKUP_STD_HMOVE = STD_HMOVE_END - 256
-    ; standard lookup for hmoves
-STD_HMOVE_BEGIN
-    byte $80, $70, $60, $50, $40, $30, $20, $10, $00, $f0, $e0, $d0, $c0, $b0, $a0, $90
-STD_HMOVE_END
 
 PLAYER_GFX
     byte $00, $24, $ff, $ff, $ff, $ff, $e7, $e7, $c3, $c3, $c3, $c3

@@ -1,111 +1,15 @@
-; DRAW_BOARD_0
-;         SET_X 0, -22
-;         SET_X 1, -13
-;         SET_X 2, -3
-;         SET_X 3, 6
-;         SET_X 4, 15
-;         sta WSYNC
-;         sta HMOVE
-;         sta WSYNC
-;         sta HMCLR
-;         SKIP_LINES 19
-;         UPDATE_GFX 0, 0
-;         UPDATE_GFX 1, 0
-;         UPDATE_GFX 2, 0
-;         UPDATE_GFX 3, 0
-;         UPDATE_GFX 4, 0
-;         ; begin line 0
-;         DRAW_LINE
-;         SKIP_LINES 14
-;         lda #0
-;         sta grid_draw_col_0
-;         sta grid_draw_col_1
-;         sta grid_draw_col_2
-;         sta grid_draw_col_3
-;         sta grid_draw_col_4
-;         ; begin line 15
-;         DRAW_LINE
-;         SKIP_LINES 2
-;         UPDATE_GFX 0, 1
-;         UPDATE_GFX 1, 1
-;         UPDATE_GFX 2, 1
-;         UPDATE_GFX 3, 1
-;         UPDATE_GFX 4, 1
-;         ; begin line 18
-;         DRAW_LINE
-;         SKIP_LINES 14
-;         lda #0
-;         sta grid_draw_col_0
-;         sta grid_draw_col_1
-;         sta grid_draw_col_2
-;         sta grid_draw_col_3
-;         sta grid_draw_col_4
-;         ; begin line 33
-;         DRAW_LINE
-;         SKIP_LINES 2
-;         UPDATE_GFX 0, 2
-;         UPDATE_GFX 1, 2
-;         UPDATE_GFX 2, 2
-;         UPDATE_GFX 3, 2
-;         UPDATE_GFX 4, 2
-;         ; begin line 36
-;         DRAW_LINE
-;         SKIP_LINES 14
-;         lda #0
-;         sta grid_draw_col_0
-;         sta grid_draw_col_1
-;         sta grid_draw_col_2
-;         sta grid_draw_col_3
-;         sta grid_draw_col_4
-;         ; begin line 51
-;         DRAW_LINE
-;         SKIP_LINES 2
-;         UPDATE_GFX 0, 3
-;         UPDATE_GFX 1, 3
-;         UPDATE_GFX 2, 3
-;         UPDATE_GFX 3, 3
-;         UPDATE_GFX 4, 3
-;         ; begin line 54
-;         DRAW_LINE
-;         SKIP_LINES 14
-;         lda #0
-;         sta grid_draw_col_0
-;         sta grid_draw_col_1
-;         sta grid_draw_col_2
-;         sta grid_draw_col_3
-;         sta grid_draw_col_4
-;         ; begin line 69
-;         DRAW_LINE
-;         SKIP_LINES 2
-;         UPDATE_GFX 0, 4
-;         UPDATE_GFX 1, 4
-;         UPDATE_GFX 2, 4
-;         UPDATE_GFX 3, 4
-;         UPDATE_GFX 4, 4
-;         ; begin line 72
-;         DRAW_LINE
-;         SKIP_LINES 14
-;         lda #0
-;         sta grid_draw_col_0
-;         sta grid_draw_col_1
-;         sta grid_draw_col_2
-;         sta grid_draw_col_3
-;         sta grid_draw_col_4
-;         ; begin line 87
-;         DRAW_LINE
-;         SKIP_LINES 21
-;         DRAW_RETURN
+
 DRAW_BOARD_15
         SET_X 0, -17
         SET_X 1, -8
-        SET_X 2, 2
-        SET_X 3, 10
-        SET_X 4, 19
+        SET_X 2, 1
+        SET_X 3, 9
+        SET_X 4, 18
         sta WSYNC
         sta HMOVE
         sta WSYNC
         sta HMCLR
-        SKIP_LINES 11
+        SKIP_LINES 12
         UPDATE_GFX 0, 0
         lda #0
         sta grid_draw_col_1
@@ -356,19 +260,19 @@ DRAW_BOARD_15
         sta grid_draw_col_4
         ; begin line 103
         DRAW_LINE
-        SKIP_LINES 13
+        SKIP_LINES 11
         DRAW_RETURN
 DRAW_BOARD_30
         SET_X 0, -11
         SET_X 1, -3
-        SET_X 2, 6
-        SET_X 3, 14
-        SET_X 4, 22
+        SET_X 2, 5
+        SET_X 3, 13
+        SET_X 4, 21
         sta WSYNC
         sta HMOVE
         sta WSYNC
         sta HMCLR
-        SKIP_LINES 6
+        SKIP_LINES 7
         UPDATE_GFX 0, 0
         lda #0
         sta grid_draw_col_1
@@ -591,19 +495,19 @@ DRAW_BOARD_30
         sta grid_draw_col_4
         ; begin line 113
         DRAW_LINE
-        SKIP_LINES 8
+        SKIP_LINES 6
         DRAW_RETURN
 DRAW_BOARD_45
         SET_X 0, -29
         SET_X 1, -23
-        SET_X 2, -16
-        SET_X 3, -9
-        SET_X 4, -3
+        SET_X 2, -17
+        SET_X 3, -10
+        SET_X 4, -4
         sta WSYNC
         sta HMOVE
         sta WSYNC
         sta HMCLR
-        SKIP_LINES 5
+        SKIP_LINES 6
         UPDATE_GFX 4, 0
         lda #0
         sta grid_draw_col_0
@@ -719,19 +623,19 @@ DRAW_BOARD_45
         sta grid_draw_col_0
         ; begin line 115
         DRAW_LINE
-        SKIP_LINES 7
+        SKIP_LINES 6
         DRAW_RETURN
 DRAW_BOARD_60
         SET_X 0, -29
         SET_X 1, -21
-        SET_X 2, -12
-        SET_X 3, -4
-        SET_X 4, 4
+        SET_X 2, -13
+        SET_X 3, -5
+        SET_X 4, 3
         sta WSYNC
         sta HMOVE
         sta WSYNC
         sta HMCLR
-        SKIP_LINES 6
+        SKIP_LINES 7
         UPDATE_GFX 4, 0
         lda #0
         sta grid_draw_col_0
@@ -955,19 +859,19 @@ DRAW_BOARD_60
         sta grid_draw_col_0
         ; begin line 113
         DRAW_LINE
-        SKIP_LINES 8
+        SKIP_LINES 7
         DRAW_RETURN
 DRAW_BOARD_75
         SET_X 0, -26
         SET_X 1, -17
-        SET_X 2, -8
-        SET_X 3, 1
-        SET_X 4, 10
+        SET_X 2, -9
+        SET_X 3, 0
+        SET_X 4, 9
         sta WSYNC
         sta HMOVE
         sta WSYNC
         sta HMCLR
-        SKIP_LINES 11
+        SKIP_LINES 12
         UPDATE_GFX 4, 0
         lda #0
         sta grid_draw_col_0
@@ -1218,5 +1122,5 @@ DRAW_BOARD_75
         sta grid_draw_col_0
         ; begin line 103
         DRAW_LINE
-        SKIP_LINES 13
+        SKIP_LINES 12
         DRAW_RETURN
