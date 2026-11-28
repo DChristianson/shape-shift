@@ -88,6 +88,7 @@ shape_rot     ds 1
 
 target_row    ds 1
 target_col    ds 1
+target_x      ds 1
 target_shape  ds NUM_COLUMNS
 target_match  ds 4
 

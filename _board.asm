@@ -276,8 +276,8 @@ setup_blit
     
 
 DRAW_BOARD_X
-        SET_X 0, -22
-        SET_X 1, -14
+        SET_X 0, -23
+        SET_X 1, -15
         ldx #4
         lda target_col
         asl
@@ -285,7 +285,8 @@ DRAW_BOARD_X
         asl
         clc
         adc target_col
-        adc #(CENTER_X - 22)
+        adc #(CENTER_X - 23)
+        sta target_x
         jsr resp_obj
         sta WSYNC
         sta HMOVE
@@ -317,7 +318,7 @@ DRAW_BOARD_X
         ldx blit_rows_count         ;3    3
         lda blit_0,x                ;4    7
         sta WSYNC                   ;----
-        SLEEP 2
+        SLEEP 3
         sta GRP0                    ;3    3
         lda blit_1,x              ;4    7
         sta GRP1                    ;3   10
@@ -341,10 +342,19 @@ DRAW_BOARD_X
         sta GRP0                    ;3   33
         sta GRP1                    ;3   36
         sta GRP0                    ;3   39
-        sta ENABL
-        sta WSYNC
-        sta WSYNC
         ldx blit_rows_count         ;5   51
+        cpx target_row
+        bne ._draw_board_skip_consider_beam
+        sta CTRLPF
+        lda player_fire
+        sta ENABL
+        lda #$c0
+        sta HMBL
+._draw_board_skip_consider_beam
+        sta WSYNC
+        sta HMOVE
+        sta WSYNC
+        sta HMCLR
         inx
         cpx #NUM_COLUMNS
         bne .draw_board_rows_loop   ;2*  53

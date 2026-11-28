@@ -12,14 +12,14 @@ DONE
   - detect target shape completion
   - detect target shape fail
 MVP
- - gameplay 1
-  - target shape changes / restores as win/fail
-  - target completed counter
-  - timer
  - visual 1
   - beam effect
   - colors of grid vs player
   - visual of timer
+ - gameplay 1
+  - target shape changes / restores as win/fail
+  - target completed counter
+  - timer
  - glitches 
   - does fail color glitch
   - is xpos of fail less somehow or is that an artifact
