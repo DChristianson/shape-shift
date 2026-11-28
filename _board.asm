@@ -183,6 +183,7 @@ __grid_draw_line_code
             sta HMOVE           ; 3  3
 __grid_draw_col_0_offset = . - __grid_draw_line_code + 1
             lda #0              ; 2  5
+__grid_draw_reg_0_offset = . - __grid_draw_line_code + 1
             sta GRP0            ; 3  8
 __grid_draw_col_1_offset = . - __grid_draw_line_code + 1
             lda #0              ; 2 10
@@ -195,10 +196,17 @@ __grid_draw_col_3_offset = . - __grid_draw_line_code + 1
             sta ENAM1           ; 3 23
 __grid_draw_col_4_offset = . - __grid_draw_line_code + 1
             lda #0              ; 2 25
+__grid_draw_reg_4_offset = . - __grid_draw_line_code + 1
             sta ENABL           ; 3 28
             sta HMCLR           ; 3 31
             rts                 ; 6 37
 __grid_draw_line_code_size = . - __grid_draw_line_code
+
+    ; slots are indexed by column * 4 (ball_slot, swap patch)
+    IF (__grid_draw_col_1_offset - __grid_draw_col_0_offset) != 4 || (__grid_draw_reg_4_offset - __grid_draw_reg_0_offset) != 16
+        ECHO "grid_draw_line slots must be 4 bytes apart"
+        ERR
+    ENDIF
 
         MAC DRAW_LINE
             jsr grid_draw_line
@@ -215,14 +223,14 @@ __grid_draw_line_code_size = . - __grid_draw_line_code
         ENDM
 
 DRAW_TABLE_LO
-    byte <(DRAW_BOARD_X-1)
+    byte <(DRAW_BOARD_0-1)
     byte <(DRAW_BOARD_75-1)
     byte <(DRAW_BOARD_60-1)
     byte <(DRAW_BOARD_45-1)
     byte <(DRAW_BOARD_30-1)
     byte <(DRAW_BOARD_15-1)
 DRAW_TABLE_HI
-    byte >(DRAW_BOARD_X-1)  ; 63 - 111 48 +4-5 (43-44)  
+    byte >(DRAW_BOARD_0-1)  ; 63 - 111 48 +4-5 (43-44)  
     byte >(DRAW_BOARD_75-1)
     byte >(DRAW_BOARD_60-1)
     byte >(DRAW_BOARD_45-1)
@@ -235,138 +243,97 @@ GRID_BITS
     byte %11011111
     byte %11101111
     byte %11110111
-BLIT_COLUMNS_LO
-    byte %11111111
-    byte %01111111
-    byte %00111111
-    byte %00011111
-    byte %00001111
 
 
 
-    
-setup_blit
-        ldy #0
-        ldx #NUM_COLUMNS
-.blit_init_loop
-        dex
-        sty blit_0,x
-        bne .blit_init_loop
-.blit_outer_loop
-        txa
-        clc
-        adc #NUM_COLUMNS
-        sta blit_count
-.blit_inner_loop
-        lda BLIT_COLUMNS_LO,y
-        and grid_gfx,x
-        ora blit_0,x
-        sta blit_0,x
-        lda BLIT_COLUMNS_LO,y
-        eor #$ff
-        and grid_gfx,x
-        sta blit_1,x
-        inx
-        cpx blit_count
-        bne .blit_inner_loop
-        iny
-        cpy #NUM_COLUMNS
-        bne .blit_outer_loop
-        jmp setup_gfx_return     
-    
+; object (0-4 = P0,P1,M0,M1,BL) drawing each board column, indexed by swap_col
+OBJ_FOR_COL
+    byte 4, 0, 0, 0, 0 ; column 0
+    byte 1, 4, 1, 1, 1 ; column 1
+    byte 2, 2, 4, 2, 2 ; column 2
+    byte 3, 3, 3, 4, 3 ; column 3
+    byte 0, 1, 2, 3, 4 ; column 4
 
-DRAW_BOARD_X
-        SET_X 0, -23
-        SET_X 1, -15
-        ldx #4
-        lda target_col
-        asl
-        asl
-        asl
-        clc
-        adc target_col
-        adc #(CENTER_X - 23)
-        sta target_x
-        jsr resp_obj
+        MAC SET_COL
+            ldx OBJ_FOR_COL+{1}*5,y
+            lda #({2} + CENTER_X)
+            jsr resp_obj
+        ENDM
+
+DRAW_BOARD_0
+        ; position in column order so each resp_obj stays on one line
+        ldy swap_col
+        SET_COL 0, -22
+        SET_COL 1, -13
+        SET_COL 2, -4
+        SET_COL 3, 5
+        SET_COL 4, 14
         sta WSYNC
         sta HMOVE
         sta WSYNC
         sta HMCLR
-        lda #3
-        sta NUSIZ0
-        sta NUSIZ1
-        sta VDELP0
-        sta VDELP1
-        lda #SKY_BLUE
+        lda target_row
+        bne ._grid_draw_row0_color
+        lda #TARGET_COLOR
         sta COLUPF
-        lda #$34
-        sta CTRLPF
-
-        SKIP_LINES 21
-
+._grid_draw_row0_color
+        SKIP_LINES 22
         ldx #0
-.draw_board_rows_loop
-        stx blit_rows_count
+_grid_draw_loop:
+        lda grid_gfx_0,x
+        sta grid_draw_col_0
+        lda grid_gfx_1,x
+        sta grid_draw_col_1
+        lda grid_gfx_2,x
+        sta grid_draw_col_2
+        lda grid_gfx_3,x
+        sta grid_draw_col_3
+        lda grid_gfx_4,x
+        sta grid_draw_col_4
+        ; below the target row the ball's slot carries the beam
+        ; (those cells are empty, so or-ing is safe)
+        ldy ball_slot
+        lda.w grid_draw_col_0,y
+        ora beam_enabl
+        sta.w grid_draw_col_0,y
+        jsr grid_draw_line
         cpx target_row
-        bne ._draw_board_skip_target
-        lda #2
-        sta ENABL
-._draw_board_skip_target       
-        lda #14
-        sta blit_count
-.draw_board_blit_loop
-        ldx blit_rows_count         ;3    3
-        lda blit_0,x                ;4    7
-        sta WSYNC                   ;----
-        SLEEP 3
-        sta GRP0                    ;3    3
-        lda blit_1,x              ;4    7
-        sta GRP1                    ;3   10
-        lda blit_2,x              ;4   14
-        sta GRP0                    ;3   17
-        ldy blit_3,x              ;4   21
-        lda blit_5,x              ;4   25
-        pha                         ;3   28
-        lda blit_4,x              ;4   32   
-        tax                         ;2   34
-        pla                         ;4   38
-
-        sty GRP1                    ;3   41
-        stx GRP0                    ;3   33
-        sta GRP1                    ;3   36
-        sta GRP0                    ;3   39
-        dec blit_count              ;5   44
-        bpl .draw_board_blit_loop   ;2*  46
+        bne ._grid_draw_not_target
+        lda beam_hmbl
+        sta HMBL            ; applied with the clock change on the first gap line
+._grid_draw_not_target
+        ldy #13
+_grid_draw_line_loop:
         sta WSYNC
-        lda #0
-        sta GRP0                    ;3   33
-        sta GRP1                    ;3   36
-        sta GRP0                    ;3   39
-        ldx blit_rows_count         ;5   51
-        cpx target_row
-        bne ._draw_board_skip_consider_beam
-        sta CTRLPF
-        lda player_fire
-        sta ENABL
-        lda #$c0
-        sta HMBL
-._draw_board_skip_consider_beam
+        dey
+        bne _grid_draw_line_loop
         sta WSYNC
+        ; gap line 1
         sta HMOVE
-        sta WSYNC
-        sta HMCLR
-        inx
-        cpx #NUM_COLUMNS
-        bne .draw_board_rows_loop   ;2*  53
-        
-
-
         lda #0
-        sta NUSIZ0
-        sta NUSIZ1
-        sta VDELP0
-        sta VDELP1
         sta GRP0
         sta GRP1
-        SKIP_LINES 18
+        sta ENAM0
+        sta ENAM1
+        cpx target_row
+        bne ._grid_draw_gap_beam
+        sta CTRLPF          ; ball -> 1 clock
+        lda beam_fire
+        sta beam_enabl
+._grid_draw_gap_beam
+        lda beam_enabl
+        sta ENABL
+        inx
+        sta WSYNC
+        ; gap line 2
+        sta HMCLR
+        cpx target_row
+        bne ._grid_draw_gap_color
+        lda #TARGET_COLOR
+        sta COLUPF
+._grid_draw_gap_color
+        sta WSYNC
+        cpx #5
+        bne _grid_draw_loop
+        SKIP_LINES 21
         DRAW_RETURN

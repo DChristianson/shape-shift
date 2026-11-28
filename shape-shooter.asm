@@ -52,6 +52,9 @@ BROWN = $21
 SCANLINES = 262
 #endif
 
+TARGET_COLOR = YELLOW
+PLAYER_CENTER = 4 ; beam pixel offset from player_x
+
 MIN_PLAYER_X = 5
 MAX_PLAYER_X = 140
 AUDIO_VOLUME = 8
@@ -88,7 +91,12 @@ shape_rot     ds 1
 
 target_row    ds 1
 target_col    ds 1
-target_x      ds 1
+swap_col      ds 1 ; board column drawn by the ball (4 = no swap)
+ball_slot     ds 1 ; swap_col * 4, offset of the ball's slot in grid_draw_line
+board_color   ds 1
+beam_fire     ds 1 ; 2 if fire is held, else 0
+beam_enabl    ds 1 ; ENABL value below the target row
+beam_hmbl     ds 1 ; HMBL that moves the beam under the player's center
 target_shape  ds NUM_COLUMNS
 target_match  ds 4
 
@@ -119,15 +127,6 @@ CODE_RAM = .
 
     ORG CODE_RAM
 
-blit_rows_count ds 1
-blit_count ds 1
-
-blit_0 ds 5
-blit_1 ds 5
-blit_2 ds 5
-blit_3 ds 5
-blit_4 ds 5
-blit_5 ds 5
 
     ORG CODE_RAM
 
@@ -137,6 +136,8 @@ grid_draw_col_1 = grid_draw_line + __grid_draw_col_1_offset
 grid_draw_col_2 = grid_draw_line + __grid_draw_col_2_offset
 grid_draw_col_3 = grid_draw_line + __grid_draw_col_3_offset
 grid_draw_col_4 = grid_draw_line + __grid_draw_col_4_offset
+grid_draw_reg_0 = grid_draw_line + __grid_draw_reg_0_offset
+grid_draw_reg_4 = grid_draw_line + __grid_draw_reg_4_offset
 
 
 ; ----------------------------------
@@ -290,10 +291,13 @@ jx_game_player_move_lr
 .test_game_continue
             lda #$0f
             ;; board colors
+            sta board_color
             sta COLUP0
             sta COLUP1
-            sta COLUPF
 .test_game_skip
+            ; the 0 degree kernel changes COLUPF for the target, so reset every frame
+            lda board_color
+            sta COLUPF
 
 ;; board rotation
             lda shape_rot_dir
@@ -322,19 +326,33 @@ jx_game_player_move_lr
             jsr load_gfx
 ._skip_shape_rot
 
-;; target col
+;; target col: board column under the player's center, using the same
+;; 9 pixel pitch as DRAW_BOARD_0. The remainder (0-8) is how far the beam
+;; must move right from the column's left edge to line up with the player.
             ldy #-1
+            ldx #-1
             lda player_x
             sec
-            sbc #(CENTER_X - 22)
-            lsr
-            lsr
-            lsr
-            sta target_col
-            bmi ._skip_target_row_calc
-            cmp #NUM_COLUMNS
-            bpl ._skip_target_row_calc
-            tax
+            sbc #(CENTER_X - 22 - PLAYER_CENTER)
+            bcc ._skip_target_row_calc      ; left of the board
+._target_col_loop
+            inx
+            sbc #9
+            bcs ._target_col_loop
+            ; carry clear, A = remainder - 9  ->  A = -remainder
+            eor #$ff
+            sec
+            sbc #8
+            asl
+            asl
+            asl
+            asl
+            sta beam_hmbl                   ; HMBL: right by remainder
+            cpx #NUM_COLUMNS
+            bcc ._target_col_on_board
+            ldx #-1                         ; right of the board
+            bcs ._skip_target_row_calc
+._target_col_on_board
             lda grid,x
             beq ._skip_target_row_calc
             lsr
@@ -347,6 +365,7 @@ jx_game_player_move_lr
             lsr
             bcc ._target_row_calc_loop
 ._skip_target_row_calc
+            stx target_col
             sty target_row
 
 ; board sizing
@@ -356,13 +375,40 @@ jx_game_player_move_lr
             sta CTRLPF
 
 ; setup board
+            jsr draw_line_copy
+
+; target column is drawn by the ball (0 degree board only)
+; swap the store registers of the target column's slot and slot 4
+; (draw_line_copy restores the routine every frame)
+            ldx #4
             lda shape_rot
             and #$fc
-            bne ._board_spinning
-            jmp setup_blit
-._board_spinning
-            jsr draw_line_copy 
-setup_gfx_return
+            bne ._swap_save
+            lda target_row
+            bmi ._swap_save
+            ldx target_col
+._swap_save
+            stx swap_col
+            txa
+            asl
+            asl
+            sta ball_slot
+            tay
+            lda #ENABL
+            sta.w grid_draw_reg_0,y
+            txa
+            clc
+            adc #GRP0
+            sta grid_draw_reg_4
+
+; beam
+            ldy #0
+            sty beam_enabl
+            bit player_input
+            bmi ._beam_save
+            ldy #2
+._beam_save
+            sty beam_fire
 ;             lda frame
 ;             ldx #4
 ; .grid_update_loop
@@ -402,6 +448,7 @@ draw_return
             sta GRP1
             sta ENAM0
             sta ENAM1
+            lda beam_enabl ; beam continues down to the player
             sta ENABL
 
             ldx #20
@@ -427,6 +474,7 @@ _target_shape_loop
 
             ldx #0
             stx GRP1
+            stx ENABL
             lda player_x
             jsr resp_obj
             sta WSYNC
@@ -526,16 +574,12 @@ _resp_obj_loop
     include "_board_data.asm"
     include "_shapes.asm"
 
-   ORG $FF00
-    
     ;
     ; Lookup tables for graphics
     ;
 
 PLAYER_GFX
-    byte $00, $24, $ff, $ff, $ff, $ff, $e7, $e7, $c3, $c3, $c3, $c3
-OBJ_Y
-    byte 90, 80, 70, 60, 50, 40
+    byte $00, $24, $ff, $ff, $ff, $ff, $e7, $e7, $c3, $c3, $c3, $c3, $00 ; 13 lines, read from index 12 down
 
 
 ;-----------------------------------------------------------------------------------
