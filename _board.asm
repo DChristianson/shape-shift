@@ -393,7 +393,7 @@ DRAW_BOARD_0
         sta ENABL
         lda target_row
         bne ._grid_draw_row0_color
-        lda #TARGET_COLOR
+        lda target_color
         sta COLUPF
 ._grid_draw_row0_color
         SKIP_LINES 20           ; 22 less the 2 lines the ball's resp_obj takes
@@ -424,6 +424,14 @@ _grid_draw_loop:
         ldy #13
 _grid_draw_line_loop:
         sta WSYNC
+        cpy #12             ; 3rd line of the bar's row: the bar ends
+        bne ._grid_draw_bar_on
+        cpx bar_row
+        bne ._grid_draw_bar_on
+        lda #0
+        sta beam_enabl
+        sta ENABL
+._grid_draw_bar_on
         dey
         bne _grid_draw_line_loop
         sta WSYNC
@@ -436,9 +444,10 @@ _grid_draw_line_loop:
         sta ENAM1
         cpx target_row
         bne ._grid_draw_gap_beam
-        sta CTRLPF          ; ball -> 1 clock
         lda beam_fire
+        beq ._grid_draw_gap_beam    ; not firing: the ball stays 8 wide for the bar
         sta beam_enabl
+        sty CTRLPF          ; ball -> 1 clock (Y = 0 from the line loop)
 ._grid_draw_gap_beam
         lda beam_enabl
         sta ENABL
@@ -448,11 +457,25 @@ _grid_draw_line_loop:
         sta HMCLR
         cpx target_row
         bne ._grid_draw_gap_color
-        lda #TARGET_COLOR
+        lda target_color
         sta COLUPF
 ._grid_draw_gap_color
+        cpx bar_row
+        bne ._grid_draw_gap_bar
+        lda #TARGET_COLOR   ; the bar under the target block, from the next line
+        sta COLUPF
+        lda #2
+        sta beam_enabl
+._grid_draw_gap_bar
         sta WSYNC
+        lda beam_enabl      ; a bar starts on the line before its row
+        sta ENABL
         cpx #5
         bne _grid_draw_loop
-        SKIP_LINES 21
+        SKIP_LINES 3            ; the bar under row 4
+        lda beam_enabl          ; and ends; a beam stays on
+        and beam_fire
+        sta beam_enabl
+        sta ENABL
+        SKIP_LINES 18
         DRAW_RETURN

@@ -106,7 +106,9 @@ ball_slot     ds 1 ; swap_col * 4, offset of the ball's slot in grid_draw_line
 board_color   ds 1
 beam_fire     ds 1 ; 2 if fire is held, else 0
 beam_enabl    ds 1 ; ENABL value below the target row
-beam_hmbl     ds 1 ; HMBL that moves the beam under the player's center
+beam_hmbl     ds 1 ; HMBL that moves the beam under the player's center (0 when not firing)
+target_color  ds 1 ; COLUPF for the target block: TARGET_COLOR when firing, else board_color
+bar_row       ds 1 ; DRAW_BOARD_0 row (5 = below the board) whose first lines carry the bar, $ff = none
 target_shape  ds NUM_COLUMNS
 target_match  ds 4
 
@@ -440,17 +442,31 @@ jx_game_player_move_lr
             adc #GRP0
             sta grid_draw_reg_4
 
-; beam: fire held and the board not rotating
+; beam: fire held and the board not rotating. Firing lights up the target
+; block; otherwise the block keeps the board colour and the ball draws a bar
+; under it, so it must not move off the column (beam_hmbl = 0)
             ldy #0
             sty beam_enabl
+            ldx board_color
             bit player_input
-            bmi ._beam_save
+            bmi ._beam_off
             lda shape_rot
             ora shape_rot_dir
-            bne ._beam_save
+            bne ._beam_off
             ldy #2
+            ldx #TARGET_COLOR
+            lda #$ff                        ; firing: no bar
+            bne ._beam_save
+._beam_off
+            sty beam_hmbl
+            lda target_row                  ; the bar is on the row under the target
+            bmi ._beam_save                 ; no target: $ff, no bar
+            clc
+            adc #1
 ._beam_save
             sty beam_fire
+            stx target_color
+            sta bar_row
 
 ; ball x: the column it draws, or under the player's center on a clear shot
 ; (0 degree board, column under the player empty: the beam runs to the top)
