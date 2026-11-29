@@ -2,6 +2,7 @@
 DEFAULT_TARGET: all
 
 ROMDIR = roms
+ROT_DEBUG ?= 0
 INCS = $(wildcard _*.asm) $(wildcard include/*.h)
 ASMS = shape-shooter.asm
 SYSTEMS = NTSC PAL60
@@ -22,7 +23,7 @@ $(ROMDIR):
 $(ROMS): $(ASMS) $(INCS)
 	$(eval ASM := $(word 2,$(subst _, ,$(subst /, ,$@))))
 	$(eval SYSTEM := $(word 2,$(subst ., ,$(subst _, ,$@))))
-	dasm $(ASM).asm -Iinclude -p10 -f3 -v4 -o$@ -s$(@:.a26=.sym) -l$(@:.a26=.lst) -MSYSTEM=$(SYSTEM) > $(@:.a26=.log)
+	dasm $(ASM).asm -Iinclude -p10 -f3 -v4 -o$@ -s$(@:.a26=.sym) -l$(@:.a26=.lst) -MSYSTEM=$(SYSTEM) -MROT_DEBUG=$(ROT_DEBUG) > $(@:.a26=.log)
 	cat $(SYSTEM).script > $(@:.a26=.script)
 	cp $@ $(PUBLISHDIR)/$(ASM)_$(SYSTEM)_$(TIMESTAMP).a26
 

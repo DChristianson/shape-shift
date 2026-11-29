@@ -1,10 +1,14 @@
+"""Rotated board kernel generator.
+
+    python3 scripts/grid.py --emit > _board_data.asm   # write the kernels
+    python3 scripts/grid.py                           # animate the rotation
+
+Only 15, 30 and 45 degrees are emitted: 75 and 60 are drawn by the 15 and 30
+kernels mirrored left-right (see board_setup in _board.asm).
+"""
+import sys
 import math
 import heapq
-import matplotlib.pyplot as plt
-from collections import deque
-from matplotlib.patches import Rectangle
-from matplotlib.animation import FuncAnimation
-from collections import Counter
 
 def rotate_point(px, py, cx, cy, angle):
     """Rotate point (px, py) around center (cx, cy) by angle (radians)."""
@@ -92,17 +96,22 @@ def assign_labels(positions, grid_size):
 
     return assignments
 
-def emit_plan(positions, assignments, num_sprites, square_height):
+def emit_plan(positions, assignments, num_sprites, square_height, mirrorable=False, adjust=(0, 0)):
 
     square_height *= 2.0
     positions = list((x, y * 2.0) for (x, y) in positions)
-    values = sorted(zip(positions, assignments), key=lambda x: (x[0][1], x[0][0]))
+    # positions are in (row, col) order of the unrotated grid; remember which
+    # cell each square is so the kernel reads that cell's gfx byte
+    # (grid_gfx + col * grid_size + row, see load_gfx)
+    grid_size = int(round(len(positions) ** 0.5))
+    cells = [(i % grid_size) * grid_size + i // grid_size for i in range(len(positions))]
+    values = sorted(zip(positions, assignments, cells), key=lambda x: (x[0][1], x[0][0]))
 
     current_xpos = [None] * num_sprites
 
     # find initial xpos
     sprites_left = num_sprites
-    for (x, _), n in values:
+    for (x, _), n, _ in values:
         if current_xpos[n] is not None:
             continue
         current_xpos[n] = round(x)
@@ -125,7 +134,7 @@ def emit_plan(positions, assignments, num_sprites, square_height):
     hmoveL= list([] for _ in range(0, draw_height))
     gfx_startL = list([] for _ in range(0, draw_height))
     gfx_endL = list([] for _ in range(0, draw_height))
-    for (x, y), n in values:
+    for (x, y), n, cell in values:
         start_y = int(y - first_ypos)
         last_end_y = last_end[n]
         if last_end_y < start_y:
@@ -136,59 +145,90 @@ def emit_plan(positions, assignments, num_sprites, square_height):
         if dx != 0:
             current_xpos[n] = current_xpos[n] + dx
             hmoveL[start_y].append((dx, n))
-        gfx_startL[start_y].append((next_row[n], n))
+        gfx_startL[start_y].append((next_row[n], n, cell))
         next_row[n] += 1
     for n, end_y in enumerate(last_end):
         gfx_endL[end_y].append(n)
 
-    plan = []
-
-    # preamble
-    for n, v in enumerate(initial_positions):
-        plan.append(f"SET_X {n}, {v}")
-    plan.append('sta WSYNC')
-    plan.append('sta HMOVE')
-    plan.append('sta WSYNC')
-    plan.append('sta HMCLR')
+    # The kernel holds Y=0 throughout (position_board leaves it there), so
+    # clearing a column is a single `sty`. A draw followed by blank lines is
+    # merged into DRAW_SKIP. Mirrored kernels read HMOVE amounts from hm_vars
+    # (board_setup negates them), so one kernel serves angle and 90-angle.
+    #
+    # Cycle budget for a line that directly follows a draw: grid_draw_line
+    # returns at cycle 37, and the next draw's WSYNC write must land by 76.
+    DRAW_RET = 37
+    DRAW_LINE_COST = 6 + 3          # jsr, sta WSYNC
+    DRAW_SKIP_COST = 2 + 6 + 6 + 3  # ldx, jsr, jsr, sta WSYNC
+    if mirrorable:
+        assert initial_positions == sorted(initial_positions), "mirrored positioning needs ascending x"
 
     margin = int((max_height - draw_height) / 2)
-    skip_lines = int(margin)
+    lines = []                      # (skip_before, ops, cycles)
+    skip_lines = margin + adjust[0]
     for i in range(0, draw_height):
         hmoves = sorted(hmoveL[i])
         starts = sorted(gfx_startL[i])
         ends = sorted(gfx_endL[i])
-        needs_hmove = len(hmoves) > 0
-        needs_gfx = len(starts) > 0 or len(ends) > 0
-        if not (needs_hmove or needs_gfx):
+        if not (hmoves or starts or ends):
             skip_lines += 1
             continue
-        if skip_lines > 0:
-            plan.append(f"SKIP_LINES {skip_lines}")
-            skip_lines = 0
-        for row, n in starts:
-            plan.append(f"UPDATE_GFX {n}, {row}")
-        if len(ends):
-            plan.append("lda #0")
-            plan += [f"sta grid_draw_col_{n}" for n in ends]
+        ops = []
+        cycles = 0
+        for row, n, cell in starts:
+            ops.append(f"UPDATE_GFX {n}, {cell}")
+            cycles += 6
+        for n in ends:
+            ops.append(f"sty grid_draw_col_{n}")
+            cycles += 3
         last_dx = None
         for dx, n in hmoves:
+            v = (-dx) << 4
             if last_dx != dx:
-                plan.append(f'lda #{(-dx) << 4}')
+                if mirrorable:
+                    assert 0 < v <= 80 and v % 16 == 0, f"no hm var for {v}"
+                    ops.append(f"lda hm_vars+{v // 16 - 1}")
+                    cycles += 3
+                else:
+                    ops.append(f"lda #{v}")
+                    cycles += 2
                 last_dx = dx
-            plan.append(f'sta HMP0+{n}')
-        plan.append(f'; begin line {i}')
-        plan.append('DRAW_LINE')
+            ops.append(f"sta HMP0+{n}")
+            cycles += 3
+        ops.append(f"; begin line {i}")
+        lines.append((skip_lines, ops, cycles))
+        skip_lines = 0
+    final_skip = max_height - draw_height - margin + skip_lines + adjust[1]
 
-    plan.append(f'SKIP_LINES {max_height - draw_height - margin + skip_lines}')
+    plan = ["jsr position_board"]
+    first_skip = lines[0][0]
+    assert first_skip > 0
+    plan.append(f"SKIP_LINES {first_skip}")
+    for k, (_, ops, _) in enumerate(lines):
+        plan += ops
+        next_skip = lines[k + 1][0] if k + 1 < len(lines) else final_skip
+        # this line's ops ran right after the previous draw unless a skip came first
+        tight = k > 0 and lines[k][0] == 0
+        budget = 76 - DRAW_RET - lines[k][2]
+        if next_skip > 0 and (not tight or budget >= DRAW_SKIP_COST):
+            plan.append(f"DRAW_SKIP {next_skip}")
+        else:
+            assert not tight or budget >= DRAW_LINE_COST, f"line {k} over budget"
+            plan.append("DRAW_LINE")
+            if next_skip > 0:
+                plan.append(f"SKIP_LINES {next_skip}")
     plan.append('DRAW_RETURN')
 
-    return plan
+    return initial_positions, plan
 
 paused = False
 margin = 1
 
     
 def animate_rotation_with_crossings(grid_size=5, square_size=8.0, angle_step=15):
+    import matplotlib.pyplot as plt
+    from matplotlib.patches import Rectangle
+    from matplotlib.animation import FuncAnimation
     fig, ax = plt.subplots(figsize=(6, 6))
     ax.set_aspect('equal')
     ax.set_xlim(-64, 64)
@@ -223,7 +263,7 @@ def animate_rotation_with_crossings(grid_size=5, square_size=8.0, angle_step=15)
                 rect.set_xy((x, y))
             
             assignments = assign_labels(positions, grid_size=grid_size)
-            plan = emit_plan(positions, assignments, 5, square_size)
+            _, plan = emit_plan(positions, assignments, 5, square_size)
             if plan is not None:
                 break 
             margin += 1        
@@ -271,5 +311,34 @@ def animate_rotation_with_crossings(grid_size=5, square_size=8.0, angle_step=15)
     plt.show()
     
 
-animate_rotation_with_crossings()
+# angle -> (mirrorable, (first skip adjust, final skip adjust))
+# position_board always spends 6 lines (+2 for hmove), one more than the 5
+# the line counts assume, so the final skip gives up a line. The first skip
+# keeps each board where the hand-tuned kernels drew it.
+KERNELS = {
+    15: (True, (1, -2)),
+    30: (True, (1, -2)),
+    45: (False, (0, -1)),
+}
+
+def emit_board_data(grid_size=5, square_size=8.0, margin=1):
+    out = ["; generated by scripts/grid.py --emit, do not edit", "",
+           "; resp_obj x per object, ascending (mirrored kernels position in reverse)",
+           "BOARD_XPOS"]
+    kernels = []
+    for angle, (mirrorable, adjust) in KERNELS.items():
+        positions = rotated_squares_positions(grid_size, square_size, margin, angle)
+        assignments = assign_labels(positions, grid_size)
+        xpos, plan = emit_plan(positions, assignments, 5, square_size, mirrorable, adjust)
+        out.append(f"BOARD_XPOS_{angle}")
+        out.append("    byte " + ", ".join(f"{x} + CENTER_X" for x in xpos))
+        kernels.append(f"DRAW_BOARD_{angle}")
+        kernels += [f"        {step}" for step in plan]
+    return "\n".join(out + [""] + kernels) + "\n"
+
+if __name__ == "__main__":
+    if "--emit" in sys.argv:
+        sys.stdout.write(emit_board_data())
+    else:
+        animate_rotation_with_crossings()
 

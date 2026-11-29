@@ -9,6 +9,15 @@ PAL60 = 1
 SYSTEM = NTSC
     ENDIF
 
+; rotation debugging: make -B ROT_DEBUG=1 (or 2)
+;   0 normal
+;   1 slow: one rotation step every ROT_SLOW_MASK+1 frames (each angle shows for 4 steps)
+;   2 manual: each up/down press advances exactly one angle, then holds
+    IFNCONST ROT_DEBUG
+ROT_DEBUG = 0
+    ENDIF
+ROT_SLOW_MASK = $1f
+
 ; ----------------------------------
 ; constants
 
@@ -62,6 +71,7 @@ SHAPE_ROT_MAX = 5 << 2
 SHAPE_ROT_MID = 3 << 2
 NUM_COLUMNS = 5
 BLOCK_FIRE_THRESHOLD = 60
+MATCH_UNKNOWN = $7f ; target_match slot not tested (board was rotating)
 
 ; ----------------------------------
 ; vars
@@ -122,6 +132,11 @@ grid_gfx_1 ds NUM_COLUMNS
 grid_gfx_2 ds NUM_COLUMNS
 grid_gfx_3 ds NUM_COLUMNS
 grid_gfx_4 ds NUM_COLUMNS
+
+board_mirror  ds 1 ; bit 7 set: kernel is drawn mirrored left-right
+board_pos     ds 5 ; resp_obj x per board object
+hm_vars       ds 5 ; hmove amounts for the mirrorable kernels, (k + 1) << 4 or negated
+board_ball_x  ds 1 ; DRAW_BOARD_0 ball x: its column, or the beam on a clear shot
 
 CODE_RAM = .
 
@@ -263,8 +278,14 @@ jx_game_player_move_lr
 
 
 ;; test 
-            ; check grid match
+            ; check grid match. Not while rotating: the board can't be shot then,
+            ; and turning the grid doesn't change the answer. Store "unknown"
+            ; instead: the colour holds until every result is fresh again.
+            lda #MATCH_UNKNOWN
+            ldy shape_rot
+            bne ._test_save
             jsr test_grid_match
+._test_save
             tay
             lda frame
             and #$03
@@ -279,7 +300,11 @@ jx_game_player_move_lr
 .test_game_end_loop
             lda target_match,x
             beq .test_game_win
-            bpl .test_game_continue
+            bmi .test_game_next
+            cmp #MATCH_UNKNOWN
+            beq .test_game_skip             ; not tested since a rotation: keep the colour
+            bne .test_game_continue
+.test_game_next
             dex
             bpl .test_game_end_loop
 .test_game_fail
@@ -302,6 +327,12 @@ jx_game_player_move_lr
 ;; board rotation
             lda shape_rot_dir
             beq ._skip_shape_rot
+    IF ROT_DEBUG = 1
+            lda frame
+            and #ROT_SLOW_MASK
+            bne ._skip_shape_rot
+            lda shape_rot_dir
+    ENDIF
             clc
             adc shape_rot
             beq ._shape_rot_lock
@@ -325,6 +356,14 @@ jx_game_player_move_lr
             jsr rotate_grid
             jsr load_gfx
 ._skip_shape_rot
+    IF ROT_DEBUG = 2
+            ; hold once shape_rot lands on an angle (a multiple of 4)
+            lda shape_rot
+            and #3
+            bne ._rot_debug_keep
+            sta shape_rot_dir
+._rot_debug_keep
+    ENDIF
 
 ;; target col: board column under the player's center, using the same
 ;; 9 pixel pitch as DRAW_BOARD_0. The remainder (0-8) is how far the beam
@@ -384,9 +423,9 @@ jx_game_player_move_lr
             lda shape_rot
             and #$fc
             bne ._swap_save
-            lda target_row
+            lda target_col
             bmi ._swap_save
-            ldx target_col
+            tax
 ._swap_save
             stx swap_col
             txa
@@ -401,14 +440,46 @@ jx_game_player_move_lr
             adc #GRP0
             sta grid_draw_reg_4
 
-; beam
+; beam: fire held and the board not rotating
             ldy #0
             sty beam_enabl
             bit player_input
             bmi ._beam_save
+            lda shape_rot
+            ora shape_rot_dir
+            bne ._beam_save
             ldy #2
 ._beam_save
             sty beam_fire
+
+; ball x: the column it draws, or under the player's center on a clear shot
+; (0 degree board, column under the player empty: the beam runs to the top)
+            lda swap_col
+            asl
+            asl
+            asl
+            adc swap_col                    ; carry clear: swap_col <= 4
+            adc #(CENTER_X - 22)            ; DRAW_BOARD_0 column pitch is 9
+            ldx shape_rot
+            cpx #4
+            bcs ._ball_x_save               ; rotated board
+            ldx target_col
+            bmi ._ball_x_save               ; off the board
+            ldx target_row
+            bpl ._ball_x_save               ; a block stops the beam
+            ldy beam_fire
+            sty beam_enabl
+            ldy #0
+            sty CTRLPF                      ; ball -> 1 clock
+            ldy #TARGET_COLOR
+            sty COLUPF
+            lda player_x
+            clc
+            adc #PLAYER_CENTER
+._ball_x_save
+            sta board_ball_x
+
+            jsr board_setup
 ;             lda frame
 ;             ldx #4
 ; .grid_update_loop
@@ -427,11 +498,14 @@ waitOnVBlank
             stx VBLANK
             
 
-            ldx #4
-_header_loop
+            ; 5 header lines: mirrored board setup runs on the timer
+            lda #6
+            sta TIM64T
+            jsr board_header
+_header_wait
+            lda INTIM
+            bne _header_wait
             sta WSYNC
-            dex
-            bpl _header_loop
 
             lda shape_rot
             lsr
@@ -495,24 +569,40 @@ _footer_loop
             bpl _footer_loop
 
 overscanStart
-            ldx #30
+            ; 30 lines, timed so the column swap fits
+            lda #36
+            sta TIM64T
+            ; undo the mirrored column swap so grid_gfx is in board order
+            bit board_mirror
+            bpl waitOnOverscan
+            jsr swap_gfx_cols
 waitOnOverscan
-            sta WSYNC
-            dex
+            lda INTIM
             bne waitOnOverscan
+            sta WSYNC
 
             jmp newFrame
 
 
 jx_game_fire
-            ; HANDLE shooting
-            inc player_fire
-            lda #BLOCK_FIRE_THRESHOLD
-            cmp player_fire
+            ; HANDLE shooting, but not while the board is rotating
+            lda shape_rot
+            ora shape_rot_dir
             bne .game_fire_return
+            ; player_fire counts frames held, and stops at the threshold so a
+            ; charged beam shoots the moment it is under a block
+            ldx player_fire
+            cpx #BLOCK_FIRE_THRESHOLD
+            bcs .game_fire_charged
+            inx
+            stx player_fire
+            cpx #BLOCK_FIRE_THRESHOLD
+            bne .game_fire_return
+.game_fire_charged
             ldx target_col
             bmi .game_fire_return
             ldy target_row
+            bmi .game_fire_return           ; empty column: nothing to hit
             lda GRID_BITS,y
             and grid,x
             sta grid,x
@@ -526,7 +616,7 @@ jx_game_fire
             tax
             ldy #0
             sty grid_gfx,x
-            sta player_fire
+            sty player_fire                 ; next block needs a full charge
 .game_fire_return
             jmp jx_on_press_fire_return
 
@@ -536,6 +626,9 @@ jx_game_no_fire
             jmp jx_on_press_fire_return            
 
 jx_game_move
+            ; no rotating while fire is held
+            bit jx_player_input
+            bpl ._jx_game_skip_down
             ldx #0
             lsr 
             bcc ._jx_game_skip_up

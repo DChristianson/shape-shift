@@ -1,5 +1,9 @@
 CENTER_X = 80
+MIRROR_X = 2 * CENTER_X - 8     ; resp_obj x of an 8 pixel object mirrored about the board center
 
+    ; draw a line, then skip x lines (x > 0)
+grid_draw_skip
+            jsr grid_draw_line
 _skip_lines
 ._skip_line_loop
             sta WSYNC
@@ -14,14 +18,6 @@ _skip_lines
 
         MAC DRAW_RETURN
             jmp draw_return
-        ENDM
-
-        MAC SET_X
-.OBJECT SET {1}
-.XPOS   SET {2}
-            ldx #(.OBJECT)
-            lda #(.XPOS + CENTER_X)
-            jsr resp_obj
         ENDM
 
 load_shape
@@ -217,25 +213,142 @@ __grid_draw_line_code_size = . - __grid_draw_line_code
             jsr _skip_lines
         ENDM
 
+        MAC DRAW_SKIP
+            ldx #{1}
+            jsr grid_draw_skip
+        ENDM
+
+        ; object {1} draws grid cell {2} (grid_gfx index, col * 5 + row)
         MAC UPDATE_GFX
-            lda grid_gfx_{1}+{2}
+            lda grid_gfx+{2}
             sta grid_draw_col_{1}
         ENDM
 
+; kernel per rotation step: 0, 75, 60, 45, 30, 15 degrees
+; 75 and 60 are the 15 and 30 kernels mirrored left-right
 DRAW_TABLE_LO
     byte <(DRAW_BOARD_0-1)
-    byte <(DRAW_BOARD_75-1)
-    byte <(DRAW_BOARD_60-1)
+    byte <(DRAW_BOARD_15-1)
+    byte <(DRAW_BOARD_30-1)
     byte <(DRAW_BOARD_45-1)
     byte <(DRAW_BOARD_30-1)
     byte <(DRAW_BOARD_15-1)
 DRAW_TABLE_HI
-    byte >(DRAW_BOARD_0-1)  ; 63 - 111 48 +4-5 (43-44)  
-    byte >(DRAW_BOARD_75-1)
-    byte >(DRAW_BOARD_60-1)
+    byte >(DRAW_BOARD_0-1)
+    byte >(DRAW_BOARD_15-1)
+    byte >(DRAW_BOARD_30-1)
     byte >(DRAW_BOARD_45-1)
     byte >(DRAW_BOARD_30-1)
-    byte >(DRAW_BOARD_15-1) ; 63 - 116 53 +1-2 (51-52) +5 +8  -3
+    byte >(DRAW_BOARD_15-1)
+BOARD_MIRROR
+    byte 0, $80, $80, 0, 0, 0
+BOARD_XPOS_LAST                     ; index of the kernel's last BOARD_XPOS entry
+    byte BOARD_XPOS_15 - BOARD_XPOS + 4
+    byte BOARD_XPOS_15 - BOARD_XPOS + 4
+    byte BOARD_XPOS_30 - BOARD_XPOS + 4
+    byte BOARD_XPOS_45 - BOARD_XPOS + 4
+    byte BOARD_XPOS_30 - BOARD_XPOS + 4
+    byte BOARD_XPOS_15 - BOARD_XPOS + 4
+
+; vblank: pick the kernel's mirroring and object positions.
+; A mirrored kernel draws angle A as 90-A: x positions mirror about the board
+; center, hmove amounts negate (hm_vars), and grid_gfx columns 0<->4 and 1<->3
+; are swapped from the header until overscan, so it draws the cells the
+; unmirrored 90-A kernel would.
+board_setup
+            lda shape_rot
+            lsr
+            lsr
+            tax
+            lda BOARD_MIRROR,x
+            sta board_mirror
+            ldy BOARD_XPOS_LAST,x
+            ldx #4
+._board_setup_pos_loop
+            lda BOARD_XPOS,y
+            bit board_mirror
+            bpl ._board_setup_pos_save
+            eor #$ff
+            sec
+            adc #MIRROR_X               ; MIRROR_X - x
+._board_setup_pos_save
+            sta board_pos,x
+            dey
+            dex
+            bpl ._board_setup_pos_loop
+            rts
+
+; header (on the timer): hmove amounts, and the column swap if mirrored
+board_header
+            ldy #4
+            bit board_mirror
+            bpl ._board_header_hm
+            ldy #9
+._board_header_hm
+            ldx #4
+._board_header_hm_loop
+            lda HM_VALUES,y
+            sta hm_vars,x
+            dey
+            dex
+            bpl ._board_header_hm_loop
+            bit board_mirror
+            bmi swap_gfx_cols
+            rts
+
+HM_VALUES
+    byte $10, $20, $30, $40, $50    ; hm_vars+k = (k + 1) << 4
+    byte $f0, $e0, $d0, $c0, $b0    ; negated, mirrored
+
+; swap grid_gfx columns 0<->4 and 1<->3
+swap_gfx_cols
+            ldx #NUM_COLUMNS-1
+._swap_gfx_cols_loop
+            lda grid_gfx_0,x
+            ldy grid_gfx_4,x
+            sty grid_gfx_0,x
+            sta grid_gfx_4,x
+            lda grid_gfx_1,x
+            ldy grid_gfx_3,x
+            sty grid_gfx_1,x
+            sta grid_gfx_3,x
+            dex
+            bpl ._swap_gfx_cols_loop
+            rts
+
+        MAC POSITION_OBJ
+            ldx #{1}
+            lda board_pos+{1}
+            jsr resp_obj
+        ENDM
+
+; position the rotated board's objects, in ascending x so each resp_obj fits
+; its line. The forced WSYNC before the last one keeps the line count fixed
+; (6 lines + 2 for hmove) whatever the positions. Returns with Y = 0.
+position_board
+            bit board_mirror
+            bmi ._position_board_rev
+            POSITION_OBJ 0
+            POSITION_OBJ 1
+            POSITION_OBJ 2
+            POSITION_OBJ 3
+            sta WSYNC
+            POSITION_OBJ 4
+            jmp ._position_board_done
+._position_board_rev
+            POSITION_OBJ 4
+            POSITION_OBJ 3
+            POSITION_OBJ 2
+            POSITION_OBJ 1
+            sta WSYNC
+            POSITION_OBJ 0
+._position_board_done
+            sta WSYNC
+            sta HMOVE
+            sta WSYNC
+            sta HMCLR
+            ldy #0
+            rts
 
 GRID_BITS
     byte %01111111
@@ -268,16 +381,22 @@ DRAW_BOARD_0
         SET_COL 2, -4
         SET_COL 3, 5
         SET_COL 4, 14
+        ; the ball again: its column, or the beam on a clear shot
+        ldx #4
+        lda board_ball_x
+        jsr resp_obj
         sta WSYNC
         sta HMOVE
         sta WSYNC
         sta HMCLR
+        lda beam_enabl          ; clear shot: beam from the top of the board
+        sta ENABL
         lda target_row
         bne ._grid_draw_row0_color
         lda #TARGET_COLOR
         sta COLUPF
 ._grid_draw_row0_color
-        SKIP_LINES 22
+        SKIP_LINES 20           ; 22 less the 2 lines the ball's resp_obj takes
         ldx #0
 _grid_draw_loop:
         lda grid_gfx_0,x
