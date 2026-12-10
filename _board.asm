@@ -20,21 +20,7 @@ _skip_lines
             jmp draw_return
         ENDM
 
-load_shape
-            sta target_shape
-            asl
-            asl
-            clc
-            adc target_shape
-            adc #NUM_COLUMNS-1
-            tay
-            ldx #NUM_COLUMNS-1
-._copy_shape_loop
-            lda SHAPES,y
-            sta target_shape,x
-            dey
-            dex
-            bpl ._copy_shape_loop
+; a full grid for a new shape (load_shape, in the designs bank, sets target_shape)
 refill_grid
             lda #$f8
             ldx #NUM_COLUMNS-1
@@ -95,6 +81,8 @@ test_grid_copy
             sta grid_test,x
             dex
             bpl ._copy_test_grid_loop
+            inx
+            stx test_rot
             rts
 
 test_grid_match
@@ -114,6 +102,7 @@ test_grid_match
             byte $2c
 ._test_grid_fail
             ldy #-1
+            inc test_rot
             ldx #NUM_COLUMNS-1
 ._test_grid_rotate_loop
             asl grid_test,x
@@ -391,11 +380,6 @@ DRAW_BOARD_0
         sta HMCLR
         lda beam_enabl          ; clear shot: beam from the top of the board
         sta ENABL
-        lda target_row
-        bne ._grid_draw_row0_color
-        lda target_color
-        sta COLUPF
-._grid_draw_row0_color
         SKIP_LINES 20           ; 22 less the 2 lines the ball's resp_obj takes
         ldx #0
 _grid_draw_loop:
@@ -409,73 +393,204 @@ _grid_draw_loop:
         sta grid_draw_col_3
         lda grid_gfx_4,x
         sta grid_draw_col_4
-        ; below the target row the ball's slot carries the beam
+        ; below the target row the ball's slot carries the beam or a drip
         ; (those cells are empty, so or-ing is safe)
         ldy ball_slot
         lda.w grid_draw_col_0,y
-        ora beam_enabl
+        ora ball_l0
         sta.w grid_draw_col_0,y
-        jsr grid_draw_line
+        jsr grid_draw_line      ;   37
+        cpx stream_row          ; 3 40
+        bcs ._stream_row        ; 2 42
+
+;; a row of blocks: the target and the rows above it
+        ldy #13
+_grid_draw_line_loop:
+        sta WSYNC
+        ; the target block melts from the bottom up: ENERGY_COLOR from the
+        ; line where Y < melt_y (the ball draws it, so COLUPF is its colour)
+        cpx target_row          ; 3  3
+        bne ._grid_draw_no_melt ; 2  5
+        cpy melt_y              ; 3  8
+        bcs ._grid_draw_no_melt ; 2 10
+        lda #ENERGY_COLOR       ; 2 12
+        sta COLUPF              ; 3 15
+._grid_draw_no_melt
+        dey
+        bne _grid_draw_line_loop
         cpx target_row
         bne ._grid_draw_not_target
         lda beam_hmbl
         sta HMBL            ; applied with the clock change on the first gap line
 ._grid_draw_not_target
-        ldy #13
-_grid_draw_line_loop:
-        sta WSYNC
-        cpy #12             ; 3rd line of the bar's row: the bar ends
-        bne ._grid_draw_bar_on
-        cpx bar_row
-        bne ._grid_draw_bar_on
-        lda #0
-        sta beam_enabl
-        sta ENABL
-._grid_draw_bar_on
-        dey
-        bne _grid_draw_line_loop
         sta WSYNC
         ; gap line 1
-        sta HMOVE
-        lda #0
-        sta GRP0
-        sta GRP1
-        sta ENAM0
-        sta ENAM1
-        cpx target_row
-        bne ._grid_draw_gap_beam
-        lda beam_fire
-        beq ._grid_draw_gap_beam    ; not firing: the ball stays 8 wide for the bar
-        sta beam_enabl
-        sty CTRLPF          ; ball -> 1 clock (Y = 0 from the line loop)
+        sta HMOVE               ; 3  3
+        lda #0                  ; 2  5
+        sta GRP0                ; 3  8
+        sta GRP1                ; 3 11
+        sta ENAM0               ; 3 14
+        sta ENAM1               ; 3 17
+        cpx target_row          ; 3 20
+        bne ._grid_draw_gap_beam; 2 22  A = 0
+        lda beam_fire           ; 3 25
+        beq ._grid_draw_gap_beam; 2 27  not firing: no beam
+        sty CTRLPF              ; 3 30  ball -> 1 clock (Y = 0 from the line loop)
+        ldy #ENERGY_COLOR       ; 2 32  the beam's colour: the melt may not reach the bottom
+        sty COLUPF              ; 3 35
 ._grid_draw_gap_beam
-        lda beam_enabl
-        sta ENABL
-        inx
+        sta ENABL               ; 3 38  the beam's solid under the target, to the next row
+        sta beam_enabl          ; 3 41
+        sta ball_l0             ; 3 44
+        lda stream_ptr          ; 3 47  every row moves the stream on 16 entries
+        sec                     ; 2 49
+        sbc #16                 ; 2 51
+        sta stream_ptr          ; 3 54
+        inx                     ; 2 56
         sta WSYNC
         ; gap line 2
         sta HMCLR
-        cpx target_row
-        bne ._grid_draw_gap_color
-        lda target_color
+        lda beam_fire       ; a drip's first row next: a wider ball, its colour
+        bne ._grid_draw_line_16
+        cpx stream_row
+        bcc ._grid_draw_line_16
+        lda DRIP_ROW_COLOR,x
         sta COLUPF
-._grid_draw_gap_color
-        cpx bar_row
-        bne ._grid_draw_gap_bar
-        lda #TARGET_COLOR   ; the bar under the target block, from the next line
-        sta COLUPF
-        lda #2
-        sta beam_enabl
-._grid_draw_gap_bar
+        lda #DRIP_CTRLPF
+        sta CTRLPF
+._grid_draw_line_16
         sta WSYNC
-        lda beam_enabl      ; a bar starts on the line before its row
-        sta ENABL
-        cpx #5
-        bne _grid_draw_loop
-        SKIP_LINES 3            ; the bar under row 4
-        lda beam_enabl          ; and ends; a beam stays on
-        and beam_fire
-        sta beam_enabl
-        sta ENABL
-        SKIP_LINES 18
+        lda beam_enabl      ; 3  3  the beam (or the stream's gap line 2) again
+        sta ENABL           ; 3  6
+        cpx #5              ; 2  8
+        beq ._grid_draw_rows_done
+        jmp _grid_draw_loop     ; out of branch range
+
+;; a stream row, under the target: every line's ENABL and next HMBL from the
+;; stream table (the beam's dots or a drip's sparks), across the gap lines too
+._stream_row
+        bne ._stream_row_on     ; 2 45  (the cpx above) not the stream's first row
+        lda beam_fire           ; 3 48  a drip starts: the ball to its first offset
+        bne ._stream_row_lines  ; 2 50
+        lda frame               ; 3 53
+        and #(DRIP_PERIOD - 1)  ; 2 55
+        tay                     ; 2 57
+        lda DRIP_ALIGN,y        ; 4 61
+        sta HMBL                ; 3 64  applied by line 1's HMOVE
+        jmp ._stream_row_lines  ; 3 67
+._stream_row_on
+        ldy #14                 ; 2 48  line 0's entry: its move, for line 1's HMOVE
+        lda (stream_ptr),y      ; 5 53  (grid_draw_line has cleared HMBL)
+        sta HMBL                ; 3 56
+._stream_row_lines
+        ldy #13
+._stream_line_loop
+        sta WSYNC
+        sta HMOVE               ; 3  3  the comb is lost on the black background
+        lda (stream_ptr),y      ; 5  8
+        sta ENABL               ; 3 11  ball is at pixel 58+: cycle 42+
+        sta HMBL                ; 3 14
+        dey
+        bne ._stream_line_loop
+        sta WSYNC
+        ; gap line 1
+        sta HMOVE               ; 3  3
+        lda (stream_ptr),y      ; 5  8  Y = 0
+        sta ENABL               ; 3 11
+        sta HMBL                ; 3 14
+        lda #0                  ; 2 16
+        sta GRP0                ; 3 19
+        sta GRP1                ; 3 22
+        sta ENAM0               ; 3 25
+        sta ENAM1               ; 3 28
+        lda stream_ptr          ; 3 31  the next row's 16 entries
+        sec                     ; 2 33
+        sbc #16                 ; 2 35
+        sta stream_ptr          ; 3 38
+        inx                     ; 2 40
+        sta WSYNC
+        ; gap line 2 (and the line after, which has no time to change it)
+        sta HMOVE               ; 3  3
+        ldy #15                 ; 2  5
+        lda (stream_ptr),y      ; 5 10
+        sta ENABL               ; 3 13
+        sta HMBL                ; 3 16  for line 0's HMOVE (in grid_draw_line)
+        sta beam_enabl          ; 3 19  the next line's ENABL
+        dey                     ; 2 21
+        lda (stream_ptr),y      ; 5 26  line 0's, or'd into the ball's slot
+        sta ball_l0             ; 3 29
+        lda beam_fire           ; 3 32  a drip's rows darken down the screen
+        bne ._grid_draw_line_16 ; 2 34
+        lda DRIP_ROW_COLOR,x    ; 4 38
+        sta COLUPF              ; 3 41
+        jmp ._grid_draw_line_16
+
+._grid_draw_rows_done
+        ; past the board the stream runs STREAM_BELOW more lines; a drip
+        ; darkens as it falls
+        lda stream_row
+        bpl ._grid_draw_stream_below
+        SKIP_LINES 21
         DRAW_RETURN
+._grid_draw_stream_below
+        cmp #5
+        bne ._grid_draw_below_ptr
+        lda beam_fire
+        bne ._grid_draw_below_ptr
+        lda frame               ; a drip from row 4's block starts here
+        and #(DRIP_PERIOD - 1)
+        tay
+        lda DRIP_ALIGN,y
+        sta HMBL
+._grid_draw_below_ptr
+        lda stream_ptr
+        sec
+        sbc #(STREAM_BELOW - 14) ; read from STREAM_BELOW down, after line 0's 14
+        sta stream_ptr
+        ldy #STREAM_BELOW
+        lda beam_fire
+        bne ._grid_draw_beam_below_loop
+._grid_draw_drip_below_loop
+        sta WSYNC
+        sta HMOVE               ; 3  3
+        lda (stream_ptr),y      ; 5  8
+        sta ENABL               ; 3 11
+        sta HMBL                ; 3 14
+        tya                     ; 2 16
+        lsr                     ; 2 18
+        lsr                     ; 2 20
+        and #$0e                ; 2 22
+        ora #ENERGY_HUE         ; 2 24
+        sta COLUPF              ; 3 27
+        dey
+        bne ._grid_draw_drip_below_loop
+        beq ._grid_draw_below_done  ; always
+._grid_draw_beam_below_loop
+        sta WSYNC
+        lda (stream_ptr),y
+        sta ENABL
+        dey
+        bne ._grid_draw_beam_below_loop
+._grid_draw_below_done
+        sta HMCLR
+    IF STREAM_BELOW < 21
+        SKIP_LINES 21 - STREAM_BELOW
+    ENDIF
+        DRAW_RETURN
+
+; power rail: Y = pixel a, X = power_pf byte: that byte's pixels >= a
+power_ge
+        tya
+        sec
+        sbc POWER_PF_START,x
+        bcc ._power_ge_all      ; a is left of the byte
+        cmp POWER_PF_WIDTH,x
+        bcs ._power_ge_none     ; a is right of it
+        lda POWER_GE_SELF-4,y
+        rts
+._power_ge_all
+        lda #$ff
+        rts
+._power_ge_none
+        lda #0
+        rts
