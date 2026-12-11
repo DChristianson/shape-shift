@@ -114,7 +114,27 @@ GM_STARTUP = 3 ; power on, times out to the title
 GM_TITLE   = 4 ; waits for a fire press
 GM_INTRO   = 5 ; times out to the shape
 GM_FAR     = 6 ; the first transition
-GM_ENTER   = 6 ; a new board enters (bank 3 draws it), then GM_SHAPE
+GM_ENTER   = 6 ; a new board enters, spin & burst (bank 3 draws it)
+GM_INSTRUCT = 7 ; the shift's instructions (bank 5, text)
+GM_BOSS    = 8 ; the boss's announcement (bank 5, text)
+GM_GAMEOVER = 9 ; game over: the level reached (bank 5, text), then the title
+GM_ENTER_COLS = 10 ; entrance: the centre column drops, the others replicate out
+GM_ENTER_ROWS = 11 ; entrance: the middle row slides in, the others replicate out
+GM_WIN_COLLAPSE = 12 ; exit on a match: cells collapse in (bank 3)
+GM_WIN_ERASE = 13 ; exit on a match: cells flash and erase at random
+GM_FAIL_SHAKE = 14 ; exit on a fail: shake, red, cells drop at random
+GM_FAIL_ROWS = 15 ; exit on a fail: to the centre row, then a line
+GM_FAIL_COLS = 16 ; exit on a fail: to the centre column, then collapse
+GM_LAST    = 16
+; a transition's next mode (FAR_NEXT, bank 3) can also be one of these
+NEXT_SHAPE = $80    ; load the next shape (as a win's hold ends), then it enters
+SAME_SHAPE = $81    ; load this shape again (as a fail's), then it enters
+NEXT_ENTRANCE = $82 ; this board enters: next_board_mode (bank 6) picks how
+; Board transitions: a transition whose FAR_VBLANK is anim_vblank (bank 6)
+; is drawn by the game bank's own kernels: anim_vblank runs its ANIM_STEP
+; routine (which edits grid_gfx, board_x, board_y, board_color, tank_dry,
+; shape_rot_dir...) and returns to board_vblank, the rest of the game
+; bank's vblank, with no beam (player_fire 0). Their state: anim_state.
 MODE_FRAMES = 120 ; length of each timed mode
     IF BLOCK_FIRE_THRESHOLD != 14 * 4
         ECHO "BLOCK_FIRE_THRESHOLD: the melt (player_fire / 4 + 1) must cover 13 kernel lines"
@@ -289,6 +309,12 @@ CODE_RAM = .
     ORG CODE_RAM
 
 grid_draw_line ds __grid_draw_line_code_size
+anim_state    ds 3 ; a board transition's own (the one running); the screens bank's
+                   ; and text screens' borrowed RAM never includes these
+    IF . > $FC
+        ECHO "RAM runs into the stack ($FC-$FF: 4 bytes, two jsr levels)"
+        ERR
+    ENDIF
 grid_draw_col_0 = grid_draw_line + __grid_draw_col_0_offset
 grid_draw_col_1 = grid_draw_line + __grid_draw_col_1_offset
 grid_draw_col_2 = grid_draw_line + __grid_draw_col_2_offset
@@ -464,6 +490,7 @@ jx_game_player_move_lr
 ;; test: store this frame's match result, and win, fail or keep playing
             jsr test_game
 .test_game_skip
+    DEF_LBL board_vblank                    ; a board transition's step returns here
             ; the 0 degree kernel changes COLUPF for the target, and the ship
             ; COLUP0, so reset them every frame
             lda board_color
@@ -1243,42 +1270,6 @@ win_align
 ._win_align_done
             rts
 
-; a timed mode ran out (called in overscan; game_start calls it for the
-; intro): win: the next shape, fail and intro: this one, which then enters
-; (GM_ENTER); the entrance: play
-mode_timeout
-            ldx game_mode
-            cpx #GM_FAR
-            bcc ._timeout_load              ; win, fail, the intro: a board
-            JMP_LBL far_timeout             ; a transition: its tables say what's next
-._timeout_load
-            ldy level_counter
-            cpx #GM_WIN
-            bne ._timeout_save
-            iny
-            cpy #NUM_SHAPES
-            bcc ._timeout_save
-            ldy #0                          ; past the last shape: start over
-._timeout_save
-            sty level_counter
-            JMP_LBL load_shape              ; designs bank: target_shape
-    DEF_LBL load_shape_return
-            jsr refill_grid
-            jsr test_grid_copy
-            jsr load_gfx
-            ; a full board looks the same at every angle: drop any rotation
-            lda #0
-            sta shape_rot
-            sta shape_rot_dir
-            sta player_fire
-            lda #$ff                        ; no drip
-            sta drip_state
-            ; no match results for the new shape yet
-            lda #MATCH_UNTESTED * $55       ; every slot
-            sta target_match
-            ldx #GM_ENTER
-            jmp start_mode
-
 ; per board mode, indexed by GM_* (the screens bank has its own)
 MODE_TIMER
     byte 0, MODE_FRAMES, MODE_FRAMES
@@ -1564,6 +1555,47 @@ OBJ_BY_SLOT_4
         ERR
     ENDIF
 
+; (untimed code in the rest of this page)
+; a timed mode ran out (called in overscan; game_start calls it for the
+; intro): a transition's tables say what's next; a hold's end (win, fail,
+; the intro) goes to the logic bank (hold_timeout), which may play an exit
+; and comes back to timeout_load: the next shape or this one again, then
+; next_board_mode (bank 6) picks how it enters
+mode_timeout
+            ldx game_mode
+            cpx #GM_FAR
+            bcc ._timeout_hold              ; win, fail, the intro
+            JMP_LBL far_timeout             ; a transition: its tables say what's next
+._timeout_hold
+            JMP_LBL hold_timeout            ; the logic bank: an exit first, or timeout_load
+; X = GM_WIN: the next shape, else this one again; then its board enters
+    DEF_LBL timeout_load
+            ldy level_counter
+            cpx #GM_WIN
+            bne ._timeout_save
+            iny
+            cpy #NUM_SHAPES
+            bcc ._timeout_save
+            ldy #0                          ; past the last shape: start over
+._timeout_save
+            sty level_counter
+            JMP_LBL load_shape              ; designs bank: target_shape
+    DEF_LBL load_shape_return
+            jsr refill_grid
+            jsr test_grid_copy
+            jsr load_gfx
+            ; a full board looks the same at every angle: drop any rotation
+            lda #0
+            sta shape_rot
+            sta shape_rot_dir
+            sta player_fire
+            lda #$ff                        ; no drip
+            sta drip_state
+            ; no match results for the new shape yet
+            lda #MATCH_UNTESTED * $55       ; every slot
+            sta target_match
+            JMP_LBL next_board_mode         ; the logic bank picks how it enters
+
     ORG BANK_ORG + $F00
     RORG BANK_RORG + $F00
 STREAM_ROW_OFFSET ; 16 * row (5: the stream starts below the board, at line 0's entry)
@@ -1621,12 +1653,14 @@ POWER_GE_SELF
 
 ;-----------------------------------------------------------------------
     START_BANK 5
-    ; (empty: text screens)
+    include "_text.asm"
     END_BANK
 
 ;-----------------------------------------------------------------------
     START_BANK 6
     include "_logic.asm"
+    include "_anim_enter.asm"
+    include "_anim_exit.asm"
     END_BANK
 
 ;-----------------------------------------------------------------------

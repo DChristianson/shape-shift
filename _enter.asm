@@ -241,19 +241,86 @@ enter_vblank_end
 ; (far_timeout); start_mode hands a new one here to start (far_start). Each
 ; transition has a column in these tables, from GM_FAR: its vblank entry,
 ; which runs the rest of vblank and the screen and ends at the game bank's
-; far_footer; its frames; its board colour; and the mode after it.
+; far_footer (or, for a board transition, anim_vblank: see GM_FAR); its
+; frames; its board colour; and the mode after it: a transition, a board
+; mode, a screen mode (the screens bank's frame loop takes over), or
+; NEXT_SHAPE, SAME_SHAPE, NEXT_ENTRANCE. A line per transition in each.
 FAR_VBLANK_LO
     byte <(enter_vblank - 1)        ; GM_ENTER
+    byte <(text_vblank - 1)         ; GM_INSTRUCT
+    byte <(text_vblank - 1)         ; GM_BOSS
+    byte <(text_vblank - 1)         ; GM_GAMEOVER
+    byte <(anim_vblank - 1)         ; GM_ENTER_COLS
+    byte <(anim_vblank - 1)         ; GM_ENTER_ROWS
+    byte <(collapse_vblank - 1)     ; GM_WIN_COLLAPSE
+    byte <(anim_vblank - 1)         ; GM_WIN_ERASE
+    byte <(anim_vblank - 1)         ; GM_FAIL_SHAKE
+    byte <(anim_vblank - 1)         ; GM_FAIL_ROWS
+    byte <(anim_vblank - 1)         ; GM_FAIL_COLS
 FAR_VBLANK_HI
-    byte >(enter_vblank - 1)
+    byte >(enter_vblank - 1)        ; GM_ENTER
+    byte >(text_vblank - 1)         ; GM_INSTRUCT
+    byte >(text_vblank - 1)         ; GM_BOSS
+    byte >(text_vblank - 1)         ; GM_GAMEOVER
+    byte >(anim_vblank - 1)         ; GM_ENTER_COLS
+    byte >(anim_vblank - 1)         ; GM_ENTER_ROWS
+    byte >(collapse_vblank - 1)     ; GM_WIN_COLLAPSE
+    byte >(anim_vblank - 1)         ; GM_WIN_ERASE
+    byte >(anim_vblank - 1)         ; GM_FAIL_SHAKE
+    byte >(anim_vblank - 1)         ; GM_FAIL_ROWS
+    byte >(anim_vblank - 1)         ; GM_FAIL_COLS
 FAR_VBLANK_BANK
-    byte enter_vblank_BANK
+    byte enter_vblank_BANK          ; GM_ENTER
+    byte text_vblank_BANK           ; GM_INSTRUCT
+    byte text_vblank_BANK           ; GM_BOSS
+    byte text_vblank_BANK           ; GM_GAMEOVER
+    byte anim_vblank_BANK           ; GM_ENTER_COLS
+    byte anim_vblank_BANK           ; GM_ENTER_ROWS
+    byte collapse_vblank_BANK       ; GM_WIN_COLLAPSE
+    byte anim_vblank_BANK           ; GM_WIN_ERASE
+    byte anim_vblank_BANK           ; GM_FAIL_SHAKE
+    byte anim_vblank_BANK           ; GM_FAIL_ROWS
+    byte anim_vblank_BANK           ; GM_FAIL_COLS
 FAR_FRAMES
-    byte ENTER_FRAMES
+    byte ENTER_FRAMES               ; GM_ENTER
+    byte 255                        ; GM_INSTRUCT
+    byte 180                        ; GM_BOSS
+    byte 240                        ; GM_GAMEOVER
+    byte 90                         ; GM_ENTER_COLS
+    byte 90                         ; GM_ENTER_ROWS
+    byte 90                         ; GM_WIN_COLLAPSE
+    byte 90                         ; GM_WIN_ERASE
+    byte 90                         ; GM_FAIL_SHAKE
+    byte 90                         ; GM_FAIL_ROWS
+    byte 90                         ; GM_FAIL_COLS
 FAR_COLOR
-    byte WHITE
+    byte WHITE                      ; GM_ENTER
+    byte WHITE                      ; GM_INSTRUCT
+    byte WHITE                      ; GM_BOSS
+    byte WHITE                      ; GM_GAMEOVER
+    byte WHITE                      ; GM_ENTER_COLS
+    byte WHITE                      ; GM_ENTER_ROWS
+    byte GREEN                      ; GM_WIN_COLLAPSE
+    byte GREEN                      ; GM_WIN_ERASE
+    byte RED                        ; GM_FAIL_SHAKE
+    byte RED                        ; GM_FAIL_ROWS
+    byte RED                        ; GM_FAIL_COLS
 FAR_NEXT
-    byte GM_SHAPE
+    byte GM_SHAPE                   ; GM_ENTER
+    byte NEXT_ENTRANCE              ; GM_INSTRUCT
+    byte NEXT_ENTRANCE              ; GM_BOSS
+    byte GM_TITLE                   ; GM_GAMEOVER
+    byte GM_SHAPE                   ; GM_ENTER_COLS
+    byte GM_SHAPE                   ; GM_ENTER_ROWS
+    byte NEXT_SHAPE                 ; GM_WIN_COLLAPSE
+    byte NEXT_SHAPE                 ; GM_WIN_ERASE
+    byte SAME_SHAPE                 ; GM_FAIL_SHAKE
+    byte SAME_SHAPE                 ; GM_FAIL_ROWS
+    byte SAME_SHAPE                 ; GM_FAIL_COLS
+    IF FAR_NEXT - FAR_COLOR != GM_LAST - GM_FAR + 1
+        ECHO "the dispatcher's tables: a line per transition, GM_FAR to GM_LAST"
+        ERR
+    ENDIF
 
     DEF_LBL far_vblank
             ldx game_mode
@@ -275,10 +342,32 @@ FAR_NEXT
             sta COLUP1
             JMP_LBL far_rts
 
-; X = game_mode, a transition whose time ran out
+; X = game_mode, a transition whose time ran out (the game bank's
+; overscan, from its mode_timeout)
     DEF_LBL far_timeout
             lda FAR_NEXT-GM_FAR,x
+            bmi ._far_next_special
             tax
             cpx #GM_FAR
             bcs far_start                   ; another transition
+            cpx #GM_STARTUP
+            bcs ._far_next_screen
             JMP_LBL start_mode              ; a board mode: the game bank's tables
+._far_next_screen
+            JMP_LBL screen_start            ; a screen mode: the screens bank's loop
+._far_next_special
+            cmp #NEXT_ENTRANCE
+            beq ._far_next_entrance
+            ldx #GM_WIN                     ; NEXT_SHAPE: as a win's hold ends
+            cmp #NEXT_SHAPE
+            beq ._far_next_load
+            ldx #GM_FAIL                    ; SAME_SHAPE: as a fail's
+._far_next_load
+            JMP_LBL timeout_load
+._far_next_entrance
+            JMP_LBL next_board_mode
+
+; GM_WIN_COLLAPSE's vblank (stream C: the burst backwards); for now, drawn
+; as a board transition with no step
+    DEF_LBL collapse_vblank
+            JMP_LBL anim_vblank

@@ -612,3 +612,14 @@ screen_set_mode
             sta title_seed
 ._set_mode_done
             rts
+
+; from a transition's end (bank 3's far_timeout, in the game bank's
+; overscan, inside its jsr mode_timeout): X = a screen mode. The screens
+; bank's loop takes over, so that jsr's return address is dropped; the
+; overscan finishes on the game bank's timer
+    DEF_LBL screen_start
+            pla
+            pla
+            txa
+            jsr screen_set_mode
+            jmp ._screen_overscan_wait
