@@ -96,17 +96,23 @@ POWER_RIGHT = 35 ; the right flow starts at pixel 30 (POWER_RIGHT - 5), the
                  ; image's edge, as the left starts at pixel 4 (0-3 are dark)
 POWER_FADE_MASK = 3 ; the rail dims a step every POWER_FADE_MASK + 1 frames
 
-; game modes. The board modes come first: game_mode >= GM_STARTUP is a
-; screen mode, run by the screens bank (bank 1); the board modes by the game
-; bank (bank 0). ; screen mode (no board). Timed modes move on when mode_timer runs out.
+; game modes. Timed modes move on when mode_timer runs out.
+; - board modes, run and drawn by the game bank (bank 0)
+; - screen modes (no board), run by the screens bank (bank 1)
+; - transitions, from GM_FAR up: the game bank runs their frame up to its
+;   input, then hands it to the dispatcher (bank 3, far_vblank), whose
+;   tables give each one's code (in any bank), length, colour and next mode.
+;   Adding one changes no game bank code: a GM_ here after the last, and a
+;   column in the dispatcher's tables.
 GM_SHAPE   = 0 ; playing the current shape
 GM_WIN     = 1 ; shape matched: turn it to match the preview, hold it green,
                ; then the next shape
 GM_FAIL    = 2 ; target block shot: hold it red, then the same shape again
-GM_ENTER   = 3 ; a new board enters (bank 3 draws it), then GM_SHAPE
-GM_STARTUP = 4 ; power on, times out to the title
-GM_TITLE   = 5 ; waits for a fire press
-GM_INTRO   = 6 ; times out to the shape
+GM_STARTUP = 3 ; power on, times out to the title
+GM_TITLE   = 4 ; waits for a fire press
+GM_INTRO   = 5 ; times out to the shape
+GM_FAR     = 6 ; the first transition
+GM_ENTER   = 6 ; a new board enters (bank 3 draws it), then GM_SHAPE
 MODE_FRAMES = 120 ; length of each timed mode
     IF BLOCK_FIRE_THRESHOLD != 14 * 4
         ECHO "BLOCK_FIRE_THRESHOLD: the melt (player_fire / 4 + 1) must cover 13 kernel lines"
@@ -373,12 +379,12 @@ jx_on_move_return
             sta player_input
 
 ;; game mode: only GM_SHAPE plays; win/fail hold the board (win turns it);
-;; the entrance (bank 3) runs the rest of vblank itself
+;; a transition's bank runs the rest of the frame itself
             lda game_mode
             beq jx_game_player_move_lr
-            cmp #GM_ENTER
-            bne ._game_not_enter
-            JMP_LBL enter_vblank
+            cmp #GM_FAR
+            bcc ._game_not_enter
+            JMP_LBL far_vblank              ; a transition: its bank runs the rest of the frame
 ._game_not_enter
             cmp #GM_WIN
             bne .test_game_skip
@@ -793,7 +799,6 @@ jx_game_player_move_lr
             jmp vblankEnd
 
     TIMED_AT $2e9
-    DEF_LBL enter_vblank_done
 vblankEnd
             ldx #$00
 waitOnVBlank            
@@ -803,11 +808,9 @@ waitOnVBlank
             stx VBLANK
 
 board_kernel
-            lda game_mode
-            cmp #GM_ENTER
-            bne ._board_kernel_play
-            JMP_LBL enter_kernel            ; the entrance draws the screen
-._board_kernel_play
+            SLEEP 9                         ; (was the entrance's check, whose
+                                            ; branch crossed a page: the header
+                                            ; timer starts where it did)
 
             ; 5 header lines: mirrored board setup runs on the timer. A
             ; rotated board's kernel is in bank 2: the bank switch runs on
@@ -1058,7 +1061,7 @@ _track_power_loop                           ;       lines 7-8: the power rail
             sta PF1
             sta PF2
 
-    DEF_LBL enter_footer                    ; the entrance's screen ends here too
+    DEF_LBL far_footer                      ; a transition's screen ends here too
             ldx #3
 _footer_loop
             sta WSYNC
@@ -1240,11 +1243,9 @@ win_align
 ; (GM_ENTER); the entrance: play
 mode_timeout
             ldx game_mode
-            cpx #GM_ENTER
-            bne ._timeout_load
-            lda #GM_SHAPE
-            jsr set_mode
-            jmp set_board_color
+            cpx #GM_FAR
+            bcc ._timeout_load              ; win, fail, the intro: a board
+            JMP_LBL far_timeout             ; a transition: its tables say what's next
 ._timeout_load
             ldy level_counter
             cpx #GM_WIN
@@ -1270,15 +1271,14 @@ mode_timeout
             ; no match results for the new shape yet
             lda #MATCH_UNTESTED * $55       ; every slot
             sta target_match
-            lda #GM_ENTER
-            jsr set_mode
-            jmp set_board_color
+            ldx #GM_ENTER
+            jmp start_mode
 
 ; per board mode, indexed by GM_* (the screens bank has its own)
 MODE_TIMER
-    byte 0, MODE_FRAMES, MODE_FRAMES, ENTER_FRAMES
+    byte 0, MODE_FRAMES, MODE_FRAMES
 BOARD_COLOR
-    byte WHITE, GREEN, RED, WHITE
+    byte WHITE, GREEN, RED
 
 
     include "_board.asm"
@@ -1357,6 +1357,19 @@ MATCH_SPREAD
     byte $00, $55, $aa, $ff
 MATCH_SLOT
     byte $03, $0c, $30, $c0
+
+; X = a board mode or a transition: start it. A board mode's timer and
+; colour are in the tables here; a transition's in the dispatcher's
+    DEF_LBL start_mode
+            cpx #GM_FAR
+            bcs ._start_far
+            txa
+            jsr set_mode
+            jmp set_board_color
+._start_far
+            JMP_LBL far_start
+    DEF_LBL far_rts                         ; far_start returns through here
+            rts
 
 ; DRAW_BOARD_0's object for column 4, indexed by ball_slot (see OBJ_BY_SLOT)
 OBJ_BY_SLOT_4

@@ -1,10 +1,12 @@
-; bank 3: the board entrance (GM_ENTER), "spin & burst" from the board
-; transitions sketches: a single cell spins down onto the screen, swells and
-; glows, then bursts into the full board. Every new board (after the intro, a
-; win or a fail) enters this way; the game bank (bank 0) runs the frame and
-; jumps here for the rest of vblank (enter_vblank) and for the screen
-; (enter_kernel), which comes back for the footer (enter_footer). The
-; animation's tables are made by scripts/enter.py (_enter_data.asm).
+; bank 3: the transition dispatcher (at the end) and the board entrance
+; (GM_ENTER), "spin & burst" from the board transitions sketches: a single
+; cell spins down onto the screen, swells and glows, then bursts into the
+; full board. Every new board (after the intro, a win or a fail) enters this
+; way; the game bank (bank 0) runs the frame up to its input and the
+; dispatcher jumps here for the rest of vblank (enter_vblank), which waits
+; out the timer and draws the screen (enter_kernel), then jumps back for the
+; footer (far_footer). The animation's tables are made by scripts/enter.py
+; (_enter_data.asm).
 ;
 ; The sidebar (see SIDEBAR_X): the game draws it with COLUBK; here it's the
 ; playfield, reflected (SIDEBAR_PF0, SIDEBAR_PF1: the same edge, pixel 124),
@@ -116,13 +118,14 @@ enter_tread = grid_copy + 4 ; the ship's tread frame * 8, for the track
             sta PF2                         ; 18
             SLEEP 10                        ; 28
             sta HMCLR                       ; 31  past the HMOVE's 24 cycles
-            JMP_LBL enter_vblank_done
+            jmp enter_vblank_end            ; (at the bank's end: the kernel stays put)
 
 ; the screen, from the first line after vblank, cycle 35: the board's
 ; lines, then the target image and the track as the game bank draws them.
 ; Ends in the game's "line after" the track, at its footer. Every line
 ; matches the game's (scripts/enter.py: LAST_LINE).
-    DEF_LBL enter_kernel
+    TIMED_AT $0d5
+enter_kernel
             lda #SIDEBAR_COLOR              ; 37
             sta COLUPF                      ; 40  the first line: the sidebar alone
             lda mode_timer
@@ -365,7 +368,7 @@ enter_tread = grid_copy + 4 ; the ship's tread frame * 8, for the track
             sta PF0
             sta PF1
             sta PF2
-            JMP_LBL enter_footer
+            JMP_LBL far_footer
 
 ; A = x, X = object (0 P0, 1 P1, 2 M0, 3 M1, 4 BL): as the game's resp_obj
 enter_resp
@@ -388,3 +391,63 @@ enter_resp
     SHIP_TABLES ENTER_SHIP_GFX, ENTER_SHIP_COLOR, ENTER_RAIL_COLOR
 
     include "_enter_data.asm"
+
+; the end of the entrance's vblank: wait out the timer, then the screen at
+; cycle 35 of its first line, as when the game bank jumped to it
+enter_vblank_end
+            ldx #0
+._enter_vblank_wait
+            cpx INTIM
+            bmi ._enter_vblank_wait
+            sta WSYNC
+            stx VBLANK                      ; 3
+            SLEEP 29                        ;29 32
+            jmp enter_kernel                ; 3 35
+
+;-----------------------------------------------------------------------
+; the transition dispatcher. The game bank hands a transition's frame here
+; after its input (far_vblank), and its overscan when the time runs out
+; (far_timeout); start_mode hands a new one here to start (far_start). Each
+; transition has a column in these tables, from GM_FAR: its vblank entry,
+; which runs the rest of vblank and the screen and ends at the game bank's
+; far_footer; its frames; its board colour; and the mode after it.
+FAR_VBLANK_LO
+    byte <(enter_vblank - 1)        ; GM_ENTER
+FAR_VBLANK_HI
+    byte >(enter_vblank - 1)
+FAR_VBLANK_BANK
+    byte enter_vblank_BANK
+FAR_FRAMES
+    byte ENTER_FRAMES
+FAR_COLOR
+    byte WHITE
+FAR_NEXT
+    byte GM_SHAPE
+
+    DEF_LBL far_vblank
+            ldx game_mode
+            lda FAR_VBLANK_HI-GM_FAR,x
+            pha
+            lda FAR_VBLANK_LO-GM_FAR,x
+            pha
+            ldy FAR_VBLANK_BANK-GM_FAR,x
+            jmp SWITCH_BANKS
+
+; X = a transition
+    DEF_LBL far_start
+            stx game_mode
+            lda FAR_FRAMES-GM_FAR,x
+            sta mode_timer
+            lda FAR_COLOR-GM_FAR,x
+            sta board_color
+            sta COLUP0
+            sta COLUP1
+            JMP_LBL far_rts
+
+; X = game_mode, a transition whose time ran out
+    DEF_LBL far_timeout
+            lda FAR_NEXT-GM_FAR,x
+            tax
+            cpx #GM_FAR
+            bcs far_start                   ; another transition
+            JMP_LBL start_mode              ; a board mode: the game bank's tables
