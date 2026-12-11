@@ -1,6 +1,6 @@
 ; bank 1: power on, and the screens before play: startup and intro (a colour
 ; each, placeholders) and the title (the FHORMENTER logo forms in blocks,
-; glitches, and unforms on a fire press). F6 carts start in this bank. The screens
+; glitches, and unforms on a fire press). Every bank's reset vector switches to this bank. The screens
 ; have their own frame loop, timed like the game's; when the intro runs out
 ; its overscan jumps to the game bank (game_start), which loads the shape.
 
@@ -40,10 +40,10 @@ screen_frame
             lsr
             lsr
             lsr
-            sta jx_player_input
-            lda #$80
-            and INPT4
-            ora jx_player_input
+            bit INPT4
+            bpl ._screen_fire_down
+            ora #$80
+._screen_fire_down
             tay
             ; a fresh fire press on the title (not one held over) unforms it
             bmi ._screen_input_save
@@ -54,7 +54,6 @@ screen_frame
             bpl ._screen_input_save
             sta title_unform                ; A = GM_TITLE: nonzero
 ._screen_input_save
-            sty jx_player_input
             sty player_input
 
             lda game_mode
@@ -91,6 +90,10 @@ screen_frame
 screen_overscan
             lda #36
             sta TIM64T
+            ; the frame's game logic (bank 6), then audio (bank 7)
+            ldx #BANK_NUM                   ; to come back here
+            JMP_LBL logic_tick
+    DEF_LBL tick_return_1
             lda mode_timer
             beq ._screen_overscan_wait
             dec mode_timer
@@ -107,30 +110,6 @@ screen_overscan
             bne ._screen_overscan_wait
             sta WSYNC
             jmp screen_frame
-
-; A = screen mode: start its timer
-screen_set_mode
-            sta game_mode
-            tax
-            lda SCREEN_TIMER-GM_STARTUP,x
-            sta mode_timer
-            cpx #GM_TITLE
-            bne ._set_mode_done
-            ; the title starts black and forms; the gaps closed
-            lda #0
-            sta title_step
-            sta title_tick
-            sta title_unform
-            sta title_lane
-            ldx #TITLE_GAPS - 1
-._set_mode_gaps
-            sta gap_life,x
-            dex
-            bpl ._set_mode_gaps
-            lda #$a5
-            sta title_seed
-._set_mode_done
-            rts
 
 ;-----------------------------------------------------------------------
 ; title
@@ -318,6 +297,10 @@ title_random
             sta title_seed
             rts
 
+    ; screen_resp and the title kernel are pinned where they were timed
+    ; (and screen_resp's loop must stay in one page: checked below)
+    TIMED_AT $1fa
+
 ; A = x, X = object (0 P0, 1 P1, 2 M0, 3 M1, 4 BL): as the game's resp_obj
 screen_resp
             cpx #2 ; ball/missile carry
@@ -335,6 +318,10 @@ screen_resp
             sta.w HMP0,x            ;5  19
             sta RESP0,x             ;4  23
             rts
+    IF (._screen_resp_loop & $ff00) != ((. - 1) & $ff00)
+        ECHO "screen_resp: its loop crosses a page"
+        ERR
+    ENDIF
 
 ; one band of the logo: lines until Y = {1}, then the next band's index
         MAC TITLE_BAND
@@ -535,3 +522,27 @@ SCREEN_COLOR ; placeholders
     byte BLACK, SKY_BLUE, DARK_WATER+4
 
     include "_title.asm"
+
+; A = screen mode: start its timer
+screen_set_mode
+            sta game_mode
+            tax
+            lda SCREEN_TIMER-GM_STARTUP,x
+            sta mode_timer
+            cpx #GM_TITLE
+            bne ._set_mode_done
+            ; the title starts black and forms; the gaps closed
+            lda #0
+            sta title_step
+            sta title_tick
+            sta title_unform
+            sta title_lane
+            ldx #TITLE_GAPS - 1
+._set_mode_gaps
+            sta gap_life,x
+            dex
+            bpl ._set_mode_gaps
+            lda #$a5
+            sta title_seed
+._set_mode_done
+            rts

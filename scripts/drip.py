@@ -22,8 +22,10 @@ the ball's offset in pixels right of the beam. BEAM_PATTERN is on/off.
 """
 
 STREAM_BELOW = 21  # stream lines past the board (DRAW_BOARD_0 has 21 there)
+BOARD_RISE = 16    # lines the board can rise (board_y >= -16): as many more below it.
+                   # A multiple of both periods, so the patterns keep their phase
 # the most stream lines: from row 0 line 1 (a clear column) to the end
-STREAM_LINES = 15 + 4 * 16 + STREAM_BELOW
+STREAM_LINES = 15 + 4 * 16 + STREAM_BELOW + BOARD_RISE
 BASE = STREAM_LINES - 1  # the lowest index read is S - (lines - 1)
 
 DRIP_PERIOD = 16

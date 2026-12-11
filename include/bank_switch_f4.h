@@ -46,11 +46,16 @@ SWITCH_BANKS = (. & $fff) | $1000
  
 ; put at the end of every bank
   MAC END_BANK 
+    IF (. & $fff) > $ff4
+        ECHO "bank", [BANK_NUM]d, "runs into its hotspots at $ff4"
+        ERR
+    ENDIF
+    ECHO    "bank", [BANK_NUM]d, "free at its end:", [$ff4 - (. & $fff)]d
     ORG     BANK_ORG + $ff4
     RORG    BANK_RORG + $ff4
     ; 8 hot spots
     ds      8, 0 
-	; reset and break vectors
+	; reset and break vectors (no NMI: its vector would be hotspots 6 and 7)
     .word   (ON_RESET & $fff) | BANK_RORG ; RESET (high nibble needs to match BANK_RORG for debugging)
     .word   0                             ; BRK (unused)
   ENDM

@@ -1,10 +1,12 @@
-; bank 3: the board entrance (GM_ENTER), "spin & burst" from the board
-; transitions sketches: a single cell spins down onto the screen, swells and
-; glows, then bursts into the full board. Every new board (after the intro, a
-; win or a fail) enters this way; the game bank (bank 0) runs the frame and
-; jumps here for the rest of vblank (enter_vblank) and for the screen
-; (enter_kernel), which comes back for the footer (enter_footer). The
-; animation's tables are made by scripts/enter.py (_enter_data.asm).
+; bank 3: the transition dispatcher (at the end) and the board entrance
+; (GM_ENTER), "spin & burst" from the board transitions sketches: a single
+; cell spins down onto the screen, swells and glows, then bursts into the
+; full board. Every new board (after the intro, a win or a fail) enters this
+; way; the game bank (bank 0) runs the frame up to its input and the
+; dispatcher jumps here for the rest of vblank (enter_vblank), which waits
+; out the timer and draws the screen (enter_kernel), then jumps back for the
+; footer (far_footer). The animation's tables are made by scripts/enter.py
+; (_enter_data.asm).
 ;
 ; The sidebar (see SIDEBAR_X): the game draws it with COLUBK; here it's the
 ; playfield, reflected (SIDEBAR_PF0, SIDEBAR_PF1: the same edge, pixel 124),
@@ -41,12 +43,7 @@ enter_tread = grid_copy + 4 ; the ship's tread frame * 8, for the track
             lda board_color
             sta COLUP0
             sta COLUP1
-            lda player_x                    ; the ship's treads, as bank 0 picks them
-            and #3
-            asl
-            asl
-            asl
-            sta enter_tread
+    CHROME_TREAD enter_tread
             lda #ENTER_FRAMES               ; this frame
             sec
             sbc mode_timer
@@ -116,13 +113,14 @@ enter_tread = grid_copy + 4 ; the ship's tread frame * 8, for the track
             sta PF2                         ; 18
             SLEEP 10                        ; 28
             sta HMCLR                       ; 31  past the HMOVE's 24 cycles
-            JMP_LBL enter_vblank_done
+            jmp enter_vblank_end            ; (at the bank's end: the kernel stays put)
 
 ; the screen, from the first line after vblank, cycle 35: the board's
 ; lines, then the target image and the track as the game bank draws them.
 ; Ends in the game's "line after" the track, at its footer. Every line
 ; matches the game's (scripts/enter.py: LAST_LINE).
-    DEF_LBL enter_kernel
+    TIMED_AT $0d5
+enter_kernel
             lda #SIDEBAR_COLOR              ; 37
             sta COLUPF                      ; 40  the first line: the sidebar alone
             lda mode_timer
@@ -153,7 +151,7 @@ enter_tread = grid_copy + 4 ; the ship's tread frame * 8, for the track
             dey
             cpy #$ff                        ; (Y starts past 127: no bpl)
             bne ._enter_hero_line
-            jmp ._enter_image
+            jmp enter_chrome
 
 ;; the burst: a segment's first line sets the columns from its GRP0 and GRP1
 ;; (GRP1 also enables M0, M1 and the ball); the rest only colour the line.
@@ -200,191 +198,87 @@ enter_tread = grid_copy + 4 ; the ship's tread frame * 8, for the track
             cpy enter_end                   ; 3 66 (+3 from a segment's first line)
             bcc ._enter_seg_start           ; 3 69 (72: its WSYNC by 75)
 
-;; the line after: on to the target image's positioning lines (as the
-;; game's draw_return), in score mode
-._enter_image
-            sta WSYNC
-            lda #0                          ; 2  2
-            sta COLUPF                      ; 3  5
-            sta COLUP0                      ; 3  8  the playfield's left half: black
-            lda #SIDEBAR_COLOR              ; 2 10
-            sta COLUP1                      ; 3 13  and its right half the sidebar
-            lda #3                          ; 2 15
-            sta CTRLPF                      ; 3 18  reflected, score mode: by cycle 22
-            lda #0                          ; 2 20
-            sta GRP0                        ; 3 23
-            sta GRP1                        ; 3 26
-            sta ENAM0                       ; 3 29
-            sta ENAM1                       ; 3 32
-            sta ENABL                       ; 3 35
-            ldx #1                          ; the target image
-            lda #IMAGE_X
-            jsr enter_resp                  ; out at cycle 69, so the
-            ldx #0                          ; next call runs into line 179, and
-            lda player_x                    ; its WSYNC ends it: the ship on
-            jsr enter_resp                  ; the ship's line
-            sta WSYNC                       ; the HMOVE line
-            sta HMOVE                       ; 3  3
-            lda #0                          ; 2  5
-            sta NUSIZ0                      ; 3  8  the ship
-            lda #7                          ; 2 10
-            sta NUSIZ1                      ; 3 13  the image: quad width
-            lda #SIDEBAR_COLOR              ; 2 15
-            sta COLUPF                      ; 3 18  (score mode: not drawn yet)
-            SLEEP 14                        ;14 32
-            sta HMCLR                       ; 3 35
-            lda #1                          ; 2 37
-            sta CTRLPF                      ; 3 40  past the left copy: no score mode
-            lda #ENERGY_COLOR               ; 2 42
-            sta COLUP1                      ; 3 45  the image
+    CHROME_TAIL enter_chrome, enter_resp, enter_tread, ENTER_SHIP_GFX, ENTER_SHIP_COLOR, ENTER_RAIL_COLOR
 
-;; the target image, 36 lines, as the game draws it (without the beam's
-;; dots): the top border, then target_shape 4..0
-            ldx #NUM_COLUMNS
-._enter_img_row
-            ldy #IMAGE_CELL_LINES
-._enter_img_line
-            sta WSYNC
-            lda #0                          ; 2  2
-            sta COLUPF                      ; 3  5
-            cpy #IMAGE_CELL_LINES           ; 2  7  the row's first line: its graphics
-            bne ._enter_img_side            ; 2  9
-            lda #IMAGE_BORDER               ; 2 11
-            cpx #NUM_COLUMNS                ; 2 13
-            beq ._enter_img_gfx             ; 2 15
-            lda target_shape,x              ; 4 19
-            lsr                             ; 2 21  the shape's bits 7-3: the image's 6-2
-            eor #IMAGE_BORDER               ; 2 23
-._enter_img_gfx
-            sta GRP1                        ; 3 26  image from pixel 128: cycle 65
-._enter_img_side
-            SLEEP 26                        ;26 52 (36 from the bne)
-            lda #SIDEBAR_COLOR              ; 2 54
-            sta COLUPF                      ; 3 57 (41)
-            dey
-            bne ._enter_img_line
-            dex
-            bpl ._enter_img_row
-
-;; the ship on its track, 9 lines, as the game draws it with the power
-;; rail empty (power_level 0, power_pf all clear)
-            ldy enter_tread                 ; Y = frame * 8 + line
-            ldx #0                          ; X = the line
-            sta WSYNC                       ; the track's setup line
-            stx ENABL                       ; 3  3
-            stx COLUPF                      ; 3  6  black: the rail is set up below
-            lda #1                          ; 2  8  rails and ties reflect
-            sta CTRLPF                      ; 3 11
-            lda #$c0                        ; 2 13
-            sta PF0                         ; 3 16
-            lda #$ff                        ; 2 18
-            sta PF1                         ; 3 21
-            sta PF2                         ; 3 24
-            lda #IMAGE_BORDER               ; 2 26  the image's bottom border
-            sta GRP1                        ; 3 29
-._enter_rail_loop                           ;       lines 3-5: the top rail
-            sta WSYNC
-            lda ENTER_SHIP_GFX,y            ; 4  4
-            sta GRP0                        ; 3  7  ship is at pixel 5+: cycle 24+
-            lda ENTER_SHIP_COLOR,x          ; 4 11
-            sta COLUP0                      ; 3 14
-            lda ENTER_RAIL_COLOR,x          ; 4 18
-            sta COLUPF                      ; 3 21  PF0 starts at cycle 22.6
-            iny
-            inx
-            cpx #3
-            bne ._enter_rail_loop
-            sta WSYNC                       ;       line 6: ties
-            lda ENTER_SHIP_GFX,y            ; 4  4
-            sta GRP0                        ; 3  7
-            lda #$0e                        ; 2  9  SHIP_COLOR+3
-            sta COLUP0                      ; 3 12
-            lda #ENERGY_COLOR               ; 2 14
-            sta COLUPF                      ; 3 17
-            lda #0                          ; 2 19
-            sta PF0                         ; 3 22  left PF0: by 22.6
-            lda #$24                        ; 2 24
-            sta PF1                         ; 3 27  left PF1: by 28
-            lda #$49                        ; 2 29
-            sta PF2                         ; 3 32  left PF2: by 38
-            lda #$20                        ; 2 34
-            sta PF0                         ; 3 37  right PF0: 28-49
-            lda #$92                        ; 2 39
-            sta PF1                         ; 3 42  right PF1: 39-54
-            lda #0                          ; 2 44
-            sta CTRLPF                      ; 3 47  no reflect: by 49
-            lda #$02                        ; 2 49
-            sta PF2                         ; 3 52  right PF2: 49-65
-            iny                             ; 2 54
-            inx                             ; 2 56
-            lda #0                          ; 2 58
-            sta PF0                         ; 3 61  (right PF0 ends at 54)
-._enter_power_loop                          ;       lines 7-8: the power rail, empty
-            sta WSYNC
-            lda ENTER_SHIP_GFX,y            ; 4  4
-            sta GRP0                        ; 3  7
-            lda ENTER_SHIP_COLOR,x          ; 4 11
-            sta COLUP0                      ; 3 14
-            lda #0                          ; 2 16
-            sta PF1                         ; 3 19  left PF1: by 28
-            sta PF2                         ; 3 22  left PF2: by 38
-            iny
-            inx
-            cpx #6
-            bne ._enter_power_loop
-            sta WSYNC                       ;       line 9: ties, reflected
-            lda ENTER_SHIP_GFX,y            ; 4  4
-            sta GRP0                        ; 3  7
-            lda #$0e                        ; 2  9  SHIP_COLOR+6
-            sta COLUP0                      ; 3 12
-            lda #ENERGY_COLOR               ; 2 14
-            sta COLUPF                      ; 3 17
-            lda #1                          ; 2 19
-            sta CTRLPF                      ; 3 22
-            lda #$24                        ; 2 24
-            sta PF1                         ; 3 27  left PF1: by 28
-            lda #$49                        ; 2 29
-            sta PF2                         ; 3 32  left PF2: by 38
-            iny
-            sta WSYNC                       ;       line 10: the bottom rail
-            lda ENTER_SHIP_GFX,y            ; 4  4
-            sta GRP0                        ; 3  7
-            lda #$0c                        ; 2  9  SHIP_COLOR+7
-            sta COLUP0                      ; 3 12
-            lda #$02                        ; 2 14
-            sta COLUPF                      ; 3 17
-            lda #$c0                        ; 2 19
-            sta PF0                         ; 3 22  left PF0: by 22.6
-            lda #$ff                        ; 2 24
-            sta PF1                         ; 3 27
-            sta PF2                         ; 3 30
-            sta WSYNC                       ;       the line after
-            lda #0
-            sta GRP0
-            sta GRP1
-            sta PF0
-            sta PF1
-            sta PF2
-            JMP_LBL enter_footer
-
-; A = x, X = object (0 P0, 1 P1, 2 M0, 3 M1, 4 BL): as the game's resp_obj
-enter_resp
-            cpx #2 ; ball/missile carry
-            adc #0 ;
-            sec
-            sta WSYNC               ;-- --
-._enter_resp_loop
-            sbc #15                 ;2   2
-            bcs ._enter_resp_loop   ;2*  4+
-            eor #$07                ;2   6
-            asl                     ;2   8
-            asl                     ;2  10
-            asl                     ;2  12
-            asl                     ;2  14
-            sta.w HMP0,x            ;5  19
-            sta RESP0,x             ;4  23
-            rts
-
+    ; the tables the kernels index stay put (a read across a page takes a
+    ; cycle more): the chrome's code above can change
+    TIMED_AT $2b8
     SHIP_TABLES ENTER_SHIP_GFX, ENTER_SHIP_COLOR, ENTER_RAIL_COLOR
 
     include "_enter_data.asm"
+
+; A = x, X = object (0 P0, 1 P1, 2 M0, 3 M1, 4 BL): as the game's resp_obj
+    CHROME_RESP enter_resp
+
+; the end of the entrance's vblank: wait out the timer, then the score
+; band's lines (SCORE_LINES), blank here (the band's players would undo the
+; entrance's), then the screen at cycle 35 of its first line. The sidebar
+; on the band's lines is the entrance's: the reflected playfield in COLUPF,
+; black by cycle 22 for its left copy, SIDEBAR_COLOR from 35 to 64
+enter_vblank_end
+            ldx #0
+._enter_vblank_wait
+            cpx INTIM
+            bmi ._enter_vblank_wait
+            sta WSYNC
+            stx VBLANK                      ; 3
+            ldx #SCORE_LINES                ; 2  5
+._enter_band_line                           ;       (COLUPF black from vblank)
+            SLEEP 32                        ;32 37
+            lda #SIDEBAR_COLOR              ; 2 39
+            sta COLUPF                      ; 3 42
+            sta WSYNC
+            lda #0                          ; 2  2
+            sta COLUPF                      ; 3  5  black: the left copy
+            dex                             ; 2  7
+            bne ._enter_band_line           ; 3 10 (9: then the kernel's first line)
+            SLEEP 23                        ;23 32
+            jmp enter_kernel                ; 3 35
+
+;-----------------------------------------------------------------------
+; the transition dispatcher. The game bank hands a transition's frame here
+; after its input (far_vblank), and its overscan when the time runs out
+; (far_timeout); start_mode hands a new one here to start (far_start). Each
+; transition has a column in these tables, from GM_FAR: its vblank entry,
+; which runs the rest of vblank and the screen and ends at the game bank's
+; far_footer; its frames; its board colour; and the mode after it.
+FAR_VBLANK_LO
+    byte <(enter_vblank - 1)        ; GM_ENTER
+FAR_VBLANK_HI
+    byte >(enter_vblank - 1)
+FAR_VBLANK_BANK
+    byte enter_vblank_BANK
+FAR_FRAMES
+    byte ENTER_FRAMES
+FAR_COLOR
+    byte WHITE
+FAR_NEXT
+    byte GM_SHAPE
+
+    DEF_LBL far_vblank
+            ldx game_mode
+            lda FAR_VBLANK_HI-GM_FAR,x
+            pha
+            lda FAR_VBLANK_LO-GM_FAR,x
+            pha
+            ldy FAR_VBLANK_BANK-GM_FAR,x
+            jmp SWITCH_BANKS
+
+; X = a transition
+    DEF_LBL far_start
+            stx game_mode
+            lda FAR_FRAMES-GM_FAR,x
+            sta mode_timer
+            lda FAR_COLOR-GM_FAR,x
+            sta board_color
+            sta COLUP0
+            sta COLUP1
+            JMP_LBL far_rts
+
+; X = game_mode, a transition whose time ran out
+    DEF_LBL far_timeout
+            lda FAR_NEXT-GM_FAR,x
+            tax
+            cpx #GM_FAR
+            bcs far_start                   ; another transition
+            JMP_LBL start_mode              ; a board mode: the game bank's tables

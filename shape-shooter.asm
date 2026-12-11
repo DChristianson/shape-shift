@@ -2,7 +2,7 @@
 NO_ILLEGAL_OPCODES = 1 ; SLEEP pads odd cycles with bit VSYNC
     include "vcs.h"
     include "macro.h"
-    include "bank_switch_f6.h"
+    include "bank_switch_f4.h"
 
 NTSC = 0
 PAL60 = 1
@@ -81,6 +81,8 @@ SIDEBAR_PF1 = $f8 ; and 31-35 (and 4-8)
 IMAGE_X = 128 ; the target image (P1, quad width): its 7 lit columns, 128-155
 IMAGE_BORDER = $fe ; the image's border cells: its 7 columns
 IMAGE_CELL_LINES = 6 ; lines per image row
+IMAGE_LINES = 6 * IMAGE_CELL_LINES ; the image: the top border, then the 5 rows
+IMAGE_DRY = $04       ; the image's square above the tank's waterline (teal below)
 MAX_PLAYER_X = SIDEBAR_X - 10 ; the ship stops short of the sidebar
 AUDIO_VOLUME = 8
 SHAPE_ROT_MAX = 5 << 2
@@ -96,28 +98,59 @@ POWER_RIGHT = 35 ; the right flow starts at pixel 30 (POWER_RIGHT - 5), the
                  ; image's edge, as the left starts at pixel 4 (0-3 are dark)
 POWER_FADE_MASK = 3 ; the rail dims a step every POWER_FADE_MASK + 1 frames
 
-; game modes. The board modes come first: game_mode >= GM_STARTUP is a
-; screen mode, run by the screens bank (bank 1); the board modes by the game
-; bank (bank 0). ; screen mode (no board). Timed modes move on when mode_timer runs out.
+; game modes. Timed modes move on when mode_timer runs out.
+; - board modes, run and drawn by the game bank (bank 0)
+; - screen modes (no board), run by the screens bank (bank 1)
+; - transitions, from GM_FAR up: the game bank runs their frame up to its
+;   input, then hands it to the dispatcher (bank 3, far_vblank), whose
+;   tables give each one's code (in any bank), length, colour and next mode.
+;   Adding one changes no game bank code: a GM_ here after the last, and a
+;   column in the dispatcher's tables.
 GM_SHAPE   = 0 ; playing the current shape
 GM_WIN     = 1 ; shape matched: turn it to match the preview, hold it green,
                ; then the next shape
 GM_FAIL    = 2 ; target block shot: hold it red, then the same shape again
-GM_ENTER   = 3 ; a new board enters (bank 3 draws it), then GM_SHAPE
-GM_STARTUP = 4 ; power on, times out to the title
-GM_TITLE   = 5 ; waits for a fire press
-GM_INTRO   = 6 ; times out to the shape
+GM_STARTUP = 3 ; power on, times out to the title
+GM_TITLE   = 4 ; waits for a fire press
+GM_INTRO   = 5 ; times out to the shape
+GM_FAR     = 6 ; the first transition
+GM_ENTER   = 6 ; a new board enters (bank 3 draws it), then GM_SHAPE
 MODE_FRAMES = 120 ; length of each timed mode
     IF BLOCK_FIRE_THRESHOLD != 14 * 4
         ECHO "BLOCK_FIRE_THRESHOLD: the melt (player_fire / 4 + 1) must cover 13 kernel lines"
         ERR
     ENDIF
 SCREEN_LINES = 194 ; visible lines of a screen mode: as many as the board kernel draws
+SCORE_LINES = 7    ; the score band's, above every board screen (overscan gave them up)
+SCORE_COLOR = $0e
 ; the game's frame: 262 lines, whatever the board does. Vblank has the
 ; extra 64 cycles a quarter turn's middle frame (rotate_grid, load_gfx) needs
 VBLANK_TIMER = 45   ; TIM64T
-OVERSCAN_TIMER = 32
-MATCH_UNKNOWN = $7f ; target_match slot not tested (board was rotating)
+OVERSCAN_TIMER = 24 ; (32 before the score band's 7 lines)
+; target_match: one 2-bit result a slot, slot k in bits 2k+1..2k
+; the board's offset from its place (board_x pixels right, board_y lines
+; down). The play kernel (0 degrees) takes it whole, in these ranges; the
+; rotated kernels (a quarter turn's frames) clamp it to their own windows
+; (BOARD_DX_MIN/MAX from scripts/grid.py, and ROTATED_LINES). Transitions
+; draw the board in its place: keep the offset 0 for them.
+BOARD_X_MIN = -32   ; (column 0 at pixel 8: clear of the rows' HMOVE comb)
+BOARD_X_MAX = 35
+BOARD_Y_MIN = -12   ; (the stream tables have room for 16: scripts/drip.py BOARD_RISE)
+BOARD_Y_MAX = 12
+BOARD_SHIFT_LINES = 5 ; DRAW_BOARD_0's HMOVE lines for board_x: 7 left or 8 right each
+    IF BOARD_X_MIN < -7 * BOARD_SHIFT_LINES || BOARD_X_MAX > 8 * BOARD_SHIFT_LINES
+        ECHO "board_x: more than DRAW_BOARD_0's shift lines can move"
+        ERR
+    ENDIF
+    IF BOARD_Y_MIN < -(18 - BOARD_SHIFT_LINES - 1) || BOARD_Y_MAX > 19
+        ECHO "board_y: more lines than DRAW_BOARD_0 has above or below the board"
+        ERR
+    ENDIF
+
+MATCH_YES      = 0  ; the board matches the target at this turn
+MATCH_POSSIBLE = 1  ; not yet: extra blocks to shoot
+MATCH_NEVER    = 2  ; a block the target needs is gone
+MATCH_UNTESTED = 3  ; not tested since the board last turned
 
 ; the ship and its track's rails, for the game bank's track and the
 ; entrance's copy of it (bank 3)
@@ -134,6 +167,8 @@ MATCH_UNKNOWN = $7f ; target_match slot not tested (board was rotating)
     byte $02,$04,$0b
   ENDM
 
+    include "_chrome.asm"
+
 ; ----------------------------------
 ; vars
 
@@ -145,13 +180,11 @@ frame            ds 1
 power_head       ds 1 ; playfield pixels the power has run in from each edge
 power_level      ds 1 ; power rail luminance ($0c full), 0 = dark
 level_counter    ds 1
-power_a          ds 1 ; scratch for the power rail build
 game_mode        ds 1 ; GM_*
 mode_timer       ds 1 ; frames left in a timed mode, 0 = untimed
 test_rot         ds 1 ; quarter turns (rotate_grid's ccw) test_grid_match has given grid_test
 
 
-jx_player_input ds 1 ; copy of controller position read from INPT4 | SWCHA
 player_input    ds 1 ; debounced input
 
 
@@ -162,8 +195,7 @@ shape_rot     ds 1
 
 target_row    ds 1
 target_col    ds 1
-swap_col      ds 1 ; board column drawn by the ball (4 = no swap)
-ball_slot     ds 1 ; swap_col * 4, offset of the ball's slot in grid_draw_line
+ball_slot     ds 1 ; 4 * the board column the ball draws (16: none), its slot in grid_draw_line
 board_color   ds 1
 beam_fire     ds 1 ; 2 on a beam frame (fire held, the beam's turn), else 0
 beam_enabl    ds 1 ; ENABL on the lines DRAW_BOARD_0 can't pulse: the beam's solid gap under the target
@@ -178,7 +210,7 @@ ball_l0       ds 1 ; or'd into the ball's slot for the next row's line 0: the be
 image_grp1    = stream_ptr   ; the target image's row
 image_dots    = stream_ptr+1 ; the beam's dots through the image
 target_shape  ds NUM_COLUMNS
-target_match  ds 4
+target_match  ds 1 ; MATCH_* for each of the last 4 tests (slot frame & 3)
 
 grid ds NUM_COLUMNS
 
@@ -227,10 +259,23 @@ title_lane    = gap_life + TITLE_GAPS ; the lane the next gap opens in (in turn)
 board_mirror  ds 1 ; bit 7 set: kernel is drawn mirrored left-right
 board_pos     ds 5 ; resp_obj x per board object
 hm_vars       ds 5 ; hmove amounts for the mirrorable kernels, (k + 1) << 4 or negated
+; vblank scratch on hm_vars: board_header sets hm_vars at the top of the
+; kernel, so before it they are free
+; kernel, so before it they are free. The title's masks run over these two
+; (title_mask): the screens bank keeps its input in registers
+power_a         = hm_vars     ; the ship's playfield pixel, for the power rail build
+jx_player_input = hm_vars + 1 ; this frame's input: fire (bit 7) | stick
 board_ball_x  ds 1 ; DRAW_BOARD_0 ball x: its column, or the beam on a clear shot
 board_ctrlpf  ds 1 ; the board's CTRLPF (the ball's width): vblank and the
                    ; header draw in score mode, the board's lines don't
 stream_hmbl   ds 1 ; HMBL for the stream's first row: a drip's DRIP_ALIGN, else 0
+board_x       ds 1 ; the board's offset: pixels right (BOARD_X_MIN to BOARD_X_MAX)
+board_y       ds 1 ;   and lines down (BOARD_Y_MIN to BOARD_Y_MAX)
+score         ds 4 ; the score's 4 digits, most significant first, each digit * 5
+                   ; (its offset in FONT_HI, FONT_LO: the band reads them as they are)
+tank_dry      ds 1 ; the power left, as the target image draws it: its lines dry
+                   ; from the top (0 full: teal to the top, IMAGE_LINES empty).
+                   ; A line on a row's last can't change colour: it shows the one above's
 
 CODE_RAM = .
     IF title_mask + TITLE_MASK_BYTES > stream_hmbl + 1
@@ -257,13 +302,45 @@ grid_draw_reg_4 = grid_draw_line + __grid_draw_reg_4_offset
 ; code
 
 ;-----------------------------------------------------------------------
-; 16K, F6 bank switching (as refhraktor):
+; 32K, F4 bank switching: 8 banks, hotspots $FFF4-$FFFB
 ;   bank 0  the game: play's frame loop, the board kernels, the ship
 ;   bank 1  power on and the screens before play (_screens.asm)
 ;   bank 2  board designs: the target shapes (_designs.asm)
 ;   bank 3  the board entrance: a new board's animation (_enter.asm)
+;   bank 4  success and fail transitions (empty for now)
+;   bank 5  text screens (empty for now)
+;   bank 6  game logic: power, shifts, movement (empty for now)
+;   bank 7  audio (empty for now)
 ; JMP_LBL jumps between banks (through SWITCH_BANKS, at the same place in
 ; every bank); labels it jumps to are made with DEF_LBL.
+
+; Bank 0's timed code (the kernels, and the loops that wait on the timer) is
+; pinned: each section starts at a fixed place in the bank, so code added
+; above it can't move its branches across pages and change its cycle counts.
+; New logic goes at the end of the bank (before the $E00 page), which moves
+; nothing. TIMED_AT pads up to the section and fails the build if the code
+; above has grown into it: then move that code to the end, or move the
+; section on a whole page ($100) and check its timing again.
+; (Not ERR: an early pass, with sizes still unknown, can run over and be
+; fine in the end. A symbol that is never defined fails the build only if
+; the final pass still runs over.)
+; IN_ONE_PAGE size: pad to the next page if the next size bytes would cross
+; one (a table indexed in timed code: a read across a page takes a cycle more)
+  MAC IN_ONE_PAGE
+    IF (. & $ff) + {1} > $100
+        ds $100 - (. & $ff), 0
+    ENDIF
+  ENDM
+
+  MAC TIMED_AT ; {1}: the section's offset in the bank
+    IF (. & $fff) > {1}
+        ECHO "timed code at", {1}, "would move: the code above it is", [(. & $fff) - {1}]d, "bytes too long"
+        byte TIMED_CODE_WOULD_MOVE
+    ENDIF
+    IF (. & $fff) < {1}
+        ds {1} - (. & $fff), 0
+    ENDIF
+  ENDM
 
     START_BANK 0
 
@@ -345,12 +422,12 @@ jx_on_move_return
             sta player_input
 
 ;; game mode: only GM_SHAPE plays; win/fail hold the board (win turns it);
-;; the entrance (bank 3) runs the rest of vblank itself
+;; a transition's bank runs the rest of the frame itself
             lda game_mode
             beq jx_game_player_move_lr
-            cmp #GM_ENTER
-            bne ._game_not_enter
-            JMP_LBL enter_vblank
+            cmp #GM_FAR
+            bcc ._game_not_enter
+            JMP_LBL far_vblank              ; a transition: its bank runs the rest of the frame
 ._game_not_enter
             cmp #GM_WIN
             bne .test_game_skip
@@ -384,53 +461,8 @@ jx_game_player_move_lr
             sta player_x
 
 
-;; test 
-            ; check grid match. Not while rotating: the board can't be shot then,
-            ; and turning the grid doesn't change the answer. Store "unknown"
-            ; instead: the colour holds until every result is fresh again.
-            lda #MATCH_UNKNOWN
-            ldy shape_rot
-            bne ._test_save
-            jsr test_grid_match
-._test_save
-            tay
-            lda frame
-            and #$03
-            tax
-            sty target_match,x
-            lda shape_rot
-            ora player_fire
-            bne .test_game_skip
-            ; check for win condition
-            ; check for fail condition
-            ldx #3
-.test_game_end_loop
-            lda target_match,x
-            beq .test_game_win
-            bmi .test_game_next
-            cmp #MATCH_UNKNOWN
-            beq .test_game_skip             ; not tested since a rotation: keep the colour
-            bne .test_game_continue
-.test_game_next
-            dex
-            bpl .test_game_end_loop
-.test_game_fail
-            lda #GM_FAIL
-            byte #$2c
-.test_game_win
-            lda #GM_WIN
-            pha
-            jsr test_grid_copy              ; win_align searches from a fresh grid_test
-            lda #$80
-            sta test_rot                    ; bit 7: still searching
-            lda #0
-            sta shape_rot_dir               ; drop a turn pressed this frame
-            pla
-            jsr set_mode                    ; X = mode
-            byte #$2c
-.test_game_continue
-            ldx #GM_SHAPE
-            jsr set_board_color
+;; test: store this frame's match result, and win, fail or keep playing
+            jsr test_game
 .test_game_skip
             ; the 0 degree kernel changes COLUPF for the target, and the ship
             ; COLUP0, so reset them every frame
@@ -485,9 +517,12 @@ jx_game_player_move_lr
 ;; must move right from the column's left edge to line up with the player.
             ldy #-1
             ldx #-1
-            lda player_x
+            lda #(CENTER_X - 22 - PLAYER_CENTER) ; the board's left edge (less the
+            clc                             ; beam's offset) with the board: board_x is
+            adc board_x                     ; signed, the sum positive
+            eor #$ff
             sec
-            sbc #(CENTER_X - 22 - PLAYER_CENTER)
+            adc player_x                    ; player_x - that: carry clear if left of it
             bcc ._skip_target_row_calc      ; left of the board
 ._target_col_loop
             inx
@@ -560,7 +595,6 @@ jx_game_player_move_lr
             bmi ._swap_save
             tax
 ._swap_save
-            stx swap_col
             txa
             asl
             asl
@@ -749,12 +783,14 @@ jx_game_player_move_lr
 
 ; ball x: the column it draws, or under the player's center on a clear shot
 ; (0 degree board, column under the player empty: the beam runs to the top)
-            lda swap_col
-            asl
-            asl
-            asl
-            adc swap_col                    ; carry clear: swap_col <= 4
+            lda ball_slot                   ; 4 * column, column <= 4
+            lsr
+            lsr                             ; carry clear: ball_slot & 3 = 0
+            adc ball_slot
+            adc ball_slot                   ; 9 * column
             adc #(CENTER_X - 22)            ; DRAW_BOARD_0 column pitch is 9
+            clc
+            adc board_x                     ; with the board (signed: the sum positive)
             ldx shape_rot
             cpx #4
             bcs ._ball_x_save               ; rotated board
@@ -808,21 +844,22 @@ jx_game_player_move_lr
 
 ;;;
 
-    DEF_LBL enter_vblank_done
+            jmp vblankEnd
+
+    TIMED_AT $2e9
 vblankEnd
             ldx #$00
 waitOnVBlank            
             cpx INTIM
             bmi waitOnVBlank
             sta WSYNC
-            stx VBLANK
+            stx VBLANK                      ; 3
+            jmp score_band                  ; 6  the score's lines; board_kernel on 3
 
 board_kernel
-            lda game_mode
-            cmp #GM_ENTER
-            bne ._board_kernel_play
-            JMP_LBL enter_kernel            ; the entrance draws the screen
-._board_kernel_play
+            SLEEP 9                         ; (was the entrance's check, whose
+                                            ; branch crossed a page: the header
+                                            ; timer starts where it did)
 
             ; 5 header lines: mirrored board setup runs on the timer. A
             ; rotated board's kernel is in bank 2: the bank switch runs on
@@ -842,6 +879,7 @@ _header_wait
 
 ; the board's kernels end here, in their last line (176) after its sidebar
 ; write: line 177 starts score mode for the positioning lines (178-180)
+    TIMED_AT $328
     DEF_LBL draw_return_far                 ; bank 2's, at cycle 41
             SLEEP 18                        ;18 59
             lda #SIDEBAR_COLOR              ; 2 61
@@ -878,17 +916,17 @@ draw_return
             sta CTRLPF                      ; 3 26  (the beam's dots: 1 clock)
             lda #7                          ; 2 28  the target image: quad width, teal
             sta NUSIZ1                      ; 3 31
-            lda #ENERGY_COLOR               ; 2 33
-            sta COLUP1                      ; 3 36
-            lda #IMAGE_BORDER               ; 2 38  the top border row
-            sta image_grp1                  ; 3 41
-            lda #NUM_COLUMNS * IMAGE_CELL_LINES ; 2 43  the dots: (x * 6 + y - frame) & 4
-            sec                             ; 2 45  for row x, 5 to 0
-            sbc frame                       ; 3 48
-            sta image_dots                  ; 3 51
-            ldx #NUM_COLUMNS                ; 2 53  5: the top border, then target_shape 4..0
-            ldy #IMAGE_CELL_LINES           ; 2 55
-            SLEEP 4                         ; 4 59
+            lda tank_dry                    ; 3 34  the tank: lines dry from the top
+            sta hm_vars                     ; 3 37  (hm_vars: the kernels are done with them)
+            lda #IMAGE_BORDER               ; 2 39  the top border row
+            sta image_grp1                  ; 3 42
+            lda #NUM_COLUMNS * IMAGE_CELL_LINES ; 2 44  the dots: (x * 6 + y - frame) & 4
+            sec                             ; 2 46  for row x, 5 to 0
+            sbc frame                       ; 3 49
+            sta image_dots                  ; 3 52
+            ldx #NUM_COLUMNS                ; 2 54  5: the top border, then target_shape 4..0
+            ldy #IMAGE_CELL_LINES           ; 2 56
+            bit VSYNC                       ; 3 59
             lda #SIDEBAR_COLOR              ; 2 61
             sta COLUBK                      ; 3 64
 
@@ -896,7 +934,9 @@ draw_return
 ;; holes, in a border of cells. Its rows are target_shape columns 4..0 (the
 ;; target turned a quarter turn), under a top border row; the bottom border
 ;; is drawn under the track. The beam's dots run on down through these
-;; lines, rising a line a frame. A row's last line sets up the next.
+;; lines, rising a line a frame. A row's last line sets up the next. The
+;; square is teal below the tank's waterline, IMAGE_DRY above (tank_dry
+;; lines, counted down in hm_vars).
 ._image_line                                ;       Y = 6..2
             sta WSYNC
             lda #0                          ; 2  2
@@ -910,7 +950,15 @@ draw_return
             sta ENABL                       ; 3 22  the beam from pixel 40: cycle 36
             lda image_grp1                  ; 3 25
             sta GRP1                        ; 3 28  image from pixel 128: cycle 65
-            SLEEP 31                        ;31 59
+            dec hm_vars                     ; 5 33  the tank: negative once wet
+            lda hm_vars                     ; 3 36
+            asl                             ; 2 38
+            lda #0                          ; 2 40
+            sbc #0                          ; 2 42  $ff dry, 0 wet
+            and #IMAGE_DRY ^ ENERGY_COLOR   ; 2 44
+            eor #ENERGY_COLOR               ; 2 46
+            sta COLUP1                      ; 3 49
+            SLEEP 10                        ;10 59
             lda #SIDEBAR_COLOR              ; 2 61
             sta COLUBK                      ; 3 64
             dey                             ; 2 66
@@ -937,7 +985,8 @@ draw_return
             eor #IMAGE_BORDER               ; 2 44
             sta image_grp1                  ; 3 47
             ldy #IMAGE_CELL_LINES           ; 2 49
-            SLEEP 10                        ;10 59
+            dec hm_vars                     ; 5 54  (this line keeps the line above's colour)
+            SLEEP 5                         ; 5 59
             lda #SIDEBAR_COLOR              ; 2 61
             sta COLUBK                      ; 3 64
             jmp ._image_line                ; 3 67
@@ -1072,7 +1121,7 @@ _track_power_loop                           ;       lines 7-8: the power rail
             sta PF1
             sta PF2
 
-    DEF_LBL enter_footer                    ; the entrance's screen ends here too
+    DEF_LBL far_footer                      ; a transition's screen ends here too
             ldx #3
 _footer_loop
             sta WSYNC
@@ -1091,10 +1140,15 @@ overscanStart
             ; timed modes count down to their next mode (here, not in vblank,
             ; so loading a shape has the time it needs)
             lda mode_timer
-            beq waitOnOverscan
+            beq ._overscan_tick
             dec mode_timer
-            bne waitOnOverscan
+            bne ._overscan_tick
             jsr mode_timeout
+._overscan_tick
+            ; the frame's game logic (bank 6), then audio (bank 7)
+            ldx #BANK_NUM                   ; to come back here
+            JMP_LBL logic_tick
+    DEF_LBL tick_return_0
 waitOnOverscan
             lda INTIM
             bne waitOnOverscan
@@ -1103,66 +1157,7 @@ waitOnOverscan
             jmp newFrame
 
 
-jx_game_fire
-            ; HANDLE shooting, but not while the board is rotating
-            lda shape_rot
-            ora shape_rot_dir
-            bne .game_fire_return
-            ; player_fire counts frames held, and stops at the threshold so a
-            ; charged beam shoots the moment it is under a block
-            ldx player_fire
-            cpx #BLOCK_FIRE_THRESHOLD
-            bcs .game_fire_charged
-            inx
-            stx player_fire
-            cpx #BLOCK_FIRE_THRESHOLD
-            bne .game_fire_return
-.game_fire_charged
-            ldx target_col
-            bmi .game_fire_return
-            ldy target_row
-            bmi .game_fire_return           ; empty column: nothing to hit
-            lda GRID_BITS,y
-            and grid,x
-            sta grid,x
-            ; update graphics
-            txa
-            asl
-            asl
-            clc
-            adc target_col
-            adc target_row
-            tax
-            ldy #0
-            sty grid_gfx,x
-            sty player_fire                 ; next block needs a full charge
-.game_fire_return
-            jmp jx_on_press_fire_return
-
-jx_game_no_fire
-            ; HANDLE shooting
-            lsr player_fire
-            jmp jx_on_press_fire_return            
-
-jx_game_move
-            ; no rotating while fire is held
-            bit jx_player_input
-            bpl ._jx_game_skip_down
-            ldx #0
-            lsr 
-            bcc ._jx_game_skip_up
-            lda #1
-            bcs .jx_game_rot_board
-._jx_game_skip_up
-            lsr 
-            bcc ._jx_game_skip_down
-            lda #-1
-.jx_game_rot_board
-            sta shape_rot_dir
-            jmp jx_on_move_return
-._jx_game_skip_down
-            jmp jx_on_move_return
-
+    TIMED_AT $553
     ; position object (x) at position (a)
     ; https://forums.atariage.com/topic/308513-a-working-horizontal-positioning-routine/
 resp_obj
@@ -1253,11 +1248,9 @@ win_align
 ; (GM_ENTER); the entrance: play
 mode_timeout
             ldx game_mode
-            cpx #GM_ENTER
-            bne ._timeout_load
-            lda #GM_SHAPE
-            jsr set_mode
-            jmp set_board_color
+            cpx #GM_FAR
+            bcc ._timeout_load              ; win, fail, the intro: a board
+            JMP_LBL far_timeout             ; a transition: its tables say what's next
 ._timeout_load
             ldy level_counter
             cpx #GM_WIN
@@ -1281,25 +1274,275 @@ mode_timeout
             lda #$ff                        ; no drip
             sta drip_state
             ; no match results for the new shape yet
-            lda #MATCH_UNKNOWN
-            ldx #3
-._timeout_match_loop
-            sta target_match,x
-            dex
-            bpl ._timeout_match_loop
-            lda #GM_ENTER
-            jsr set_mode
-            jmp set_board_color
+            lda #MATCH_UNTESTED * $55       ; every slot
+            sta target_match
+            ldx #GM_ENTER
+            jmp start_mode
 
 ; per board mode, indexed by GM_* (the screens bank has its own)
 MODE_TIMER
-    byte 0, MODE_FRAMES, MODE_FRAMES, ENTER_FRAMES
+    byte 0, MODE_FRAMES, MODE_FRAMES
 BOARD_COLOR
-    byte WHITE, GREEN, RED, WHITE
+    byte WHITE, GREEN, RED
 
 
     include "_board.asm"
     include "_board_data.asm"
+
+;-----------------------------------------------------------------------
+; bank 0 logic added since the timed code was pinned: it goes here, where
+; it moves nothing
+
+; check the grid against the target, after the ship moves in play. Not
+; while rotating: the board can't be shot then, and turning the grid doesn't
+; change the answer, so the slot gets MATCH_UNTESTED and the colour holds
+; until every result is fresh again.
+test_game
+            ldx #MATCH_UNTESTED
+            lda shape_rot
+            bne ._test_save
+            jsr test_grid_match             ; A: 0 match, 1-5 not yet, -1 never
+            ldx #MATCH_YES
+            tay
+            beq ._test_save
+            inx                             ; MATCH_POSSIBLE
+            tay
+            bpl ._test_save
+            inx                             ; MATCH_NEVER
+._test_save
+            ; this frame's slot (frame & 3) of target_match = X
+            lda frame
+            and #$03
+            tay
+            lda MATCH_SPREAD,x              ; the result in every slot
+            eor target_match
+            and MATCH_SLOT,y                ; the bits that change, in this slot
+            eor target_match
+            sta target_match
+            lda shape_rot
+            ora player_fire
+            bne ._test_game_done
+            ; check for win condition
+            ; check for fail condition
+            lda target_match
+            ldx #3                          ; slots 3..0, from the top bits
+.test_game_end_loop
+            asl
+            bcs ._test_game_hi
+            asl
+            bcc .test_game_win              ; MATCH_YES
+            bcs .test_game_continue         ; MATCH_POSSIBLE
+._test_game_hi
+            asl
+            bcs ._test_game_done            ; MATCH_UNTESTED: keep the colour
+.test_game_next                             ; MATCH_NEVER
+            dex
+            bpl .test_game_end_loop
+.test_game_fail
+            ldy #GM_FAIL
+            byte #$2c
+.test_game_win
+            ldy #GM_WIN
+            jsr test_grid_copy              ; win_align searches from a fresh grid_test (keeps Y)
+            lda #$80
+            sta test_rot                    ; bit 7: still searching
+            lda #0
+            sta shape_rot_dir               ; drop a turn pressed this frame
+            tya                             ; (in Y, not on the stack: the stack stays 4 bytes)
+            jsr set_mode                    ; X = mode
+            byte #$2c
+.test_game_continue
+            ldx #GM_SHAPE
+            jmp set_board_color
+._test_game_done
+            rts
+
+; the score band: a board screen's top SCORE_LINES lines, the score's 4
+; digits in the sidebar, two to a player: P0 at 138, P1 at 147 (RESPed after
+; the sidebar's write on 64: no time for an HMOVE line to centre them), a
+; line a row. Score mode is off on its lines, so COLUP0 and COLUP1 are the
+; digits' and COLUBK draws the sidebar (black by cycle 5, SIDEBAR_COLOR on
+; 64, as on the board's lines); its last line puts the header's sidebar
+; back. From vblankEnd on the line VBLANK turns off; ends at board_kernel on
+; cycle 3, as vblankEnd did before. hm_vars (free until the header) count
+; each digit's row through the font.
+score_band                      ;    6
+        lda #0                  ; 2  8
+        sta PF0                 ; 3 11  the sidebar's playfield off, by pixel 0
+        sta PF1                 ; 3 14  (cycle 22: GRP0, GRP1 are clear)
+        sta CTRLPF              ; 3 17
+        lda #SCORE_COLOR        ; 2 19
+        sta COLUP0              ; 3 22
+        sta COLUP1              ; 3 25
+        lda score               ; 3 28
+        sta hm_vars             ; 3 31
+        lda score+1             ; 3 34
+        sta hm_vars+1           ; 3 37
+        lda score+2             ; 3 40
+        sta hm_vars+2           ; 3 43
+        lda score+3             ; 3 46
+        sta hm_vars+3           ; 3 49
+        ldy #5                  ; 2 51  rows
+        SLEEP 8                 ; 8 59
+        lda #SIDEBAR_COLOR      ; 2 61
+        sta COLUBK              ; 3 64
+        sta RESP0               ; 3 67  pixel 138
+        sta RESP1               ; 3 70  pixel 147
+._score_row
+        sta WSYNC
+        lda #0                  ; 2  2
+        sta COLUBK              ; 3  5
+        ldx hm_vars             ; 3  8
+        lda FONT_HI,x           ; 4 12
+        ldx hm_vars+1           ; 3 15
+        ora FONT_LO,x           ; 4 19
+        sta GRP0                ; 3 22
+        ldx hm_vars+2           ; 3 25
+        lda FONT_HI,x           ; 4 29
+        ldx hm_vars+3           ; 3 32
+        ora FONT_LO,x           ; 4 36
+        sta GRP1                ; 3 39  (the digits from pixel 138: cycle 69)
+        inc hm_vars             ; 5 44  the next row
+        inc hm_vars+1           ; 5 49
+        inc hm_vars+2           ; 5 54
+        inc hm_vars+3           ; 5 59
+        lda #SIDEBAR_COLOR      ; 2 61
+        sta COLUBK              ; 3 64
+        dey                     ; 2 66
+        bne ._score_row         ; 3 69
+        sta WSYNC               ;       the last line: the header's sidebar back
+        lda #0                  ; 2  2
+        sta COLUBK              ; 3  5
+        sta COLUP0              ; 3  8  score mode's left half: black
+        sta GRP0                ; 3 11
+        sta GRP1                ; 3 14
+        lda board_ctrlpf        ; 3 17
+        ora #3                  ; 2 19  reflected, score mode
+        sta CTRLPF              ; 3 22
+        lda #SIDEBAR_PF0        ; 2 24  (the left copy is black: late is fine)
+        sta PF0                 ; 3 27
+        lda #SIDEBAR_PF1        ; 2 29
+        sta PF1                 ; 3 32
+        lda #SIDEBAR_COLOR      ; 2 34
+        sta COLUP1              ; 3 37  the right half, from pixel 80: cycle 49
+        sta WSYNC
+        jmp board_kernel        ; 3  3
+    IF (._score_row & $ff00) != (. & $ff00)
+        ECHO "score_band: its row loop crosses a page"
+        byte TIMED_CODE_WOULD_MOVE
+    ENDIF
+
+; the score's 3x5 digits, by digit * 5 + row (top down): FONT_HI in bits 7-5
+; (the left digit of a player's two), FONT_LO in bits 3-1. Each in one page
+; (an indexed read across one takes a cycle more)
+    IN_ONE_PAGE 50
+FONT_HI
+    byte $e0, $a0, $a0, $a0, $e0 ; 0
+    byte $40, $c0, $40, $40, $e0 ; 1
+    byte $e0, $20, $e0, $80, $e0 ; 2
+    byte $e0, $20, $e0, $20, $e0 ; 3
+    byte $a0, $a0, $e0, $20, $20 ; 4
+    byte $e0, $80, $e0, $20, $e0 ; 5
+    byte $e0, $80, $e0, $a0, $e0 ; 6
+    byte $e0, $20, $20, $20, $20 ; 7
+    byte $e0, $a0, $e0, $a0, $e0 ; 8
+    byte $e0, $a0, $e0, $20, $e0 ; 9
+    IN_ONE_PAGE 50
+FONT_LO
+    byte $0e, $0a, $0a, $0a, $0e ; 0
+    byte $04, $0c, $04, $04, $0e ; 1
+    byte $0e, $02, $0e, $08, $0e ; 2
+    byte $0e, $02, $0e, $02, $0e ; 3
+    byte $0a, $0a, $0e, $02, $02 ; 4
+    byte $0e, $08, $0e, $02, $0e ; 5
+    byte $0e, $08, $0e, $0a, $0e ; 6
+    byte $0e, $02, $02, $02, $02 ; 7
+    byte $0e, $0a, $0e, $0a, $0e ; 8
+    byte $0e, $0a, $0e, $02, $0e ; 9
+
+; target_match: a MATCH_* in every slot, and each slot's bits
+MATCH_SPREAD
+    byte $00, $55, $aa, $ff
+MATCH_SLOT
+    byte $03, $0c, $30, $c0
+
+; input handlers for play, from jx_update
+jx_game_fire
+            ; HANDLE shooting, but not while the board is rotating
+            lda shape_rot
+            ora shape_rot_dir
+            bne .game_fire_return
+            ; player_fire counts frames held, and stops at the threshold so a
+            ; charged beam shoots the moment it is under a block
+            ldx player_fire
+            cpx #BLOCK_FIRE_THRESHOLD
+            bcs .game_fire_charged
+            inx
+            stx player_fire
+            cpx #BLOCK_FIRE_THRESHOLD
+            bne .game_fire_return
+.game_fire_charged
+            ldx target_col
+            bmi .game_fire_return
+            ldy target_row
+            bmi .game_fire_return           ; empty column: nothing to hit
+            lda GRID_BITS,y
+            and grid,x
+            sta grid,x
+            ; update graphics
+            txa
+            asl
+            asl
+            clc
+            adc target_col
+            adc target_row
+            tax
+            ldy #0
+            sty grid_gfx,x
+            sty player_fire                 ; next block needs a full charge
+.game_fire_return
+            jmp jx_on_press_fire_return
+
+jx_game_no_fire
+            ; HANDLE shooting
+            lsr player_fire
+            jmp jx_on_press_fire_return            
+
+jx_game_move
+            ; no rotating while fire is held
+            bit jx_player_input
+            bpl ._jx_game_skip_down
+            ldx #0
+            lsr 
+            bcc ._jx_game_skip_up
+            lda #1
+            bcs .jx_game_rot_board
+._jx_game_skip_up
+            lsr 
+            bcc ._jx_game_skip_down
+            lda #-1
+.jx_game_rot_board
+            sta shape_rot_dir
+            jmp jx_on_move_return
+._jx_game_skip_down
+            jmp jx_on_move_return
+
+; X = a board mode or a transition: start it. A board mode's timer and
+; colour are in the tables here; a transition's in the dispatcher's
+    DEF_LBL start_mode
+            cpx #GM_FAR
+            bcs ._start_far
+            txa
+            jsr set_mode
+            jmp set_board_color
+._start_far
+            JMP_LBL far_start
+    DEF_LBL far_rts                         ; far_start returns through here
+            rts
+
+; DRAW_BOARD_0's object for column 4, indexed by ball_slot (see OBJ_BY_SLOT)
+OBJ_BY_SLOT_4
+    byte 0, 0, 0, 0, 1, 0, 0, 0, 2, 0, 0, 0, 3, 0, 0, 0, 4
 
     ;
     ; Lookup tables for graphics
@@ -1347,7 +1590,7 @@ POWER_GE_SELF
     byte $f0, $e0, $c0, $80                     ; PF0: pixel 20 is bit 4
     byte $ff, $7f, $3f, $1f, $0f, $07, $03, $01 ; PF1
     byte $ff, $fe, $fc, $f8, $f0, $e0, $c0, $80 ; PF2
-    IF (. & $FFF) > $FF6
+    IF (. & $FFF) > $FF4
         ECHO "the drip page runs into the bank switch hotspots"
         ERR
     ENDIF
@@ -1369,6 +1612,26 @@ POWER_GE_SELF
 ;-----------------------------------------------------------------------
     START_BANK 3
     include "_enter.asm"
+    END_BANK
+
+;-----------------------------------------------------------------------
+    START_BANK 4
+    ; (empty: success and fail transitions)
+    END_BANK
+
+;-----------------------------------------------------------------------
+    START_BANK 5
+    ; (empty: text screens)
+    END_BANK
+
+;-----------------------------------------------------------------------
+    START_BANK 6
+    include "_logic.asm"
+    END_BANK
+
+;-----------------------------------------------------------------------
+    START_BANK 7
+    include "_audio.asm"
     END_BANK
 
     END
