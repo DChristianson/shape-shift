@@ -144,6 +144,8 @@ MATCH_UNTESTED = 3  ; not tested since the board last turned
     byte $02,$04,$0b
   ENDM
 
+    include "_chrome.asm"
+
 ; ----------------------------------
 ; vars
 
