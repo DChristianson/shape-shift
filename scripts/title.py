@@ -1,0 +1,234 @@
+"""Title screen tables (_screens.asm): the FHORMENTER logo as an asymmetric
+playfield, its form-in steps, the glitch pixels, and PRESS START for the
+48 pixel kernel.
+
+    python3 scripts/title.py > _title.asm
+
+The logo is 40 playfield pixels wide and TITLE_ROWS rows tall, each row
+TITLE_ROW_LINES lines. Edit GLYPHS to change a letter (# = on); every row of
+a glyph is the same width, and letters are set one pixel apart, so the widths
+plus the gaps must come to 40 or less (the logo is centred).
+
+Forming: the logo is cut into blocks of one pixel by BLOCK_ROWS rows. Each
+block gets a place in a shuffled order, swept left to right by SWEEP, and
+step s of TITLE_STEPS shows the first s / (TITLE_STEPS - 1) of them: step 0 is
+black, the last step the whole logo. Unforming plays the steps backwards.
+
+Every table is indexed by step * TITLE_ROWS + row, row 0 the bottom (the
+kernel counts down from the top), one table per playfield register and half.
+"""
+import random
+import sys
+
+TITLE_ROWS = 10
+TITLE_ROW_LINES = 4
+TITLE_STEPS = 16
+BLOCK_ROWS = 2
+SWEEP = 0.7          # 0: blocks appear in random order, larger: more left to right
+SEED = 7
+
+TITLE = "FHORMENTER"
+# refhraktor-like: tall stems, a crossbar off centre, legs that drip below
+# the baseline (rows 8 and 9)
+GLYPHS = {
+    'F': ["###",
+          "#..",
+          "#..",
+          "##.",
+          "#..",
+          "#..",
+          "#..",
+          "#..",
+          "#..",
+          "..."],
+    'H': ["#.#",
+          "#.#",
+          "#.#",
+          "###",
+          "#.#",
+          "#.#",
+          "#.#",
+          "#.#",
+          "..#",
+          "..#"],
+    'O': ["###",
+          "#.#",
+          "#.#",
+          "#.#",
+          "#.#",
+          "#.#",
+          "#.#",
+          "###",
+          "...",
+          "..."],
+    'R': ["##.",
+          "#.#",
+          "#.#",
+          "##.",
+          "##.",
+          "#.#",
+          "#.#",
+          "#.#",
+          "..#",
+          "..."],
+    'M': ["#...#",
+          "##.##",
+          "#.#.#",
+          "#.#.#",
+          "#...#",
+          "#...#",
+          "#...#",
+          "#...#",
+          "#....",
+          "#...."],
+    'E': ["##",
+          "#.",
+          "#.",
+          "##",
+          "#.",
+          "#.",
+          "#.",
+          "##",
+          "..",
+          ".."],
+    'N': ["#..#",
+          "##.#",
+          "##.#",
+          "#.##",
+          "#.##",
+          "#..#",
+          "#..#",
+          "#..#",
+          "...#",
+          "...."],
+    'T': ["###",
+          ".#.",
+          ".#.",
+          ".#.",
+          ".#.",
+          ".#.",
+          ".#.",
+          ".#.",
+          ".#.",
+          ".#."],
+}
+
+GLITCH_LINES = 128   # the glitch players read 40 lines from a random offset
+GLITCH_ODDS = 0.3    # share of lines with a glitch pixel
+
+PRESS = "PRESS START"
+FONT = {  # 3 x 5
+    'P': ["###", "#.#", "###", "#..", "#.."],
+    'R': ["##.", "#.#", "##.", "#.#", "#.#"],
+    'E': ["###", "#..", "##.", "#..", "###"],
+    'S': ["###", "#..", "###", "..#", "###"],
+    'T': ["###", ".#.", ".#.", ".#.", ".#."],
+    'A': [".#.", "#.#", "###", "#.#", "#.#"],
+    ' ': ["...", "...", "...", "...", "..."],
+}
+PRESS_ROW_LINES = 2
+
+
+def logo():
+    """rows of 40 pixels, top first"""
+    rows = [""] * TITLE_ROWS
+    for i, ch in enumerate(TITLE):
+        g = GLYPHS[ch]
+        assert len(g) == TITLE_ROWS, ch
+        assert len(set(map(len, g))) == 1, ch
+        for r in range(TITLE_ROWS):
+            rows[r] += ("." if i else "") + g[r]
+    width = len(rows[0])
+    assert width <= 40, f"logo is {width} pixels wide"
+    pad = (40 - width) // 2
+    return [("." * pad + row).ljust(40, ".") for row in rows]
+
+
+def pf_bytes(row):
+    """40 pixels -> PF0, PF1, PF2 for each half"""
+    out = []
+    for half in (row[:20], row[20:]):
+        on = [c == "#" for c in half]
+        pf0 = sum(1 << (4 + i) for i in range(4) if on[i])
+        pf1 = sum(1 << (7 - i) for i in range(8) if on[4 + i])
+        pf2 = sum(1 << i for i in range(8) if on[12 + i])
+        out += [pf0, pf1, pf2]
+    return out
+
+
+def steps(rows):
+    rng = random.Random(SEED)
+    blocks = sorted({(r // BLOCK_ROWS, x) for r, row in enumerate(rows)
+                     for x, c in enumerate(row) if c == "#"})
+    keyed = sorted(blocks, key=lambda b: rng.random() + SWEEP * b[1] / 40)
+    rank = {b: i for i, b in enumerate(keyed)}
+    out = []
+    for s in range(TITLE_STEPS):
+        shown = len(blocks) * s // (TITLE_STEPS - 1)
+        out.append(["".join("#" if c == "#" and rank[(r // BLOCK_ROWS, x)] < shown else "."
+                            for x, c in enumerate(row)) for r, row in enumerate(rows)])
+    return out
+
+
+def emit_table(name, values, comment=None):
+    if comment:
+        print(f"; {comment}")
+    print(name)
+    for i in range(0, len(values), 16):
+        print("    byte " + ",".join(f"${v:02x}" for v in values[i:i + 16]))
+
+
+def main():
+    rows = logo()
+    print("; generated by scripts/title.py, do not edit")
+    print(";")
+    for row in rows:
+        print(";   " + row)
+    print()
+    print(f"TITLE_ROWS = {TITLE_ROWS}")
+    print(f"TITLE_ROW_LINES = {TITLE_ROW_LINES}")
+    print(f"TITLE_STEPS = {TITLE_STEPS}")
+    print(f"TITLE_LINES = {TITLE_ROWS * TITLE_ROW_LINES}")
+    print(f"GLITCH_LINES = {GLITCH_LINES}")
+    print(f"PRESS_LINES = {5 * PRESS_ROW_LINES}")
+    print()
+
+    # one table per register, each in its own page (the kernel's abs,x reads
+    # never cross one)
+    frames = steps(rows)
+    tables = [[] for _ in range(6)]
+    for frame in frames:
+        for r in range(TITLE_ROWS - 1, -1, -1):  # row 0 = bottom
+            for k, v in enumerate(pf_bytes(frame[r])):
+                tables[k].append(v)
+    for k, name in enumerate(["PF0L", "PF1L", "PF2L", "PF0R", "PF1R", "PF2R"]):
+        print("    ALIGN 256")
+        emit_table(f"TITLE_{name}", tables[k])
+        print()
+
+    # glitches: mostly nothing, now and then one pixel
+    rng = random.Random(SEED + 1)
+    glitch = [(0x80 >> rng.randrange(8)) if rng.random() < GLITCH_ODDS else 0
+              for _ in range(GLITCH_LINES)]
+    print("    ALIGN 256")
+    emit_table("GLITCH_GFX", glitch, "glitch pixels, a line each (the title's players)")
+    print()
+
+    # PRESS START: 48 pixels, 6 bytes a line, bottom line first
+    text = [""] * 5
+    for i, ch in enumerate(PRESS):
+        for r in range(5):
+            text[r] += ("." if i else "") + FONT[ch][r]
+    width = len(text[0])
+    assert width <= 48
+    pad = (48 - width) // 2
+    text = [("." * pad + t).ljust(48, ".") for t in text]
+    lines = [t for t in text for _ in range(PRESS_ROW_LINES)][::-1]
+    for k in range(6):
+        col = [int(t[k * 8:(k + 1) * 8].replace("#", "1").replace(".", "0"), 2) for t in lines]
+        emit_table(f"PRESS_{k}", col)
+    print()
+
+
+if __name__ == "__main__":
+    sys.exit(main())

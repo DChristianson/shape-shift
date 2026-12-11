@@ -1,4 +1,5 @@
     processor 6502
+NO_ILLEGAL_OPCODES = 1 ; SLEEP pads odd cycles with bit VSYNC
     include "vcs.h"
     include "macro.h"
     include "bank_switch_f6.h"
@@ -41,6 +42,7 @@ WHITE = $0f
 BLACK = 0
 BROWN = $F1
 ENERGY_HUE = $B0 ; refhraktor's power teal
+SIDEBAR_COLOR = $A0 ; the entrance's sidebar: a dark slate blue
 SCANLINES = 262
 #else
 ; PAL Colors
@@ -61,6 +63,7 @@ WHITE = $0E
 BLACK = 0
 BROWN = $21
 ENERGY_HUE = $50
+SIDEBAR_COLOR = $90
 SCANLINES = 262
 #endif
 
@@ -68,16 +71,25 @@ ENERGY_COLOR = ENERGY_HUE | $0c ; beam, melt, drips and the power rail
 PLAYER_CENTER = 4 ; beam pixel offset from player_x
 
 MIN_PLAYER_X = 5
-IMAGE_X = 124 ; the target image (P1, quad width): its 7 lit columns, 124-151
+; the sidebar: pixels SIDEBAR_X-159, a shade of their own (SIDEBAR_COLOR) from
+; the top of the screen to the track, with the target image in it. COLUBK's
+; on most lines (written on cycle 64, pixel 124), else the playfield in score
+; mode (_board.asm); the entrance draws it with the playfield (_enter.asm)
+SIDEBAR_X = 124
+SIDEBAR_PF0 = $f0 ; reflected: playfield pixels 36-39 (and 0-3)
+SIDEBAR_PF1 = $f8 ; and 31-35 (and 4-8)
+IMAGE_X = 128 ; the target image (P1, quad width): its 7 lit columns, 128-155
 IMAGE_BORDER = $fe ; the image's border cells: its 7 columns
 IMAGE_CELL_LINES = 6 ; lines per image row
-MAX_PLAYER_X = IMAGE_X - 10 ; the ship stops short of the image
+MAX_PLAYER_X = SIDEBAR_X - 10 ; the ship stops short of the sidebar
 AUDIO_VOLUME = 8
 SHAPE_ROT_MAX = 5 << 2
 SHAPE_ROT_MID = 3 << 2
 NUM_COLUMNS = 5
 BLOCK_FIRE_THRESHOLD = 56 ; frames of fire per block: the melt rises a line every 4
 DRIP_CTRLPF = $10 ; ball 2 clocks wide for the drip (the beam is 1)
+DRIP_BLOCK_X = 3  ; the drip's centre: pixels right of its block's left edge
+                  ; (blocks are the 8 clock ball; the drip's is 2)
 DRIP_LINGER = 15  ; frames a drip keeps falling after the beam leaves its block
 POWER_PIXELS = 40 ; playfield pixels across the screen
 POWER_RIGHT = 35 ; the right flow starts at pixel 30 (POWER_RIGHT - 5), the
@@ -91,16 +103,36 @@ GM_SHAPE   = 0 ; playing the current shape
 GM_WIN     = 1 ; shape matched: turn it to match the preview, hold it green,
                ; then the next shape
 GM_FAIL    = 2 ; target block shot: hold it red, then the same shape again
-GM_STARTUP = 3 ; power on, times out to the title
-GM_TITLE   = 4 ; waits for a fire press
-GM_INTRO   = 5 ; times out to the shape
+GM_ENTER   = 3 ; a new board enters (bank 3 draws it), then GM_SHAPE
+GM_STARTUP = 4 ; power on, times out to the title
+GM_TITLE   = 5 ; waits for a fire press
+GM_INTRO   = 6 ; times out to the shape
 MODE_FRAMES = 120 ; length of each timed mode
     IF BLOCK_FIRE_THRESHOLD != 14 * 4
         ECHO "BLOCK_FIRE_THRESHOLD: the melt (player_fire / 4 + 1) must cover 13 kernel lines"
         ERR
     ENDIF
 SCREEN_LINES = 194 ; visible lines of a screen mode: as many as the board kernel draws
+; the game's frame: 262 lines, whatever the board does. Vblank has the
+; extra 64 cycles a quarter turn's middle frame (rotate_grid, load_gfx) needs
+VBLANK_TIMER = 45   ; TIM64T
+OVERSCAN_TIMER = 32
 MATCH_UNKNOWN = $7f ; target_match slot not tested (board was rotating)
+
+; the ship and its track's rails, for the game bank's track and the
+; entrance's copy of it (bank 3)
+  MAC SHIP_TABLES ; {1} ship graphics, {2} ship colours, {3} rail colours
+; the ship: refhraktor's MK-I, 4 tread frames of 8 lines, top down
+{1}
+    byte $18,$3c,$30,$ff,$55,$ff,$3c,$18
+    byte $18,$3c,$00,$ff,$aa,$ff,$3c,$18
+    byte $18,$3c,$0c,$ff,$55,$ff,$3c,$18
+    byte $18,$3c,$3c,$ff,$aa,$ff,$3c,$18
+{2}
+    byte $0a,$0c,$0e,$0e,$0f,$0e,$0e,$0c
+{3}
+    byte $02,$04,$0b
+  ENDM
 
 ; ----------------------------------
 ; vars
@@ -135,7 +167,8 @@ ball_slot     ds 1 ; swap_col * 4, offset of the ball's slot in grid_draw_line
 board_color   ds 1
 beam_fire     ds 1 ; 2 on a beam frame (fire held, the beam's turn), else 0
 beam_enabl    ds 1 ; ENABL on the lines DRAW_BOARD_0 can't pulse: the beam's solid gap under the target
-beam_hmbl     ds 1 ; HMBL that moves the beam (and a drip) under the player's center
+beam_hmbl     ds 1 ; HMBL that moves the ball off the target block: the beam under the
+                   ; player's center, a drip under the block's
 melt_y        ds 1 ; target block lines with kernel Y < melt_y are melted (0, 1 = none)
 drip_state    ds 1 ; row << 4 | frames left: drips fall from row (5 = below the board), $ff = none
 stream_row    ds 1 ; this frame's first beam/drip row in DRAW_BOARD_0, $ff = none
@@ -174,10 +207,31 @@ grid_gfx_2 ds NUM_COLUMNS
 grid_gfx_3 ds NUM_COLUMNS
 grid_gfx_4 ds NUM_COLUMNS
 
+; the title screen (bank 1) borrows grid_gfx: the game's load_gfx rebuilds it
+; before play
+title_step    = grid_gfx     ; logo form step, 0 (black) to TITLE_STEPS - 1
+title_tick    = grid_gfx + 1 ; frames into this step
+title_unform  = grid_gfx + 2 ; 0: forming or formed, else fire was pressed: unforming
+title_base    = grid_gfx + 3 ; title_step * TITLE_ROWS: the step's first table index
+title_sp      = grid_gfx + 4 ; the stack pointer, while the kernel's php writes ENAMx
+title_m0      = grid_gfx + 5 ; table index of the row M0's glitch shows on ($ff none)
+title_m1      = grid_gfx + 6 ; and M1's
+title_g0      = grid_gfx + 7 ; (2) GLITCH_GFX pointer for P0
+title_g1      = grid_gfx + 9 ; (2) and P1
+title_seed    = grid_gfx + 11
+title_x       = grid_gfx + 12 ; (4) P0, P1, M0, M1 x
+press_line    = grid_gfx + 16 ; PRESS START kernel line
+press_tmp     = grid_gfx + 17
+title_m0_row  = grid_gfx + 18 ; M0's glitch row, 0 (bottom) to TITLE_ROWS - 1, $ff none
+title_m1_row  = grid_gfx + 19 ; and M1's
+
 board_mirror  ds 1 ; bit 7 set: kernel is drawn mirrored left-right
 board_pos     ds 5 ; resp_obj x per board object
 hm_vars       ds 5 ; hmove amounts for the mirrorable kernels, (k + 1) << 4 or negated
 board_ball_x  ds 1 ; DRAW_BOARD_0 ball x: its column, or the beam on a clear shot
+board_ctrlpf  ds 1 ; the board's CTRLPF (the ball's width): vblank and the
+                   ; header draw in score mode, the board's lines don't
+stream_hmbl   ds 1 ; HMBL for the stream's first row: a drip's DRIP_ALIGN, else 0
 
 CODE_RAM = .
 
@@ -204,7 +258,7 @@ grid_draw_reg_4 = grid_draw_line + __grid_draw_reg_4_offset
 ;   bank 0  the game: play's frame loop, the board kernels, the ship
 ;   bank 1  power on and the screens before play (_screens.asm)
 ;   bank 2  board designs: the target shapes (_designs.asm)
-;   bank 3  free
+;   bank 3  the board entrance: a new board's animation (_enter.asm)
 ; JMP_LBL jumps between banks (through SWITCH_BANKS, at the same place in
 ; every bank); labels it jumps to are made with DEF_LBL.
 
@@ -238,7 +292,7 @@ newFrame
             lda #%00000010
             sta VBLANK
 
-            lda #42    ; vblank timer will land us ~ on scanline 34
+            lda #VBLANK_TIMER
             sta TIM64T
 
     ; check reset switches
@@ -287,9 +341,14 @@ jx_on_move_return
             lda jx_player_input
             sta player_input
 
-;; game mode: only GM_SHAPE plays; win/fail hold the board (win turns it)
+;; game mode: only GM_SHAPE plays; win/fail hold the board (win turns it);
+;; the entrance (bank 3) runs the rest of vblank itself
             lda game_mode
             beq jx_game_player_move_lr
+            cmp #GM_ENTER
+            bne ._game_not_enter
+            JMP_LBL enter_vblank
+._game_not_enter
             cmp #GM_WIN
             bne .test_game_skip
             jsr win_align
@@ -482,7 +541,7 @@ jx_game_player_move_lr
             lda #$30
             sta NUSIZ0
             sta NUSIZ1
-            sta CTRLPF
+            sta board_ctrlpf
 
 ; setup board
             jsr draw_line_copy
@@ -515,8 +574,8 @@ jx_game_player_move_lr
 ; from the bottom up as the charge builds, and drips fall from under it while
 ; the beam is on it and for DRIP_LINGER frames after. The beam and the drips
 ; share the ball below the target (the stream): with fire, the beam on even
-; frames and a drip on odd ones; without, a drip every frame. Both run under
-; the player's center (beam_hmbl). The stream starts on the row under the
+; frames and a drip on odd ones; without, a drip every frame. The beam runs
+; under the player's center, a drip under its block's (beam_hmbl). The stream starts on the row under the
 ; target, or row 0 on a clear shot.
             ldy #0
             sty beam_enabl
@@ -569,6 +628,11 @@ jx_game_player_move_lr
 ._beam_save
             sty beam_fire
             stx melt_y
+            tya
+            bne ._beam_hmbl_kept
+            lda #((-DRIP_BLOCK_X & 15) << 4) ; a drip: under the block, not the player
+            sta beam_hmbl
+._beam_hmbl_kept
 
 ; stream pointer: the stream's first line reads STREAM_BASE + phase in
 ; DRIP_TABLE (drips fall) or BEAM_TABLE (the beam's dots rise). The kernel
@@ -599,6 +663,16 @@ jx_game_player_move_lr
 ._stream_ptr_save
             sta stream_ptr+1
 ._stream_ptr_done
+            ldy #0                          ; the stream's first row: a drip's
+            lda beam_fire                   ; offset, or none for the beam
+            bne ._stream_hmbl_save
+            lda frame
+            and #(DRIP_PERIOD - 1)
+            tay
+            lda DRIP_ALIGN,y
+            tay
+._stream_hmbl_save
+            sty stream_hmbl
 
 ; power rail (refhraktor's power track): firing, the power runs in from both
 ; screen edges a playfield pixel a frame until it reaches the ship; without
@@ -688,14 +762,18 @@ jx_game_player_move_lr
             ldy beam_fire
             sty beam_enabl
             sty ball_l0
-            ldy #0                          ; ball -> 1 clock for the beam
-            lda beam_fire
-            bne ._clear_shot_ctrlpf
-            ldy #DRIP_CTRLPF                ; or the drip's width
-._clear_shot_ctrlpf
-            sty CTRLPF
             ldy #ENERGY_COLOR
             sty COLUPF
+            ldy beam_fire
+            bne ._clear_shot_beam
+            ldy #DRIP_CTRLPF                ; a drip: its width, under the column's
+            sty board_ctrlpf                ; block centre (A = the column)
+            clc
+            adc #DRIP_BLOCK_X
+            bne ._ball_x_save               ; always
+._clear_shot_beam
+            ldy #0                          ; ball -> 1 clock for the beam,
+            sty board_ctrlpf                ; under the player's center
             lda player_x
             clc
             adc #PLAYER_CENTER
@@ -703,6 +781,21 @@ jx_game_player_move_lr
             sta board_ball_x
 
             jsr board_setup
+
+; the sidebar in score mode, for the header and the positioning lines
+            lda #SIDEBAR_PF0
+            sta PF0
+            lda #SIDEBAR_PF1
+            sta PF1
+            lda #0
+            sta PF2
+            sta COLUP0                      ; the playfield's left half: black
+            sta COLUBK
+            lda #SIDEBAR_COLOR
+            sta COLUP1                      ; and its right half the sidebar
+            lda board_ctrlpf
+            ora #3                          ; reflected, score mode
+            sta CTRLPF
 ;             lda frame
 ;             ldx #4
 ; .grid_update_loop
@@ -712,6 +805,7 @@ jx_game_player_move_lr
 
 ;;;
 
+    DEF_LBL enter_vblank_done
 vblankEnd
             ldx #$00
 waitOnVBlank            
@@ -721,108 +815,160 @@ waitOnVBlank
             stx VBLANK
 
 board_kernel
+            lda game_mode
+            cmp #GM_ENTER
+            bne ._board_kernel_play
+            JMP_LBL enter_kernel            ; the entrance draws the screen
+._board_kernel_play
 
-            ; 5 header lines: mirrored board setup runs on the timer
+            ; 5 header lines: mirrored board setup runs on the timer. A
+            ; rotated board's kernel is in bank 2: the bank switch runs on
+            ; the timer too, and bank 2 waits out the header
             lda #6
             sta TIM64T
             jsr board_header
+            lda shape_rot
+            cmp #4
+            bcc _header_wait
+            JMP_LBL draw_rotated            ; bank 2: the rotated kernels
 _header_wait
             lda INTIM
             bne _header_wait
             sta WSYNC
+            jmp DRAW_BOARD_0
 
-            lda shape_rot
-            lsr
-            lsr
-            tax
-            lda DRAW_TABLE_HI,x
-            pha
-            lda DRAW_TABLE_LO,x
-            pha
-            rts
+; the board's kernels end here, in their last line (176) after its sidebar
+; write: line 177 starts score mode for the positioning lines (178-180)
+    DEF_LBL draw_return_far                 ; bank 2's, at cycle 41
+            SLEEP 18                        ;18 59
+            lda #SIDEBAR_COLOR              ; 2 61
+            sta COLUBK                      ; 3 64
 draw_return
-            ; position first: a drip's last line comes in late (cycle 41)
+            sta WSYNC
+            lda #0                          ; 2  2
+            sta COLUBK                      ; 3  5
+            sta COLUP0                      ; 3  8  the playfield's left half: black
+            lda #SIDEBAR_COLOR              ; 2 10
+            sta COLUP1                      ; 3 13  and its right half the sidebar
+            lda #3                          ; 2 15  reflected, score mode (the
+            sta CTRLPF                      ; 3 18  ball 1 clock: the beam's)
+            lda #SIDEBAR_PF0                ; 2 20
+            sta PF0                         ; 3 23
+            lda #SIDEBAR_PF1                ; 2 25
+            sta PF1                         ; 3 28
+            sta HMCLR                       ; 3 31  the stream's last move
             ldx #1                          ; the target image
             lda #IMAGE_X
-            jsr resp_obj                    ; line 1: out at cycle 69, so the next
-            ldx #0                          ; call runs into line 2, and its
-            lda player_x                    ; WSYNC ends it: the ship on line 3,
+            jsr resp_obj                    ; line 178: out at cycle 69, so the
+            ldx #0                          ; next call runs into 179, and its
+            lda player_x                    ; WSYNC ends it: the ship on 180,
             jsr resp_obj                    ; whatever its x
-            sta WSYNC                       ; line 4
+            sta WSYNC                       ; line 181
             sta HMOVE                       ; 3  3
             lda #0                          ; 2  5  (every kernel ends with its
             sta GRP0                        ; 3  8  objects clear; these are to
             sta GRP1                        ; 3 11  be sure)
             sta ENAM0                       ; 3 14
             sta ENAM1                       ; 3 17
-            lda #7                          ; 2 19  the target image: quad width, teal
-            sta NUSIZ1                      ; 3 22
-            lda #ENERGY_COLOR               ; 2 24
-            sta COLUP1                      ; 3 27
+            sta PF0                         ; 3 20  the playfield sidebar off:
+            sta PF1                         ; 3 23  COLUBK's from here
+            sta CTRLPF                      ; 3 26  (the beam's dots: 1 clock)
+            lda #7                          ; 2 28  the target image: quad width, teal
+            sta NUSIZ1                      ; 3 31
+            lda #ENERGY_COLOR               ; 2 33
+            sta COLUP1                      ; 3 36
+            lda #IMAGE_BORDER               ; 2 38  the top border row
+            sta image_grp1                  ; 3 41
+            lda #NUM_COLUMNS * IMAGE_CELL_LINES ; 2 43  the dots: (x * 6 + y - frame) & 4
+            sec                             ; 2 45  for row x, 5 to 0
+            sbc frame                       ; 3 48
+            sta image_dots                  ; 3 51
+            ldx #NUM_COLUMNS                ; 2 53  5: the top border, then target_shape 4..0
+            ldy #IMAGE_CELL_LINES           ; 2 55
+            SLEEP 4                         ; 4 59
+            lda #SIDEBAR_COLOR              ; 2 61
+            sta COLUBK                      ; 3 64
 
-;; the target image, beside the rail's right end: a teal square with the
-;; target shape as holes, in a border of cells. Its rows are target_shape
-;; columns 4..0 (the target turned a quarter turn), under a top border row;
-;; the bottom border is drawn under the track. The beam's dots run on down
-;; through these lines, rising a line a frame.
-            ldx #NUM_COLUMNS                ; 5: the top border, then target_shape 4..0
-            lda #IMAGE_BORDER
-._image_row_setup                           ; in the line before the row
-            sta image_grp1
-            txa                             ; the dots: (x * 6 + y - frame) & 4
-            asl
-            sta image_dots
-            asl
-            adc image_dots
-            sec
-            sbc frame
-            sta image_dots
-            ldy #IMAGE_CELL_LINES
-._image_line
+;; the target image, in the sidebar: a teal square with the target shape as
+;; holes, in a border of cells. Its rows are target_shape columns 4..0 (the
+;; target turned a quarter turn), under a top border row; the bottom border
+;; is drawn under the track. The beam's dots run on down through these
+;; lines, rising a line a frame. A row's last line sets up the next.
+._image_line                                ;       Y = 6..2
             sta WSYNC
-            lda image_grp1                  ; 3
-            sta GRP1                        ; 6  image is at pixel 124: cycle 64
-            tya                             ; 8
-            clc                             ; 10
-            adc image_dots                  ; 13
-            and #4                          ; 15
-            lsr                             ; 17
-            and beam_fire                   ; 20
-            sta ENABL                       ; 23  ship's center is at pixel 9+: cycle 26+
-            dey                             ; 25
-            bne ._image_line                ; 27
-            dex
-            bmi ._image_done
-            lda target_shape,x              ; the shape's blocks are bits 7-3:
-            lsr                             ; the image's 6-2, inside its border
-            eor #IMAGE_BORDER
-            jmp ._image_row_setup
-._image_done
+            lda #0                          ; 2  2
+            sta COLUBK                      ; 3  5
+            tya                             ; 2  7
+            clc                             ; 2  9
+            adc image_dots                  ; 3 12
+            and #4                          ; 2 14
+            lsr                             ; 2 16
+            and beam_fire                   ; 3 19
+            sta ENABL                       ; 3 22  the beam from pixel 40: cycle 36
+            lda image_grp1                  ; 3 25
+            sta GRP1                        ; 3 28  image from pixel 128: cycle 65
+            SLEEP 31                        ;31 59
+            lda #SIDEBAR_COLOR              ; 2 61
+            sta COLUBK                      ; 3 64
+            dey                             ; 2 66
+            cpy #1                          ; 2 68
+            bne ._image_line                ; 3 71
+            sta WSYNC                       ;       Y = 1: the row's last line
+            lda #0                          ; 2  2
+            sta COLUBK                      ; 3  5
+            lda image_dots                  ; 3  8
+            clc                             ; 2 10
+            adc #1                          ; 2 12
+            and #4                          ; 2 14
+            lsr                             ; 2 16
+            and beam_fire                   ; 3 19
+            sta ENABL                       ; 3 22
+            lda image_dots                  ; 3 25  the next row's dots
+            sec                             ; 2 27
+            sbc #IMAGE_CELL_LINES           ; 2 29
+            sta image_dots                  ; 3 32
+            dex                             ; 2 34
+            bmi ._image_done                ; 2 36
+            lda target_shape,x              ; 4 40  the shape's blocks are bits 7-3:
+            lsr                             ; 2 42  the image's 6-2, inside its border
+            eor #IMAGE_BORDER               ; 2 44
+            sta image_grp1                  ; 3 47
+            ldy #IMAGE_CELL_LINES           ; 2 49
+            SLEEP 10                        ;10 59
+            lda #SIDEBAR_COLOR              ; 2 61
+            sta COLUBK                      ; 3 64
+            jmp ._image_line                ; 3 67
+._image_done                                ;   37
 
 ;; the ship on its power track, after refhraktor's lower track: grey rails,
 ;; teal ties, and between them the power rail (power_pf) the ship draws
-;; from as it fires. The image's bottom border row covers the track's right
-;; end, so the rail runs to the image. Ship line n (0-7) is track line n;
-;; the ship's treads turn as it moves (player_x & 3 picks the frame).
-            lda player_x
-            and #3
-            asl
-            asl
-            asl
-            tay                             ; Y = frame * 8 + line
-            ldx #0                          ; X = the line
+;; from as it fires. The rail runs to the sidebar's edge; the image's
+;; bottom border row is drawn on the track. Ship line n (0-7) is track line
+;; n; the ship's treads turn as it moves (player_x & 3 picks the frame). No
+;; sidebar on the track.
+            lda player_x                    ; 3 40
+            and #3                          ; 2 42
+            asl                             ; 2 44
+            asl                             ; 2 46
+            asl                             ; 2 48
+            tay                             ; 2 50  Y = frame * 8 + line
+            ldx #0                          ; 2 52  X = the line
+            SLEEP 7                         ; 7 59
+            lda #SIDEBAR_COLOR              ; 2 61
+            sta COLUBK                      ; 3 64
             sta WSYNC                       ; the track's setup line
-            stx ENABL                       ; 3  3  the beam ends at the ship
-            stx COLUPF                      ; 3  6  black: the rail is set up below
-            lda #1                          ; 2  8  rails and ties reflect
-            sta CTRLPF                      ; 3 11
-            lda #$c0                        ; 2 13
-            sta PF0                         ; 3 16
-            lda #$ff                        ; 2 18
-            sta PF1                         ; 3 21
-            sta PF2                         ; 3 24
-            lda #IMAGE_BORDER               ; 2 26  the image's bottom border
-            sta GRP1                        ; 3 29
+            stx COLUBK                      ; 3  3
+            stx ENABL                       ; 3  6  the beam ends at the ship
+            stx COLUPF                      ; 3  9  black: the rail is set up below
+            lda #1                          ; 2 11  rails and ties reflect
+            sta CTRLPF                      ; 3 14
+            lda #$c0                        ; 2 16
+            sta PF0                         ; 3 19
+            lda #$ff                        ; 2 21
+            sta PF1                         ; 3 24
+            sta PF2                         ; 3 27
+            lda #IMAGE_BORDER               ; 2 29  the image's bottom border
+            sta GRP1                        ; 3 32
 _track_rail_loop                            ;       lines 3-5: the top rail
             sta WSYNC
             lda SHIP_GFX,y                  ; 4  4
@@ -923,6 +1069,7 @@ _track_power_loop                           ;       lines 7-8: the power rail
             sta PF1
             sta PF2
 
+    DEF_LBL enter_footer                    ; the entrance's screen ends here too
             ldx #3
 _footer_loop
             sta WSYNC
@@ -930,8 +1077,8 @@ _footer_loop
             bpl _footer_loop
 
 overscanStart
-            ; 30 lines, timed so the column swap fits
-            lda #36
+            ; 27 lines (with vblank's 45: 262 in all), timed so the column swap fits
+            lda #OVERSCAN_TIMER
             sta TIM64T
             ; undo the mirrored column swap so grid_gfx is in board order
             bit board_mirror
@@ -1099,9 +1246,16 @@ win_align
             rts
 
 ; a timed mode ran out (called in overscan; game_start calls it for the
-; intro): win: the next shape, fail and intro: this one
+; intro): win: the next shape, fail and intro: this one, which then enters
+; (GM_ENTER); the entrance: play
 mode_timeout
             ldx game_mode
+            cpx #GM_ENTER
+            bne ._timeout_load
+            lda #GM_SHAPE
+            jsr set_mode
+            jmp set_board_color
+._timeout_load
             ldy level_counter
             cpx #GM_WIN
             bne ._timeout_save
@@ -1130,15 +1284,15 @@ mode_timeout
             sta target_match,x
             dex
             bpl ._timeout_match_loop
-            lda #GM_SHAPE
+            lda #GM_ENTER
             jsr set_mode
             jmp set_board_color
 
 ; per board mode, indexed by GM_* (the screens bank has its own)
 MODE_TIMER
-    byte 0, MODE_FRAMES, MODE_FRAMES
+    byte 0, MODE_FRAMES, MODE_FRAMES, ENTER_FRAMES
 BOARD_COLOR
-    byte WHITE, GREEN, RED
+    byte WHITE, GREEN, RED, WHITE
 
 
     include "_board.asm"
@@ -1157,16 +1311,7 @@ BOARD_COLOR
 ; here would fire on dasm's early passes, which size forward references long)
     ORG BANK_ORG + $E00
     RORG BANK_RORG + $E00
-; the ship: refhraktor's MK-I, 4 tread frames of 8 lines, top down
-SHIP_GFX
-    byte $18,$3c,$30,$ff,$55,$ff,$3c,$18
-    byte $18,$3c,$00,$ff,$aa,$ff,$3c,$18
-    byte $18,$3c,$0c,$ff,$55,$ff,$3c,$18
-    byte $18,$3c,$3c,$ff,$aa,$ff,$3c,$18
-SHIP_COLOR
-    byte $0a,$0c,$0e,$0e,$0f,$0e,$0e,$0c
-TRACK_RAIL_COLOR
-    byte $02,$04,$0b
+    SHIP_TABLES SHIP_GFX, SHIP_COLOR, TRACK_RAIL_COLOR
     include "_beam.asm"
     IF (BEAM_TABLE & $FF) < 1 || (BEAM_TABLE & $FF) + STREAM_BASE + BEAM_PERIOD + 65 > $FF
         ECHO "BEAM_TABLE: stream_ptr leaves its page"
@@ -1215,10 +1360,12 @@ POWER_GE_SELF
 ;-----------------------------------------------------------------------
     START_BANK 2
     include "_designs.asm"
+    include "_rotated.asm"
     END_BANK
 
 ;-----------------------------------------------------------------------
-    START_BANK 3                    ; free
+    START_BANK 3
+    include "_enter.asm"
     END_BANK
 
     END

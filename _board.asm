@@ -1,24 +1,49 @@
-CENTER_X = 80
+CENTER_X = SIDEBAR_X / 2        ; the board's center: the middle of the play area
 MIRROR_X = 2 * CENTER_X - 8     ; resp_obj x of an 8 pixel object mirrored about the board center
 
-    ; draw a line, then skip x lines (x > 0)
-grid_draw_skip
-            jsr grid_draw_line
-_skip_lines
-._skip_line_loop
+; The sidebar on the board's lines (see SIDEBAR_X): every line writes COLUBK
+; black by cycle 22 (25 on an HMOVE line, whose first 8 pixels are blank) and
+; SIDEBAR_COLOR on cycle 64 exactly, pixel 124. Lines whose cycles aren't
+; fixed (the header, resp_obj's) are drawn in score mode instead: the
+; playfield's sidebar copy in COLUP1, its left copy in COLUP0 (black).
+;
+; The line routines, as a macro: the rotated kernels (bank 2) have their own.
+;   {1} X lines (X >= 1), the first turning the playfield sidebar off
+;   {2} X lines (X >= 0)
+; Each ends the current line first, then begins one more line and returns in
+; it at cycle 16, after its black write: the caller writes the sidebar.
+        MAC SIDEBAR_LINES
+{1}
             sta WSYNC
-            dex
-            bne ._skip_line_loop
-            rts
-
-        MAC DRAW_END
-            ldx #(128 - {1})
-            jsr _skip_lines
+            lda #0                  ; 2  2
+            sta PF0                 ; 3  5  the playfield sidebar off
+            sta PF1                 ; 3  8
+            lda board_ctrlpf        ; 3 11
+            sta CTRLPF              ; 3 14  no score mode
+            lda board_color         ; 3 17
+            sta COLUP0              ; 3 20
+            sta COLUP1              ; 3 23
+            SLEEP 36                ;36 59
+            lda #SIDEBAR_COLOR      ; 2 61
+            sta COLUBK              ; 3 64
+            dex                     ; 2 66
+            jmp .lines              ; 3 69
+{2}
+.lines
+            sta WSYNC
+            lda #0                  ; 2  2
+            sta COLUBK              ; 3  5
+            dex                     ; 2  7
+            bmi .done               ; 2  9
+            SLEEP 50                ;50 59
+            lda #SIDEBAR_COLOR      ; 2 61
+            sta COLUBK              ; 3 64
+            jmp .lines              ; 3 67
+.done
+            rts                     ; 6 16
         ENDM
 
-        MAC DRAW_RETURN
-            jmp draw_return
-        ENDM
+    SIDEBAR_LINES sidebar_on, sidebar_skip
 
 ; a full grid for a new shape (load_shape, in the designs bank, sets target_shape)
 refill_grid
@@ -163,28 +188,31 @@ draw_line_copy
             bpl .draw_line_copy_loop
             rts 
 
+; a board line, Y = 0: the sidebar's black, then the 5 slots. The caller
+; writes the sidebar (cycle 64) after it returns
 __grid_draw_line_code
             sta WSYNC
             sta HMOVE           ; 3  3
+            sty COLUBK          ; 3  6  black (Y = 0)
 __grid_draw_col_0_offset = . - __grid_draw_line_code + 1
-            lda #0              ; 2  5
+            lda #0              ; 2  8
 __grid_draw_reg_0_offset = . - __grid_draw_line_code + 1
-            sta GRP0            ; 3  8
+            sta GRP0            ; 3 11
 __grid_draw_col_1_offset = . - __grid_draw_line_code + 1
-            lda #0              ; 2 10
-            sta GRP1            ; 3 13
+            lda #0              ; 2 13
+            sta GRP1            ; 3 16
 __grid_draw_col_2_offset = . - __grid_draw_line_code + 1
-            lda #0              ; 2 15
-            sta ENAM0           ; 3 18
+            lda #0              ; 2 18
+            sta ENAM0           ; 3 21
 __grid_draw_col_3_offset = . - __grid_draw_line_code + 1
-            lda #0              ; 2 20
-            sta ENAM1           ; 3 23
+            lda #0              ; 2 23
+            sta ENAM1           ; 3 26
 __grid_draw_col_4_offset = . - __grid_draw_line_code + 1
-            lda #0              ; 2 25
+            lda #0              ; 2 28
 __grid_draw_reg_4_offset = . - __grid_draw_line_code + 1
-            sta ENABL           ; 3 28
-            sta HMCLR           ; 3 31
-            rts                 ; 6 37
+            sta ENABL           ; 3 31  slot 4: from pixel 25
+            sta HMCLR           ; 3 34
+            rts                 ; 6 40
 __grid_draw_line_code_size = . - __grid_draw_line_code
 
     ; slots are indexed by column * 4 (ball_slot, swap patch)
@@ -193,42 +221,14 @@ __grid_draw_line_code_size = . - __grid_draw_line_code
         ERR
     ENDIF
 
-        MAC DRAW_LINE
-            jsr grid_draw_line
-        ENDM
-
-        MAC SKIP_LINES
-            ldx #{1}
-            jsr _skip_lines
-        ENDM
-
-        MAC DRAW_SKIP
-            ldx #{1}
-            jsr grid_draw_skip
-        ENDM
-
         ; object {1} draws grid cell {2} (grid_gfx index, col * 5 + row)
         MAC UPDATE_GFX
             lda grid_gfx+{2}
             sta grid_draw_col_{1}
         ENDM
 
-; kernel per rotation step: 0, 75, 60, 45, 30, 15 degrees
-; 75 and 60 are the 15 and 30 kernels mirrored left-right
-DRAW_TABLE_LO
-    byte <(DRAW_BOARD_0-1)
-    byte <(DRAW_BOARD_15-1)
-    byte <(DRAW_BOARD_30-1)
-    byte <(DRAW_BOARD_45-1)
-    byte <(DRAW_BOARD_30-1)
-    byte <(DRAW_BOARD_15-1)
-DRAW_TABLE_HI
-    byte >(DRAW_BOARD_0-1)
-    byte >(DRAW_BOARD_15-1)
-    byte >(DRAW_BOARD_30-1)
-    byte >(DRAW_BOARD_45-1)
-    byte >(DRAW_BOARD_30-1)
-    byte >(DRAW_BOARD_15-1)
+; per rotation step (0, 75, 60, 45, 30, 15 degrees): 75 and 60 are the 15
+; and 30 kernels (bank 2) mirrored left-right
 BOARD_MIRROR
     byte 0, $80, $80, 0, 0, 0
 BOARD_XPOS_LAST                     ; index of the kernel's last BOARD_XPOS entry
@@ -305,40 +305,6 @@ swap_gfx_cols
             bpl ._swap_gfx_cols_loop
             rts
 
-        MAC POSITION_OBJ
-            ldx #{1}
-            lda board_pos+{1}
-            jsr resp_obj
-        ENDM
-
-; position the rotated board's objects, in ascending x so each resp_obj fits
-; its line. The forced WSYNC before the last one keeps the line count fixed
-; (6 lines + 2 for hmove) whatever the positions. Returns with Y = 0.
-position_board
-            bit board_mirror
-            bmi ._position_board_rev
-            POSITION_OBJ 0
-            POSITION_OBJ 1
-            POSITION_OBJ 2
-            POSITION_OBJ 3
-            sta WSYNC
-            POSITION_OBJ 4
-            jmp ._position_board_done
-._position_board_rev
-            POSITION_OBJ 4
-            POSITION_OBJ 3
-            POSITION_OBJ 2
-            POSITION_OBJ 1
-            sta WSYNC
-            POSITION_OBJ 0
-._position_board_done
-            sta WSYNC
-            sta HMOVE
-            sta WSYNC
-            sta HMCLR
-            ldy #0
-            rts
-
 GRID_BITS
     byte %01111111
     byte %10111111
@@ -363,7 +329,8 @@ OBJ_FOR_COL
         ENDM
 
 DRAW_BOARD_0
-        ; position in column order so each resp_obj stays on one line
+        ; position in column order so each resp_obj stays on one line (score
+        ; mode: the playfield draws the sidebar)
         ldy swap_col
         SET_COL 0, -22
         SET_COL 1, -13
@@ -378,205 +345,336 @@ DRAW_BOARD_0
         sta HMOVE
         sta WSYNC
         sta HMCLR
+        sta WSYNC               ; (the resp_obj calls above never run into
+                                ; another line, board x <= 77: a line for that)
         lda beam_enabl          ; clear shot: beam from the top of the board
         sta ENABL
-        SKIP_LINES 20           ; 22 less the 2 lines the ball's resp_obj takes
-        ldx #0
-_grid_draw_loop:
-        lda grid_gfx_0,x
-        sta grid_draw_col_0
-        lda grid_gfx_1,x
-        sta grid_draw_col_1
-        lda grid_gfx_2,x
-        sta grid_draw_col_2
-        lda grid_gfx_3,x
-        sta grid_draw_col_3
-        lda grid_gfx_4,x
-        sta grid_draw_col_4
-        ; below the target row the ball's slot carries the beam or a drip
-        ; (those cells are empty, so or-ing is safe)
-        ldy ball_slot
-        lda.w grid_draw_col_0,y
-        ora ball_l0
-        sta.w grid_draw_col_0,y
-        jsr grid_draw_line      ;   37
-        cpx stream_row          ; 3 40
-        bcs ._stream_row        ; 2 42
+        ldx #18                 ; 18 lines, then row 0's graphics in the next
+        jsr sidebar_on          ;   16
+        lda grid_gfx_0          ; 3 19
+        sta grid_draw_col_0     ; 3 22
+        lda grid_gfx_1          ; 3 25
+        sta grid_draw_col_1     ; 3 28
+        lda grid_gfx_2          ; 3 31
+        sta grid_draw_col_2     ; 3 34
+        lda grid_gfx_3          ; 3 37
+        sta grid_draw_col_3     ; 3 40
+        lda grid_gfx_4          ; 3 43
+        sta grid_draw_col_4     ; 3 46
+        ldx #0                  ; 2 48
+        SLEEP 11                ;11 59
+        lda #SIDEBAR_COLOR      ; 2 61
+        sta COLUBK              ; 3 64
+        jmp ._grid_draw_line_16 ; 3 67  row 0's line 16: its ball slot, then row 0
 
-;; a row of blocks: the target and the rows above it
-        ldy #13
+;; a stream row's line 0, from _grid_draw_loop below
+._stream_row                    ;   46 (the cpx there: Z on the stream's first row)
+        bne ._stream_row_on     ; 2 48
+        lda stream_hmbl         ; 3 51  a drip starts: the ball to its first offset
+        nop                     ; 2 53
+        jmp ._stream_row_hmbl   ; 3 56
+._stream_row_on                 ;   49
+        ldy #14                 ; 2 51  line 0's entry: its move, for line 1's HMOVE
+        lda (stream_ptr),y      ; 5 56  (grid_draw_line has cleared HMBL)
+._stream_row_hmbl
+        sta HMBL                ; 3 59
+        lda #SIDEBAR_COLOR      ; 2 61
+        sta COLUBK              ; 3 64
+        ldy #13                 ; 2 66
+        jmp ._stream_line_loop  ; 3 69
+
+;; a row: line 0 (grid_draw_line), lines 1-13, gap lines 1 and 2, line 16.
+;; The next row's graphics are copied into grid_draw_line on gap line 2 (a
+;; row of blocks) or a stream row's last line and gap line 1.
+_grid_draw_loop
+        jsr grid_draw_line      ;   40
+        cpx stream_row          ; 3 43
+        bcs ._stream_row        ; 2 45
+
+;; a row of blocks: the target and the rows above it. The target's HMBL now
+;; (applied with the clock change on gap line 1), and its gap's ENABL: the
+;; beam under the target, or none
+        cpx target_row          ; 3 48
+        bne ._grid_draw_l0_off  ; 2 50
+        lda beam_hmbl           ; 3 53
+        sta HMBL                ; 3 56
+        lda beam_fire           ; 3 59
+        ldy #SIDEBAR_COLOR      ; 2 61
+        sty COLUBK              ; 3 64
+        sta beam_enabl          ; 3 67
+        ldy #13                 ; 2 69
+        bne _grid_draw_line_loop; 3 72  always
+._grid_draw_l0_off              ;   51
+        lda #0                  ; 2 53
+        SLEEP 6                 ; 6 59
+        ldy #SIDEBAR_COLOR      ; 2 61
+        sty COLUBK              ; 3 64
+        sta beam_enabl          ; 3 67
+        ldy #13                 ; 2 69
 _grid_draw_line_loop:
         sta WSYNC
         ; the target block melts from the bottom up: ENERGY_COLOR from the
         ; line where Y < melt_y (the ball draws it, so COLUPF is its colour)
-        cpx target_row          ; 3  3
-        bne ._grid_draw_no_melt ; 2  5
-        cpy melt_y              ; 3  8
-        bcs ._grid_draw_no_melt ; 2 10
-        lda #ENERGY_COLOR       ; 2 12
-        sta COLUPF              ; 3 15
-._grid_draw_no_melt
-        dey
-        bne _grid_draw_line_loop
-        cpx target_row
-        bne ._grid_draw_not_target
-        lda beam_hmbl
-        sta HMBL            ; applied with the clock change on the first gap line
-._grid_draw_not_target
+        lda #0                  ; 2  2
+        sta COLUBK              ; 3  5
+        cpx target_row          ; 3  8
+        bne ._grid_draw_plain   ; 2 10
+        cpy melt_y              ; 3 13
+        bcs ._grid_draw_unmelted; 2 15
+        lda #ENERGY_COLOR       ; 2 17
+        sta COLUPF              ; 3 20  the ball from pixel 40: cycle 36
+        bne ._grid_draw_side    ; 3 23  always
+._grid_draw_plain               ;   11
+        SLEEP 5                 ; 5 16
+._grid_draw_unmelted            ;   16
+        SLEEP 7                 ; 7 23
+._grid_draw_side
+        SLEEP 36                ;36 59
+        lda #SIDEBAR_COLOR      ; 2 61
+        sta COLUBK              ; 3 64
+        dey                     ; 2 66
+        bne _grid_draw_line_loop; 3 69
         sta WSYNC
-        ; gap line 1
+        ; gap line 1: the row's objects off; under the target the beam's
+        ; solid (beam_enabl), to the next row
         sta HMOVE               ; 3  3
         lda #0                  ; 2  5
-        sta GRP0                ; 3  8
-        sta GRP1                ; 3 11
-        sta ENAM0               ; 3 14
-        sta ENAM1               ; 3 17
-        cpx target_row          ; 3 20
-        bne ._grid_draw_gap_beam; 2 22  A = 0
-        lda beam_fire           ; 3 25
-        beq ._grid_draw_gap_beam; 2 27  not firing: no beam
-        sty CTRLPF              ; 3 30  ball -> 1 clock (Y = 0 from the line loop)
-        ldy #ENERGY_COLOR       ; 2 32  the beam's colour: the melt may not reach the bottom
-        sty COLUPF              ; 3 35
-._grid_draw_gap_beam
-        sta ENABL               ; 3 38  the beam's solid under the target, to the next row
-        sta beam_enabl          ; 3 41
-        sta ball_l0             ; 3 44
+        sta COLUBK              ; 3  8
+        sta GRP0                ; 3 11
+        sta GRP1                ; 3 14
+        lda beam_enabl          ; 3 17
+        sta ENABL               ; 3 20
+        sta ball_l0             ; 3 23
+        beq ._grid_draw_gap_off ; 2 25
+        sty CTRLPF              ; 3 28  ball -> 1 clock (Y = 0 from the line loop)
+        ldy #ENERGY_COLOR       ; 2 30  the beam's colour: the melt may not reach the bottom
+        sty COLUPF              ; 3 33
+        lda #0                  ; 2 35
+        beq ._grid_draw_gap_ena ; 3 38  always
+._grid_draw_gap_off             ;   26
+        SLEEP 12                ;12 38
+._grid_draw_gap_ena
+        sta ENAM0               ; 3 41  M0 from pixel 58: cycle 42
+        sta ENAM1               ; 3 44
         lda stream_ptr          ; 3 47  every row moves the stream on 16 entries
         sec                     ; 2 49
         sbc #16                 ; 2 51
         sta stream_ptr          ; 3 54
         inx                     ; 2 56
+        SLEEP 3                 ; 3 59
+        lda #SIDEBAR_COLOR      ; 2 61
+        sta COLUBK              ; 3 64
         sta WSYNC
-        ; gap line 2
-        sta HMCLR
-        lda beam_fire       ; a drip's first row next: a wider ball, its colour
-        bne ._grid_draw_line_16
-        cpx stream_row
-        bcc ._grid_draw_line_16
-        lda DRIP_ROW_COLOR,x
-        sta COLUPF
-        lda #DRIP_CTRLPF
-        sta CTRLPF
+        ; gap line 2: the next row's graphics
+        lda #0                  ; 2  2
+        sta COLUBK              ; 3  5
+        sta HMCLR               ; 3  8
+        lda grid_gfx_0,x        ; 4 12
+        sta grid_draw_col_0     ; 3 15
+        lda grid_gfx_1,x        ; 4 19
+        sta grid_draw_col_1     ; 3 22
+        lda grid_gfx_2,x        ; 4 26
+        sta grid_draw_col_2     ; 3 29
+        lda grid_gfx_3,x        ; 4 33
+        sta grid_draw_col_3     ; 3 36
+        lda grid_gfx_4,x        ; 4 40
+        sta grid_draw_col_4     ; 3 43
+        SLEEP 16                ;16 59
+        lda #SIDEBAR_COLOR      ; 2 61
+        sta COLUBK              ; 3 64
 ._grid_draw_line_16
         sta WSYNC
-        lda beam_enabl      ; 3  3  the beam (or the stream's gap line 2) again
-        sta ENABL           ; 3  6
-        cpx #5              ; 2  8
-        beq ._grid_draw_rows_done
-        jmp _grid_draw_loop     ; out of branch range
+        ; line 16: the beam (or the stream's gap line 2) again; below the
+        ; target the ball's slot carries the beam or a drip on the next row's
+        ; line 0 (those cells are empty, so or-ing is safe)
+        lda #0                  ; 2  2
+        sta COLUBK              ; 3  5
+        lda beam_enabl          ; 3  8
+        sta ENABL               ; 3 11
+        cpx #5                  ; 2 13
+        bne ._grid_draw_l16_row ; 3 16
+        jmp ._grid_draw_rows_done ; 3 18
+._grid_draw_l16_row
+        ldy ball_slot           ; 3 19
+        lda.w grid_draw_col_0,y ; 4 23
+        ora ball_l0             ; 3 26
+        sta.w grid_draw_col_0,y ; 5 31
+        lda beam_fire           ; 3 34  a drip's first row next: a wider ball, its colour
+        bne ._grid_draw_l16_beam; 2 36
+        cpx stream_row          ; 3 39
+        bcc ._grid_draw_l16_above ; 2 41
+        lda DRIP_ROW_COLOR,x    ; 4 45
+        sta COLUPF              ; 3 48
+        lda #DRIP_CTRLPF        ; 2 50
+        sta CTRLPF              ; 3 53
+        jmp ._grid_draw_l16_side; 3 56
+._grid_draw_l16_beam            ;   37
+        SLEEP 5                 ; 5 42
+._grid_draw_l16_above           ;   42
+        SLEEP 14                ;14 56
+._grid_draw_l16_side
+        ldy #0                  ; 2 58  grid_draw_line's black
+        lda #SIDEBAR_COLOR      ; 2 60
+        sta.w COLUBK            ; 4 64
+        jmp _grid_draw_loop     ; 3 67  (jsr 73: its WSYNC by 76)
 
 ;; a stream row, under the target: every line's ENABL and next HMBL from the
-;; stream table (the beam's dots or a drip's sparks), across the gap lines too
-._stream_row
-        bne ._stream_row_on     ; 2 45  (the cpx above) not the stream's first row
-        lda beam_fire           ; 3 48  a drip starts: the ball to its first offset
-        bne ._stream_row_lines  ; 2 50
-        lda frame               ; 3 53
-        and #(DRIP_PERIOD - 1)  ; 2 55
-        tay                     ; 2 57
-        lda DRIP_ALIGN,y        ; 4 61
-        sta HMBL                ; 3 64  applied by line 1's HMOVE
-        jmp ._stream_row_lines  ; 3 67
-._stream_row_on
-        ldy #14                 ; 2 48  line 0's entry: its move, for line 1's HMOVE
-        lda (stream_ptr),y      ; 5 53  (grid_draw_line has cleared HMBL)
-        sta HMBL                ; 3 56
-._stream_row_lines
-        ldy #13
+;; stream table (the beam's dots or a drip's sparks), across the gap lines too.
+;; HMOVE_SAFE: an HMBL write lands 24+ cycles after the line's HMOVE. The TIA
+;; is still moving the ball for that long, and a new HMBL changes the move
+;; under way (one written past its count gets all 15 clocks): the drip would
+;; creep left a few pixels a line instead of keeping under the block
 ._stream_line_loop
         sta WSYNC
         sta HMOVE               ; 3  3  the comb is lost on the black background
-        lda (stream_ptr),y      ; 5  8
-        sta ENABL               ; 3 11  ball is at pixel 58+: cycle 42+
-        sta HMBL                ; 3 14
-        dey
-        bne ._stream_line_loop
+        lda #0                  ; 2  5
+        sta COLUBK              ; 3  8
+        lda (stream_ptr),y      ; 5 13
+        sta ENABL               ; 3 16  the ball from pixel 40: cycle 36
+        SLEEP 10                ;10 26
+        sta HMBL                ; 3 29  HMOVE_SAFE
+        cpy #1                  ; 2 31
+        beq ._stream_last       ; 2 33
+        SLEEP 26                ;26 59
+        lda #SIDEBAR_COLOR      ; 2 61
+        sta COLUBK              ; 3 64
+        dey                     ; 2 66
+        bne ._stream_line_loop  ; 3 69  always
+._stream_last                   ;   34  the row's last line: the next row's columns 0-2
+        lda grid_gfx_0+1,x      ; 4 38
+        sta grid_draw_col_0     ; 3 41
+        lda grid_gfx_1+1,x      ; 4 45
+        sta grid_draw_col_1     ; 3 48
+        lda grid_gfx_2+1,x      ; 4 52
+        sta grid_draw_col_2     ; 3 55
+        dey                     ; 2 57  Y = 0
+        nop                     ; 2 59
+        lda #SIDEBAR_COLOR      ; 2 61
+        sta COLUBK              ; 3 64
         sta WSYNC
-        ; gap line 1
+        ; gap line 1: and columns 3-4
         sta HMOVE               ; 3  3
-        lda (stream_ptr),y      ; 5  8  Y = 0
-        sta ENABL               ; 3 11
-        sta HMBL                ; 3 14
-        lda #0                  ; 2 16
-        sta GRP0                ; 3 19
-        sta GRP1                ; 3 22
-        sta ENAM0               ; 3 25
-        sta ENAM1               ; 3 28
-        lda stream_ptr          ; 3 31  the next row's 16 entries
-        sec                     ; 2 33
-        sbc #16                 ; 2 35
-        sta stream_ptr          ; 3 38
-        inx                     ; 2 40
+        sty COLUBK              ; 3  6  (Y = 0)
+        lda (stream_ptr),y      ; 5 11
+        sta ENABL               ; 3 14
+        sty GRP0                ; 3 17
+        sty GRP1                ; 3 20
+        sty ENAM0               ; 3 23
+        sty ENAM1               ; 3 26
+        sta HMBL                ; 3 29  HMOVE_SAFE
+        lda stream_ptr          ; 3 32  the next row's 16 entries
+        sec                     ; 2 34
+        sbc #16                 ; 2 36
+        sta stream_ptr          ; 3 39
+        inx                     ; 2 41
+        lda grid_gfx_3,x        ; 4 45
+        sta grid_draw_col_3     ; 3 48
+        lda grid_gfx_4,x        ; 4 52
+        sta grid_draw_col_4     ; 3 55
+        SLEEP 4                 ; 4 59
+        lda #SIDEBAR_COLOR      ; 2 61
+        sta COLUBK              ; 3 64
         sta WSYNC
         ; gap line 2 (and the line after, which has no time to change it)
         sta HMOVE               ; 3  3
-        ldy #15                 ; 2  5
-        lda (stream_ptr),y      ; 5 10
-        sta ENABL               ; 3 13
-        sta HMBL                ; 3 16  for line 0's HMOVE (in grid_draw_line)
-        sta beam_enabl          ; 3 19  the next line's ENABL
-        dey                     ; 2 21
-        lda (stream_ptr),y      ; 5 26  line 0's, or'd into the ball's slot
-        sta ball_l0             ; 3 29
-        lda beam_fire           ; 3 32  a drip's rows darken down the screen
-        bne ._grid_draw_line_16 ; 2 34
-        lda DRIP_ROW_COLOR,x    ; 4 38
-        sta COLUPF              ; 3 41
-        jmp ._grid_draw_line_16
+        lda #0                  ; 2  5
+        sta COLUBK              ; 3  8
+        lda beam_fire           ; 3 11  a drip's rows darken down the screen
+        bne ._stream_gap_2_beam ; 2 13
+        lda DRIP_ROW_COLOR,x    ; 4 17
+        sta COLUPF              ; 3 20  before the ball (cycle 36)
+        bne ._stream_gap_2_ena  ; 3 23  always (no colour is black)
+._stream_gap_2_beam             ;   14
+        SLEEP 9                 ; 9 23
+._stream_gap_2_ena
+        ldy #15                 ; 2 25
+        lda (stream_ptr),y      ; 5 30
+        sta ENABL               ; 3 33
+        sta beam_enabl          ; 3 36  the next line's ENABL
+        dey                     ; 2 38
+        lda (stream_ptr),y      ; 5 43  line 0's, or'd into the ball's slot
+        sta ball_l0             ; 3 46
+        lda beam_enabl          ; 3 49
+        sta HMBL                ; 3 52  HMOVE_SAFE; for line 0's HMOVE (in grid_draw_line)
+        SLEEP 7                 ; 7 59
+        lda #SIDEBAR_COLOR      ; 2 61
+        sta COLUBK              ; 3 64
+        jmp ._grid_draw_line_16 ; 3 67
 
-._grid_draw_rows_done
-        ; past the board the stream runs STREAM_BELOW more lines; a drip
-        ; darkens as it falls
-        lda stream_row
-        bpl ._grid_draw_stream_below
-        SKIP_LINES 21
-        DRAW_RETURN
-._grid_draw_stream_below
-        cmp #5
-        bne ._grid_draw_below_ptr
-        lda beam_fire
-        bne ._grid_draw_below_ptr
-        lda frame               ; a drip from row 4's block starts here
-        and #(DRIP_PERIOD - 1)
-        tay
-        lda DRIP_ALIGN,y
-        sta HMBL
-._grid_draw_below_ptr
-        lda stream_ptr
-        sec
-        sbc #(STREAM_BELOW - 14) ; read from STREAM_BELOW down, after line 0's 14
-        sta stream_ptr
-        ldy #STREAM_BELOW
-        lda beam_fire
-        bne ._grid_draw_beam_below_loop
+    ALIGN 128                   ; reached by jmp: its branches stay in one page
+._grid_draw_rows_done           ;   18 (line 16 of row 4)
+        ; past the board the stream runs STREAM_BELOW - 1 more lines (the
+        ; last of the 21 is draw_return's); a drip darkens as it falls
+        lda stream_row          ; 3 21
+        bpl ._grid_draw_stream_below ; 2 23
+        SLEEP 36                ;36 59
+        lda #SIDEBAR_COLOR      ; 2 61
+        sta COLUBK              ; 3 64
+        ldx #19                 ; 2 66
+        jsr sidebar_skip        ; 6 72  lines 157-175; 176 from cycle 16
+        SLEEP 43                ;43 59
+        lda #SIDEBAR_COLOR      ; 2 61
+        sta COLUBK              ; 3 64
+        jmp draw_return         ; 3 67
+._grid_draw_stream_below        ;   24
+        cmp #5                  ; 2 26
+        bne ._grid_draw_below_ptr ; 2 28
+        lda stream_hmbl         ; 3 31  a drip from row 4's block starts here
+        sta HMBL                ; 3 34
+        jmp ._grid_draw_below_ptr_2 ; 3 37
+._grid_draw_below_ptr           ;   29
+        SLEEP 8                 ; 8 37
+._grid_draw_below_ptr_2
+        lda stream_ptr          ; 3 40
+        sec                     ; 2 42
+        sbc #(STREAM_BELOW - 14 - 1) ; 2 44  read from STREAM_BELOW down, after line 0's 14
+        sta stream_ptr          ; 3 47  (one more: Y runs from STREAM_BELOW - 1)
+        ldy #STREAM_BELOW - 1   ; 2 49
+        lda beam_fire           ; 3 52
+        bne ._grid_draw_beam_below ; 2 54
+        lda #DRIP_CTRLPF        ; 2 56  a drip's width (from row 4's block: line 16
+        sta CTRLPF              ; 3 59  didn't set it)
+        lda #SIDEBAR_COLOR      ; 2 61
+        sta COLUBK              ; 3 64
 ._grid_draw_drip_below_loop
         sta WSYNC
         sta HMOVE               ; 3  3
-        lda (stream_ptr),y      ; 5  8
-        sta ENABL               ; 3 11
-        sta HMBL                ; 3 14
-        tya                     ; 2 16
-        lsr                     ; 2 18
-        lsr                     ; 2 20
-        and #$0e                ; 2 22
-        ora #ENERGY_HUE         ; 2 24
-        sta COLUPF              ; 3 27
-        dey
-        bne ._grid_draw_drip_below_loop
-        beq ._grid_draw_below_done  ; always
+        lda #0                  ; 2  5
+        sta COLUBK              ; 3  8
+        lda (stream_ptr),y      ; 5 13
+        sta ENABL               ; 3 16
+        tya                     ; 2 18  the darkening: from the line, Y + 1
+        clc                     ; 2 20
+        adc #1                  ; 2 22
+        lsr                     ; 2 24
+        lsr                     ; 2 26
+        and #$0e                ; 2 28
+        ora #ENERGY_HUE         ; 2 30
+        sta COLUPF              ; 3 33  the drip from pixel 40: cycle 36
+        lda (stream_ptr),y      ; 5 38
+        sta HMBL                ; 3 41  HMOVE_SAFE
+        SLEEP 18                ;18 59
+        lda #SIDEBAR_COLOR      ; 2 61
+        sta COLUBK              ; 3 64
+        dey                     ; 2 66
+        bne ._grid_draw_drip_below_loop ; 3 69
+        jmp draw_return         ; 3 71
+._grid_draw_beam_below          ;   55
+        SLEEP 4                 ; 4 59
+        lda #SIDEBAR_COLOR      ; 2 61
+        sta COLUBK              ; 3 64
 ._grid_draw_beam_below_loop
         sta WSYNC
-        lda (stream_ptr),y
-        sta ENABL
-        dey
-        bne ._grid_draw_beam_below_loop
-._grid_draw_below_done
-        sta HMCLR
-    IF STREAM_BELOW < 21
-        SKIP_LINES 21 - STREAM_BELOW
-    ENDIF
-        DRAW_RETURN
+        lda #0                  ; 2  2
+        sta COLUBK              ; 3  5
+        lda (stream_ptr),y      ; 5 10
+        sta ENABL               ; 3 13
+        SLEEP 46                ;46 59
+        lda #SIDEBAR_COLOR      ; 2 61
+        sta COLUBK              ; 3 64
+        dey                     ; 2 66
+        bne ._grid_draw_beam_below_loop ; 3 69
+        jmp draw_return         ; 3 71
 
 ; power rail: Y = pixel a, X = power_pf byte: that byte's pixels >= a
 power_ge
