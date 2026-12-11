@@ -9,10 +9,16 @@ the image, stays clear). 64 lines repeat four times to fill a page: the
 kernel reads POUR_DROPS + offset + line, the offset stepping down the page
 to make the drops fall.
 
+POUR_WAVES: the surface where the stream hits it, 8 phases of 2 bytes:
+the line just above the water, then the one above that (bits as
+POUR_DROPS'). Each column's crest rises and falls on its own phase.
+POUR_WAVES_NONE: 2 empty bytes, for no waves.
+
 POUR_FORM_MASK: the next target forming, a cell at a time in a fixed
 random order: step s (0-25) is 5 bytes, rows 0-4 (as target_shape), with
 the cells of rank below s set (bits 7-3, as target_shape's).
 """
+import math
 import random
 
 PERIOD = 64
@@ -49,6 +55,20 @@ def form_masks(rng):
     return steps
 
 
+def waves():
+    out = []
+    for k in range(8):
+        lo = hi = 0
+        for c in range(COLUMNS):
+            v = math.sin(2 * math.pi * k / 8 + c * 1.7)
+            if v > -0.3:
+                lo |= 0x80 >> c
+            if v > 0.55:
+                hi |= 0x80 >> c
+        out.append((lo, hi))
+    return out
+
+
 def hexrow(bs):
     return '    byte ' + ','.join('$%02x' % b for b in bs)
 
@@ -62,6 +82,11 @@ def main():
     for _ in range(4):
         for i in range(0, PERIOD, 16):
             out.append(hexrow(d[i:i + 16]))
+    out += ['', '; the surface where the stream hits: phase k at k * 2 (the lower line first)',
+            '    IN_ONE_PAGE 18', 'POUR_WAVES']
+    for lo, hi in waves():
+        out.append(hexrow((lo, hi)))
+    out += ['POUR_WAVES_NONE', hexrow((0, 0))]
     out += ['', '; the next target forming: step s at s * 5, rows 0-4', 'POUR_FORM_MASK']
     for rows in form_masks(rng):
         out.append(hexrow(rows))

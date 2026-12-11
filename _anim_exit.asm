@@ -488,21 +488,13 @@ exit_close_cols
 ; play on its frame (test_game: the board already matched, or failed, while
 ; fire was held): a hold's first frame (test_rot $80 from test_game, and
 ; its timer one down) with fire held was a shot's too.
-; Refill: after a match, the pour (GM_POUR, bank 4) fills it a line a
-; frame from POUR_FILL_AT, once its board has gone.
+; Refill: after a match, the pour (GM_POUR, bank 4) fills it, a line each
+; frame its stream hits the water.
 tank_tick
             lda game_mode
             beq ._tank_play
             cmp #GM_FAIL + 1
             bcc ._tank_hold                 ; GM_WIN, GM_FAIL
-            cmp #GM_POUR
-            bne ._tank_done
-            lda mode_timer
-            cmp #POUR_FRAMES - POUR_FILL_AT + 1
-            bcs ._tank_done                 ; the stream hasn't reached it yet
-            lda tank_dry
-            beq ._tank_done
-            dec tank_dry
 ._tank_done
             rts
 ._tank_hold

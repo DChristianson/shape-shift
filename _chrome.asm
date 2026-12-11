@@ -138,10 +138,17 @@
             bne .img_line
             dex
             bpl .img_row
+            CHROME_TRACK {3}, {4}, {5}, {6}
+  ENDM
 
+; CHROME_TRACK tread, gfx, color, rail: the ship on its track, the last part
+; of CHROME_TAIL (from the line after the image's last), for a bank that draws
+; the image itself: P0 at the ship (NUSIZ0 0), P1 at the image (quad width).
+; Ends at the game bank's far_footer.
+  MAC CHROME_TRACK
 ;; the ship on its track, 9 lines, as the game draws it with the power
 ;; rail empty (power_level 0, power_pf all clear)
-            ldy {3}                         ; Y = frame * 8 + line
+            ldy {1}                         ; Y = frame * 8 + line
             ldx #0                          ; X = the line
             sta WSYNC                       ; the track's setup line
             stx ENABL                       ; 3  3
@@ -157,18 +164,18 @@
             sta GRP1                        ; 3 29
 .rail_loop                           ;       lines 3-5: the top rail
             sta WSYNC
-            lda {4},y            ; 4  4
+            lda {2},y            ; 4  4
             sta GRP0                        ; 3  7  ship is at pixel 5+: cycle 24+
-            lda {5},x          ; 4 11
+            lda {3},x          ; 4 11
             sta COLUP0                      ; 3 14
-            lda {6},x          ; 4 18
+            lda {4},x          ; 4 18
             sta COLUPF                      ; 3 21  PF0 starts at cycle 22.6
             iny
             inx
             cpx #3
             bne .rail_loop
             sta WSYNC                       ;       line 6: ties
-            lda {4},y            ; 4  4
+            lda {2},y            ; 4  4
             sta GRP0                        ; 3  7
             lda #$0e                        ; 2  9  SHIP_COLOR+3
             sta COLUP0                      ; 3 12
@@ -194,9 +201,9 @@
             sta PF0                         ; 3 61  (right PF0 ends at 54)
 .power_loop                          ;       lines 7-8: the power rail, empty
             sta WSYNC
-            lda {4},y            ; 4  4
+            lda {2},y            ; 4  4
             sta GRP0                        ; 3  7
-            lda {5},x          ; 4 11
+            lda {3},x          ; 4 11
             sta COLUP0                      ; 3 14
             lda #0                          ; 2 16
             sta PF1                         ; 3 19  left PF1: by 28
@@ -206,7 +213,7 @@
             cpx #6
             bne .power_loop
             sta WSYNC                       ;       line 9: ties, reflected
-            lda {4},y            ; 4  4
+            lda {2},y            ; 4  4
             sta GRP0                        ; 3  7
             lda #$0e                        ; 2  9  SHIP_COLOR+6
             sta COLUP0                      ; 3 12
@@ -220,7 +227,7 @@
             sta PF2                         ; 3 32  left PF2: by 38
             iny
             sta WSYNC                       ;       line 10: the bottom rail
-            lda {4},y            ; 4  4
+            lda {2},y            ; 4  4
             sta GRP0                        ; 3  7
             lda #$0c                        ; 2  9  SHIP_COLOR+7
             sta COLUP0                      ; 3 12

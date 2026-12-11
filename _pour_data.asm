@@ -20,6 +20,20 @@ POUR_DROPS
     byte $00,$00,$00,$00,$00,$00,$00,$0a,$0a,$82,$80,$80,$20,$20,$40,$40
     byte $10,$10,$10,$00,$00,$04,$04,$04,$00,$00,$02,$02,$02,$28,$28,$20
 
+; the surface where the stream hits: phase k at k * 2 (the lower line first)
+    IN_ONE_PAGE 18
+POUR_WAVES
+    byte $ec,$44
+    byte $cc,$c8
+    byte $d8,$88
+    byte $9a,$90
+    byte $b2,$12
+    byte $36,$22
+    byte $66,$26
+    byte $6e,$44
+POUR_WAVES_NONE
+    byte $00,$00
+
 ; the next target forming: step s at s * 5, rows 0-4
 POUR_FORM_MASK
     byte $00,$00,$00,$00,$00
