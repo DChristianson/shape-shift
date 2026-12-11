@@ -121,10 +121,12 @@ MODE_FRAMES = 120 ; length of each timed mode
         ERR
     ENDIF
 SCREEN_LINES = 194 ; visible lines of a screen mode: as many as the board kernel draws
+SCORE_LINES = 7    ; the score band's, above every board screen (overscan gave them up)
+SCORE_COLOR = $0e
 ; the game's frame: 262 lines, whatever the board does. Vblank has the
 ; extra 64 cycles a quarter turn's middle frame (rotate_grid, load_gfx) needs
 VBLANK_TIMER = 45   ; TIM64T
-OVERSCAN_TIMER = 32
+OVERSCAN_TIMER = 24 ; (32 before the score band's 7 lines)
 ; target_match: one 2-bit result a slot, slot k in bits 2k+1..2k
 ; the board's offset from its place (board_x pixels right, board_y lines
 ; down). The play kernel (0 degrees) takes it whole, in these ranges; the
@@ -269,6 +271,8 @@ board_ctrlpf  ds 1 ; the board's CTRLPF (the ball's width): vblank and the
 stream_hmbl   ds 1 ; HMBL for the stream's first row: a drip's DRIP_ALIGN, else 0
 board_x       ds 1 ; the board's offset: pixels right (BOARD_X_MIN to BOARD_X_MAX)
 board_y       ds 1 ;   and lines down (BOARD_Y_MIN to BOARD_Y_MAX)
+score         ds 4 ; the score's 4 digits, most significant first, each digit * 5
+                   ; (its offset in FONT_HI, FONT_LO: the band reads them as they are)
 tank_dry      ds 1 ; the power left, as the target image draws it: its lines dry
                    ; from the top (0 full: teal to the top, IMAGE_LINES empty).
                    ; A line on a row's last can't change colour: it shows the one above's
@@ -320,6 +324,14 @@ grid_draw_reg_4 = grid_draw_line + __grid_draw_reg_4_offset
 ; (Not ERR: an early pass, with sizes still unknown, can run over and be
 ; fine in the end. A symbol that is never defined fails the build only if
 ; the final pass still runs over.)
+; IN_ONE_PAGE size: pad to the next page if the next size bytes would cross
+; one (a table indexed in timed code: a read across a page takes a cycle more)
+  MAC IN_ONE_PAGE
+    IF (. & $ff) + {1} > $100
+        ds $100 - (. & $ff), 0
+    ENDIF
+  ENDM
+
   MAC TIMED_AT ; {1}: the section's offset in the bank
     IF (. & $fff) > {1}
         ECHO "timed code at", {1}, "would move: the code above it is", [(. & $fff) - {1}]d, "bytes too long"
@@ -841,7 +853,8 @@ waitOnVBlank
             cpx INTIM
             bmi waitOnVBlank
             sta WSYNC
-            stx VBLANK
+            stx VBLANK                      ; 3
+            jmp score_band                  ; 6  the score's lines; board_kernel on 3
 
 board_kernel
             SLEEP 9                         ; (was the entrance's check, whose
@@ -1343,6 +1356,109 @@ test_game
             jmp set_board_color
 ._test_game_done
             rts
+
+; the score band: a board screen's top SCORE_LINES lines, the score's 4
+; digits in the sidebar, two to a player: P0 at 138, P1 at 147 (RESPed after
+; the sidebar's write on 64: no time for an HMOVE line to centre them), a
+; line a row. Score mode is off on its lines, so COLUP0 and COLUP1 are the
+; digits' and COLUBK draws the sidebar (black by cycle 5, SIDEBAR_COLOR on
+; 64, as on the board's lines); its last line puts the header's sidebar
+; back. From vblankEnd on the line VBLANK turns off; ends at board_kernel on
+; cycle 3, as vblankEnd did before. hm_vars (free until the header) count
+; each digit's row through the font.
+score_band                      ;    6
+        lda #0                  ; 2  8
+        sta PF0                 ; 3 11  the sidebar's playfield off, by pixel 0
+        sta PF1                 ; 3 14  (cycle 22: GRP0, GRP1 are clear)
+        sta CTRLPF              ; 3 17
+        lda #SCORE_COLOR        ; 2 19
+        sta COLUP0              ; 3 22
+        sta COLUP1              ; 3 25
+        lda score               ; 3 28
+        sta hm_vars             ; 3 31
+        lda score+1             ; 3 34
+        sta hm_vars+1           ; 3 37
+        lda score+2             ; 3 40
+        sta hm_vars+2           ; 3 43
+        lda score+3             ; 3 46
+        sta hm_vars+3           ; 3 49
+        ldy #5                  ; 2 51  rows
+        SLEEP 8                 ; 8 59
+        lda #SIDEBAR_COLOR      ; 2 61
+        sta COLUBK              ; 3 64
+        sta RESP0               ; 3 67  pixel 138
+        sta RESP1               ; 3 70  pixel 147
+._score_row
+        sta WSYNC
+        lda #0                  ; 2  2
+        sta COLUBK              ; 3  5
+        ldx hm_vars             ; 3  8
+        lda FONT_HI,x           ; 4 12
+        ldx hm_vars+1           ; 3 15
+        ora FONT_LO,x           ; 4 19
+        sta GRP0                ; 3 22
+        ldx hm_vars+2           ; 3 25
+        lda FONT_HI,x           ; 4 29
+        ldx hm_vars+3           ; 3 32
+        ora FONT_LO,x           ; 4 36
+        sta GRP1                ; 3 39  (the digits from pixel 138: cycle 69)
+        inc hm_vars             ; 5 44  the next row
+        inc hm_vars+1           ; 5 49
+        inc hm_vars+2           ; 5 54
+        inc hm_vars+3           ; 5 59
+        lda #SIDEBAR_COLOR      ; 2 61
+        sta COLUBK              ; 3 64
+        dey                     ; 2 66
+        bne ._score_row         ; 3 69
+        sta WSYNC               ;       the last line: the header's sidebar back
+        lda #0                  ; 2  2
+        sta COLUBK              ; 3  5
+        sta COLUP0              ; 3  8  score mode's left half: black
+        sta GRP0                ; 3 11
+        sta GRP1                ; 3 14
+        lda board_ctrlpf        ; 3 17
+        ora #3                  ; 2 19  reflected, score mode
+        sta CTRLPF              ; 3 22
+        lda #SIDEBAR_PF0        ; 2 24  (the left copy is black: late is fine)
+        sta PF0                 ; 3 27
+        lda #SIDEBAR_PF1        ; 2 29
+        sta PF1                 ; 3 32
+        lda #SIDEBAR_COLOR      ; 2 34
+        sta COLUP1              ; 3 37  the right half, from pixel 80: cycle 49
+        sta WSYNC
+        jmp board_kernel        ; 3  3
+    IF (._score_row & $ff00) != (. & $ff00)
+        ECHO "score_band: its row loop crosses a page"
+        byte TIMED_CODE_WOULD_MOVE
+    ENDIF
+
+; the score's 3x5 digits, by digit * 5 + row (top down): FONT_HI in bits 7-5
+; (the left digit of a player's two), FONT_LO in bits 3-1. Each in one page
+; (an indexed read across one takes a cycle more)
+    IN_ONE_PAGE 50
+FONT_HI
+    byte $e0, $a0, $a0, $a0, $e0 ; 0
+    byte $40, $c0, $40, $40, $e0 ; 1
+    byte $e0, $20, $e0, $80, $e0 ; 2
+    byte $e0, $20, $e0, $20, $e0 ; 3
+    byte $a0, $a0, $e0, $20, $20 ; 4
+    byte $e0, $80, $e0, $20, $e0 ; 5
+    byte $e0, $80, $e0, $a0, $e0 ; 6
+    byte $e0, $20, $20, $20, $20 ; 7
+    byte $e0, $a0, $e0, $a0, $e0 ; 8
+    byte $e0, $a0, $e0, $20, $e0 ; 9
+    IN_ONE_PAGE 50
+FONT_LO
+    byte $0e, $0a, $0a, $0a, $0e ; 0
+    byte $04, $0c, $04, $04, $0e ; 1
+    byte $0e, $02, $0e, $08, $0e ; 2
+    byte $0e, $02, $0e, $02, $0e ; 3
+    byte $0a, $0a, $0e, $02, $02 ; 4
+    byte $0e, $08, $0e, $02, $0e ; 5
+    byte $0e, $08, $0e, $0a, $0e ; 6
+    byte $0e, $02, $02, $02, $02 ; 7
+    byte $0e, $0a, $0e, $0a, $0e ; 8
+    byte $0e, $0a, $0e, $02, $0e ; 9
 
 ; target_match: a MATCH_* in every slot, and each slot's bits
 MATCH_SPREAD

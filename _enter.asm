@@ -210,8 +210,11 @@ enter_kernel
 ; A = x, X = object (0 P0, 1 P1, 2 M0, 3 M1, 4 BL): as the game's resp_obj
     CHROME_RESP enter_resp
 
-; the end of the entrance's vblank: wait out the timer, then the screen at
-; cycle 35 of its first line, as when the game bank jumped to it
+; the end of the entrance's vblank: wait out the timer, then the score
+; band's lines (SCORE_LINES), blank here (the band's players would undo the
+; entrance's), then the screen at cycle 35 of its first line. The sidebar
+; on the band's lines is the entrance's: the reflected playfield in COLUPF,
+; black by cycle 22 for its left copy, SIDEBAR_COLOR from 35 to 64
 enter_vblank_end
             ldx #0
 ._enter_vblank_wait
@@ -219,7 +222,17 @@ enter_vblank_end
             bmi ._enter_vblank_wait
             sta WSYNC
             stx VBLANK                      ; 3
-            SLEEP 29                        ;29 32
+            ldx #SCORE_LINES                ; 2  5
+._enter_band_line                           ;       (COLUPF black from vblank)
+            SLEEP 32                        ;32 37
+            lda #SIDEBAR_COLOR              ; 2 39
+            sta COLUPF                      ; 3 42
+            sta WSYNC
+            lda #0                          ; 2  2
+            sta COLUPF                      ; 3  5  black: the left copy
+            dex                             ; 2  7
+            bne ._enter_band_line           ; 3 10 (9: then the kernel's first line)
+            SLEEP 23                        ;23 32
             jmp enter_kernel                ; 3 35
 
 ;-----------------------------------------------------------------------
