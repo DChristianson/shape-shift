@@ -289,10 +289,13 @@ grid_draw_reg_4 = grid_draw_line + __grid_draw_reg_4_offset
 ; nothing. TIMED_AT pads up to the section and fails the build if the code
 ; above has grown into it: then move that code to the end, or move the
 ; section on a whole page ($100) and check its timing again.
+; (Not ERR: an early pass, with sizes still unknown, can run over and be
+; fine in the end. A symbol that is never defined fails the build only if
+; the final pass still runs over.)
   MAC TIMED_AT ; {1}: the section's offset in the bank
     IF (. & $fff) > {1}
         ECHO "timed code at", {1}, "would move: the code above it is", [(. & $fff) - {1}]d, "bytes too long"
-        ERR
+        byte TIMED_CODE_WOULD_MOVE
     ENDIF
     IF (. & $fff) < {1}
         ds {1} - (. & $fff), 0
@@ -1080,10 +1083,15 @@ overscanStart
             ; timed modes count down to their next mode (here, not in vblank,
             ; so loading a shape has the time it needs)
             lda mode_timer
-            beq waitOnOverscan
+            beq ._overscan_tick
             dec mode_timer
-            bne waitOnOverscan
+            bne ._overscan_tick
             jsr mode_timeout
+._overscan_tick
+            ; the frame's game logic (bank 6), then audio (bank 7)
+            ldx #BANK_NUM                   ; to come back here
+            JMP_LBL logic_tick
+    DEF_LBL tick_return_0
 waitOnOverscan
             lda INTIM
             bne waitOnOverscan
@@ -1091,66 +1099,6 @@ waitOnOverscan
 
             jmp newFrame
 
-
-jx_game_fire
-            ; HANDLE shooting, but not while the board is rotating
-            lda shape_rot
-            ora shape_rot_dir
-            bne .game_fire_return
-            ; player_fire counts frames held, and stops at the threshold so a
-            ; charged beam shoots the moment it is under a block
-            ldx player_fire
-            cpx #BLOCK_FIRE_THRESHOLD
-            bcs .game_fire_charged
-            inx
-            stx player_fire
-            cpx #BLOCK_FIRE_THRESHOLD
-            bne .game_fire_return
-.game_fire_charged
-            ldx target_col
-            bmi .game_fire_return
-            ldy target_row
-            bmi .game_fire_return           ; empty column: nothing to hit
-            lda GRID_BITS,y
-            and grid,x
-            sta grid,x
-            ; update graphics
-            txa
-            asl
-            asl
-            clc
-            adc target_col
-            adc target_row
-            tax
-            ldy #0
-            sty grid_gfx,x
-            sty player_fire                 ; next block needs a full charge
-.game_fire_return
-            jmp jx_on_press_fire_return
-
-jx_game_no_fire
-            ; HANDLE shooting
-            lsr player_fire
-            jmp jx_on_press_fire_return            
-
-jx_game_move
-            ; no rotating while fire is held
-            bit jx_player_input
-            bpl ._jx_game_skip_down
-            ldx #0
-            lsr 
-            bcc ._jx_game_skip_up
-            lda #1
-            bcs .jx_game_rot_board
-._jx_game_skip_up
-            lsr 
-            bcc ._jx_game_skip_down
-            lda #-1
-.jx_game_rot_board
-            sta shape_rot_dir
-            jmp jx_on_move_return
-._jx_game_skip_down
-            jmp jx_on_move_return
 
     TIMED_AT $553
     ; position object (x) at position (a)
@@ -1358,6 +1306,67 @@ MATCH_SPREAD
 MATCH_SLOT
     byte $03, $0c, $30, $c0
 
+; input handlers for play, from jx_update
+jx_game_fire
+            ; HANDLE shooting, but not while the board is rotating
+            lda shape_rot
+            ora shape_rot_dir
+            bne .game_fire_return
+            ; player_fire counts frames held, and stops at the threshold so a
+            ; charged beam shoots the moment it is under a block
+            ldx player_fire
+            cpx #BLOCK_FIRE_THRESHOLD
+            bcs .game_fire_charged
+            inx
+            stx player_fire
+            cpx #BLOCK_FIRE_THRESHOLD
+            bne .game_fire_return
+.game_fire_charged
+            ldx target_col
+            bmi .game_fire_return
+            ldy target_row
+            bmi .game_fire_return           ; empty column: nothing to hit
+            lda GRID_BITS,y
+            and grid,x
+            sta grid,x
+            ; update graphics
+            txa
+            asl
+            asl
+            clc
+            adc target_col
+            adc target_row
+            tax
+            ldy #0
+            sty grid_gfx,x
+            sty player_fire                 ; next block needs a full charge
+.game_fire_return
+            jmp jx_on_press_fire_return
+
+jx_game_no_fire
+            ; HANDLE shooting
+            lsr player_fire
+            jmp jx_on_press_fire_return            
+
+jx_game_move
+            ; no rotating while fire is held
+            bit jx_player_input
+            bpl ._jx_game_skip_down
+            ldx #0
+            lsr 
+            bcc ._jx_game_skip_up
+            lda #1
+            bcs .jx_game_rot_board
+._jx_game_skip_up
+            lsr 
+            bcc ._jx_game_skip_down
+            lda #-1
+.jx_game_rot_board
+            sta shape_rot_dir
+            jmp jx_on_move_return
+._jx_game_skip_down
+            jmp jx_on_move_return
+
 ; X = a board mode or a transition: start it. A board mode's timer and
 ; colour are in the tables here; a transition's in the dispatcher's
     DEF_LBL start_mode
@@ -1447,18 +1456,22 @@ POWER_GE_SELF
 
 ;-----------------------------------------------------------------------
     START_BANK 4
+    ; (empty: success and fail transitions)
     END_BANK
 
 ;-----------------------------------------------------------------------
     START_BANK 5
+    ; (empty: text screens)
     END_BANK
 
 ;-----------------------------------------------------------------------
     START_BANK 6
+    include "_logic.asm"
     END_BANK
 
 ;-----------------------------------------------------------------------
     START_BANK 7
+    include "_audio.asm"
     END_BANK
 
     END

@@ -90,6 +90,10 @@ screen_frame
 screen_overscan
             lda #36
             sta TIM64T
+            ; the frame's game logic (bank 6), then audio (bank 7)
+            ldx #BANK_NUM                   ; to come back here
+            JMP_LBL logic_tick
+    DEF_LBL tick_return_1
             lda mode_timer
             beq ._screen_overscan_wait
             dec mode_timer
@@ -106,30 +110,6 @@ screen_overscan
             bne ._screen_overscan_wait
             sta WSYNC
             jmp screen_frame
-
-; A = screen mode: start its timer
-screen_set_mode
-            sta game_mode
-            tax
-            lda SCREEN_TIMER-GM_STARTUP,x
-            sta mode_timer
-            cpx #GM_TITLE
-            bne ._set_mode_done
-            ; the title starts black and forms; the gaps closed
-            lda #0
-            sta title_step
-            sta title_tick
-            sta title_unform
-            sta title_lane
-            ldx #TITLE_GAPS - 1
-._set_mode_gaps
-            sta gap_life,x
-            dex
-            bpl ._set_mode_gaps
-            lda #$a5
-            sta title_seed
-._set_mode_done
-            rts
 
 ;-----------------------------------------------------------------------
 ; title
@@ -317,9 +297,9 @@ title_random
             sta title_seed
             rts
 
-    ; screen_resp's loop must stay in one page (checked below): this pad
-    ; keeps it, and the title kernel after it, where they were timed
-    ds 4, 0
+    ; screen_resp and the title kernel are pinned where they were timed
+    ; (and screen_resp's loop must stay in one page: checked below)
+    TIMED_AT $1fa
 
 ; A = x, X = object (0 P0, 1 P1, 2 M0, 3 M1, 4 BL): as the game's resp_obj
 screen_resp
@@ -542,3 +522,27 @@ SCREEN_COLOR ; placeholders
     byte BLACK, SKY_BLUE, DARK_WATER+4
 
     include "_title.asm"
+
+; A = screen mode: start its timer
+screen_set_mode
+            sta game_mode
+            tax
+            lda SCREEN_TIMER-GM_STARTUP,x
+            sta mode_timer
+            cpx #GM_TITLE
+            bne ._set_mode_done
+            ; the title starts black and forms; the gaps closed
+            lda #0
+            sta title_step
+            sta title_tick
+            sta title_unform
+            sta title_lane
+            ldx #TITLE_GAPS - 1
+._set_mode_gaps
+            sta gap_life,x
+            dex
+            bpl ._set_mode_gaps
+            lda #$a5
+            sta title_seed
+._set_mode_done
+            rts
