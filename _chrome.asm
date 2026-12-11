@@ -52,11 +52,12 @@
     ENDIF
   ENDM
 
-; CHROME_TAIL entry, resp, tread, gfx, color, rail
+; CHROME_TAIL entry, resp, tread, gfx, color, rail, image
 ;   entry: a label to jump (or fall) to after the bank's last board line's
 ;     code; that line's WSYNC is the first thing here
 ;   resp: the bank's CHROME_RESP; tread: its CHROME_TREAD RAM
 ;   gfx, color, rail: the bank's SHIP_TABLES
+;   image: the target image's 5 rows in zero page (target_shape, or a copy)
 ; Ends at the game bank's far_footer, as a transition's screen does.
   MAC CHROME_TAIL
 ;; the line after: on to the target image's positioning lines (as the
@@ -112,7 +113,7 @@
             bne .img_side                   ; 2  9  (A = 0: the top border row)
             cpx #NUM_COLUMNS                ; 2 11
             beq .img_gfx                    ; 2 13
-            lda target_shape,x              ; 4 17
+            lda {7},x                       ; 4 17
             lsr                             ; 2 19  the shape's bits 7-3: the image's 6-2
 .img_gfx
             sta hm_vars+1                   ; 3 22  the row's graphics, lit

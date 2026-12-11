@@ -9,8 +9,11 @@
 ; a shape tried again enters the same way). A table, not a division: this
 ; runs in the overscan that loads the shape, which has little time left
     DEF_LBL next_board_mode
-            ldx #GM_INSTRUCT
+            ldx #GM_FORM                    ; a load at the pour's end: it forms
             lda game_mode
+            cmp #GM_POUR
+            beq ._next_board_start
+            ldx #GM_INSTRUCT
             cmp #GM_INTRO
             beq ._next_board_start
             ldy level_counter               ; below NUM_SHAPES (timeout_load)

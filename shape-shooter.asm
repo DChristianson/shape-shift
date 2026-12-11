@@ -125,7 +125,9 @@ GM_WIN_ERASE = 13 ; exit on a match: cells flash and erase at random
 GM_FAIL_SHAKE = 14 ; exit on a fail: shake, red, cells drop at random
 GM_FAIL_ROWS = 15 ; exit on a fail: to the centre row, then a line
 GM_FAIL_COLS = 16 ; exit on a fail: to the centre column, then collapse
-GM_LAST    = 16
+GM_POUR    = 17 ; after a win's exit: the target sinks, the tank refills (bank 4)
+GM_FORM    = 18 ; the next target forms under the surface, then it enters (bank 4)
+GM_LAST    = 18
 ; a transition's next mode (FAR_NEXT, bank 3) can also be one of these
 NEXT_SHAPE = $80    ; load the next shape (as a win's hold ends), then it enters
 SAME_SHAPE = $81    ; load this shape again (as a fail's), then it enters
@@ -1652,7 +1654,7 @@ POWER_GE_SELF
 
 ;-----------------------------------------------------------------------
     START_BANK 4
-    ; (empty: success and fail transitions)
+    include "_pour.asm"
     END_BANK
 
 ;-----------------------------------------------------------------------
