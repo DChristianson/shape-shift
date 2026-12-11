@@ -43,6 +43,7 @@ MIRROR_X = 2 * CENTER_X - 8     ; resp_obj x of an 8 pixel object mirrored about
             rts                     ; 6 16
         ENDM
 
+    TIMED_AT $60b
     SIDEBAR_LINES sidebar_on, sidebar_skip
 
 ; a full grid for a new shape (load_shape, in the designs bank, sets target_shape)
@@ -314,24 +315,33 @@ GRID_BITS
 
 
 
-; object (0-4 = P0,P1,M0,M1,BL) drawing each board column, indexed by swap_col
-OBJ_FOR_COL
-    byte 4, 0, 0, 0, 0 ; column 0
-    byte 1, 4, 1, 1, 1 ; column 1
-    byte 2, 2, 4, 2, 2 ; column 2
-    byte 3, 3, 3, 4, 3 ; column 3
-    byte 0, 1, 2, 3, 4 ; column 4
+; object (0-4 = P0,P1,M0,M1,BL) drawing each board column, indexed by
+; ball_slot (4 * the column the ball draws, 16 = none): column c < 4 at
+; OBJ_BY_SLOT + c + ball_slot, column 4 at OBJ_BY_SLOT_4 + ball_slot. The
+; ball draws its own column; the object that column had draws column 4.
+OBJ_BY_SLOT
+    byte 4, 1, 2, 3     ; ball on column 0
+    byte 0, 4, 2, 3     ; column 1
+    byte 0, 1, 4, 3     ; column 2
+    byte 0, 1, 2, 4     ; column 3
+    byte 0, 1, 2, 3     ; column 4 (no swap)
+    ds 5, 0             ; (OBJ_FOR_COL's 25 bytes: DRAW_BOARD_0 stays put)
 
         MAC SET_COL
-            ldx OBJ_FOR_COL+{1}*5,y
+          IF {1} < 4
+            ldx OBJ_BY_SLOT+{1},y
+          ELSE
+            ldx OBJ_BY_SLOT_4,y
+          ENDIF
             lda #({2} + CENTER_X)
             jsr resp_obj
         ENDM
 
+    TIMED_AT $7c9
 DRAW_BOARD_0
         ; position in column order so each resp_obj stays on one line (score
         ; mode: the playfield draws the sidebar)
-        ldy swap_col
+        ldy ball_slot
         SET_COL 0, -22
         SET_COL 1, -13
         SET_COL 2, -4

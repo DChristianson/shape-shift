@@ -40,10 +40,10 @@ screen_frame
             lsr
             lsr
             lsr
-            sta jx_player_input
-            lda #$80
-            and INPT4
-            ora jx_player_input
+            bit INPT4
+            bpl ._screen_fire_down
+            ora #$80
+._screen_fire_down
             tay
             ; a fresh fire press on the title (not one held over) unforms it
             bmi ._screen_input_save
@@ -54,7 +54,6 @@ screen_frame
             bpl ._screen_input_save
             sta title_unform                ; A = GM_TITLE: nonzero
 ._screen_input_save
-            sty jx_player_input
             sty player_input
 
             lda game_mode
@@ -318,6 +317,10 @@ title_random
             sta title_seed
             rts
 
+    ; screen_resp's loop must stay in one page (checked below): this pad
+    ; keeps it, and the title kernel after it, where they were timed
+    ds 4, 0
+
 ; A = x, X = object (0 P0, 1 P1, 2 M0, 3 M1, 4 BL): as the game's resp_obj
 screen_resp
             cpx #2 ; ball/missile carry
@@ -335,6 +338,10 @@ screen_resp
             sta.w HMP0,x            ;5  19
             sta RESP0,x             ;4  23
             rts
+    IF (._screen_resp_loop & $ff00) != ((. - 1) & $ff00)
+        ECHO "screen_resp: its loop crosses a page"
+        ERR
+    ENDIF
 
 ; one band of the logo: lines until Y = {1}, then the next band's index
         MAC TITLE_BAND

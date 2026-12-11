@@ -117,7 +117,11 @@ SCREEN_LINES = 194 ; visible lines of a screen mode: as many as the board kernel
 ; extra 64 cycles a quarter turn's middle frame (rotate_grid, load_gfx) needs
 VBLANK_TIMER = 45   ; TIM64T
 OVERSCAN_TIMER = 32
-MATCH_UNKNOWN = $7f ; target_match slot not tested (board was rotating)
+; target_match: one 2-bit result a slot, slot k in bits 2k+1..2k
+MATCH_YES      = 0  ; the board matches the target at this turn
+MATCH_POSSIBLE = 1  ; not yet: extra blocks to shoot
+MATCH_NEVER    = 2  ; a block the target needs is gone
+MATCH_UNTESTED = 3  ; not tested since the board last turned
 
 ; the ship and its track's rails, for the game bank's track and the
 ; entrance's copy of it (bank 3)
@@ -145,13 +149,11 @@ frame            ds 1
 power_head       ds 1 ; playfield pixels the power has run in from each edge
 power_level      ds 1 ; power rail luminance ($0c full), 0 = dark
 level_counter    ds 1
-power_a          ds 1 ; scratch for the power rail build
 game_mode        ds 1 ; GM_*
 mode_timer       ds 1 ; frames left in a timed mode, 0 = untimed
 test_rot         ds 1 ; quarter turns (rotate_grid's ccw) test_grid_match has given grid_test
 
 
-jx_player_input ds 1 ; copy of controller position read from INPT4 | SWCHA
 player_input    ds 1 ; debounced input
 
 
@@ -162,8 +164,7 @@ shape_rot     ds 1
 
 target_row    ds 1
 target_col    ds 1
-swap_col      ds 1 ; board column drawn by the ball (4 = no swap)
-ball_slot     ds 1 ; swap_col * 4, offset of the ball's slot in grid_draw_line
+ball_slot     ds 1 ; 4 * the board column the ball draws (16: none), its slot in grid_draw_line
 board_color   ds 1
 beam_fire     ds 1 ; 2 on a beam frame (fire held, the beam's turn), else 0
 beam_enabl    ds 1 ; ENABL on the lines DRAW_BOARD_0 can't pulse: the beam's solid gap under the target
@@ -178,7 +179,7 @@ ball_l0       ds 1 ; or'd into the ball's slot for the next row's line 0: the be
 image_grp1    = stream_ptr   ; the target image's row
 image_dots    = stream_ptr+1 ; the beam's dots through the image
 target_shape  ds NUM_COLUMNS
-target_match  ds 4
+target_match  ds 1 ; MATCH_* for each of the last 4 tests (slot frame & 3)
 
 grid ds NUM_COLUMNS
 
@@ -227,6 +228,12 @@ title_lane    = gap_life + TITLE_GAPS ; the lane the next gap opens in (in turn)
 board_mirror  ds 1 ; bit 7 set: kernel is drawn mirrored left-right
 board_pos     ds 5 ; resp_obj x per board object
 hm_vars       ds 5 ; hmove amounts for the mirrorable kernels, (k + 1) << 4 or negated
+; vblank scratch on hm_vars: board_header sets hm_vars at the top of the
+; kernel, so before it they are free
+; kernel, so before it they are free. The title's masks run over these two
+; (title_mask): the screens bank keeps its input in registers
+power_a         = hm_vars     ; the ship's playfield pixel, for the power rail build
+jx_player_input = hm_vars + 1 ; this frame's input: fire (bit 7) | stick
 board_ball_x  ds 1 ; DRAW_BOARD_0 ball x: its column, or the beam on a clear shot
 board_ctrlpf  ds 1 ; the board's CTRLPF (the ball's width): vblank and the
                    ; header draw in score mode, the board's lines don't
@@ -268,6 +275,23 @@ grid_draw_reg_4 = grid_draw_line + __grid_draw_reg_4_offset
 ;   bank 7  audio (empty for now)
 ; JMP_LBL jumps between banks (through SWITCH_BANKS, at the same place in
 ; every bank); labels it jumps to are made with DEF_LBL.
+
+; Bank 0's timed code (the kernels, and the loops that wait on the timer) is
+; pinned: each section starts at a fixed place in the bank, so code added
+; above it can't move its branches across pages and change its cycle counts.
+; New logic goes at the end of the bank (before the $E00 page), which moves
+; nothing. TIMED_AT pads up to the section and fails the build if the code
+; above has grown into it: then move that code to the end, or move the
+; section on a whole page ($100) and check its timing again.
+  MAC TIMED_AT ; {1}: the section's offset in the bank
+    IF (. & $fff) > {1}
+        ECHO "timed code at", {1}, "would move: the code above it is", [(. & $fff) - {1}]d, "bytes too long"
+        ERR
+    ENDIF
+    IF (. & $fff) < {1}
+        ds {1} - (. & $fff), 0
+    ENDIF
+  ENDM
 
     START_BANK 0
 
@@ -388,53 +412,8 @@ jx_game_player_move_lr
             sta player_x
 
 
-;; test 
-            ; check grid match. Not while rotating: the board can't be shot then,
-            ; and turning the grid doesn't change the answer. Store "unknown"
-            ; instead: the colour holds until every result is fresh again.
-            lda #MATCH_UNKNOWN
-            ldy shape_rot
-            bne ._test_save
-            jsr test_grid_match
-._test_save
-            tay
-            lda frame
-            and #$03
-            tax
-            sty target_match,x
-            lda shape_rot
-            ora player_fire
-            bne .test_game_skip
-            ; check for win condition
-            ; check for fail condition
-            ldx #3
-.test_game_end_loop
-            lda target_match,x
-            beq .test_game_win
-            bmi .test_game_next
-            cmp #MATCH_UNKNOWN
-            beq .test_game_skip             ; not tested since a rotation: keep the colour
-            bne .test_game_continue
-.test_game_next
-            dex
-            bpl .test_game_end_loop
-.test_game_fail
-            lda #GM_FAIL
-            byte #$2c
-.test_game_win
-            lda #GM_WIN
-            pha
-            jsr test_grid_copy              ; win_align searches from a fresh grid_test
-            lda #$80
-            sta test_rot                    ; bit 7: still searching
-            lda #0
-            sta shape_rot_dir               ; drop a turn pressed this frame
-            pla
-            jsr set_mode                    ; X = mode
-            byte #$2c
-.test_game_continue
-            ldx #GM_SHAPE
-            jsr set_board_color
+;; test: store this frame's match result, and win, fail or keep playing
+            jsr test_game
 .test_game_skip
             ; the 0 degree kernel changes COLUPF for the target, and the ship
             ; COLUP0, so reset them every frame
@@ -564,7 +543,6 @@ jx_game_player_move_lr
             bmi ._swap_save
             tax
 ._swap_save
-            stx swap_col
             txa
             asl
             asl
@@ -753,11 +731,11 @@ jx_game_player_move_lr
 
 ; ball x: the column it draws, or under the player's center on a clear shot
 ; (0 degree board, column under the player empty: the beam runs to the top)
-            lda swap_col
-            asl
-            asl
-            asl
-            adc swap_col                    ; carry clear: swap_col <= 4
+            lda ball_slot                   ; 4 * column, column <= 4
+            lsr
+            lsr                             ; carry clear: ball_slot & 3 = 0
+            adc ball_slot
+            adc ball_slot                   ; 9 * column
             adc #(CENTER_X - 22)            ; DRAW_BOARD_0 column pitch is 9
             ldx shape_rot
             cpx #4
@@ -812,6 +790,9 @@ jx_game_player_move_lr
 
 ;;;
 
+            jmp vblankEnd
+
+    TIMED_AT $2e9
     DEF_LBL enter_vblank_done
 vblankEnd
             ldx #$00
@@ -846,6 +827,7 @@ _header_wait
 
 ; the board's kernels end here, in their last line (176) after its sidebar
 ; write: line 177 starts score mode for the positioning lines (178-180)
+    TIMED_AT $328
     DEF_LBL draw_return_far                 ; bank 2's, at cycle 41
             SLEEP 18                        ;18 59
             lda #SIDEBAR_COLOR              ; 2 61
@@ -1167,6 +1149,7 @@ jx_game_move
 ._jx_game_skip_down
             jmp jx_on_move_return
 
+    TIMED_AT $553
     ; position object (x) at position (a)
     ; https://forums.atariage.com/topic/308513-a-working-horizontal-positioning-routine/
 resp_obj
@@ -1285,12 +1268,8 @@ mode_timeout
             lda #$ff                        ; no drip
             sta drip_state
             ; no match results for the new shape yet
-            lda #MATCH_UNKNOWN
-            ldx #3
-._timeout_match_loop
-            sta target_match,x
-            dex
-            bpl ._timeout_match_loop
+            lda #MATCH_UNTESTED * $55       ; every slot
+            sta target_match
             lda #GM_ENTER
             jsr set_mode
             jmp set_board_color
@@ -1304,6 +1283,84 @@ BOARD_COLOR
 
     include "_board.asm"
     include "_board_data.asm"
+
+;-----------------------------------------------------------------------
+; bank 0 logic added since the timed code was pinned: it goes here, where
+; it moves nothing
+
+; check the grid against the target, after the ship moves in play. Not
+; while rotating: the board can't be shot then, and turning the grid doesn't
+; change the answer, so the slot gets MATCH_UNTESTED and the colour holds
+; until every result is fresh again.
+test_game
+            ldx #MATCH_UNTESTED
+            lda shape_rot
+            bne ._test_save
+            jsr test_grid_match             ; A: 0 match, 1-5 not yet, -1 never
+            ldx #MATCH_YES
+            tay
+            beq ._test_save
+            inx                             ; MATCH_POSSIBLE
+            tay
+            bpl ._test_save
+            inx                             ; MATCH_NEVER
+._test_save
+            ; this frame's slot (frame & 3) of target_match = X
+            lda frame
+            and #$03
+            tay
+            lda MATCH_SPREAD,x              ; the result in every slot
+            eor target_match
+            and MATCH_SLOT,y                ; the bits that change, in this slot
+            eor target_match
+            sta target_match
+            lda shape_rot
+            ora player_fire
+            bne ._test_game_done
+            ; check for win condition
+            ; check for fail condition
+            lda target_match
+            ldx #3                          ; slots 3..0, from the top bits
+.test_game_end_loop
+            asl
+            bcs ._test_game_hi
+            asl
+            bcc .test_game_win              ; MATCH_YES
+            bcs .test_game_continue         ; MATCH_POSSIBLE
+._test_game_hi
+            asl
+            bcs ._test_game_done            ; MATCH_UNTESTED: keep the colour
+.test_game_next                             ; MATCH_NEVER
+            dex
+            bpl .test_game_end_loop
+.test_game_fail
+            ldy #GM_FAIL
+            byte #$2c
+.test_game_win
+            ldy #GM_WIN
+            jsr test_grid_copy              ; win_align searches from a fresh grid_test (keeps Y)
+            lda #$80
+            sta test_rot                    ; bit 7: still searching
+            lda #0
+            sta shape_rot_dir               ; drop a turn pressed this frame
+            tya                             ; (in Y, not on the stack: the stack stays 4 bytes)
+            jsr set_mode                    ; X = mode
+            byte #$2c
+.test_game_continue
+            ldx #GM_SHAPE
+            jmp set_board_color
+._test_game_done
+            rts
+
+; target_match: a MATCH_* in every slot, and each slot's bits
+MATCH_SPREAD
+    byte $00, $55, $aa, $ff
+MATCH_SLOT
+    byte $03, $0c, $30, $c0
+
+; DRAW_BOARD_0's object for column 4, indexed by ball_slot (see OBJ_BY_SLOT)
+OBJ_BY_SLOT_4
+    byte 0, 0, 0, 0, 1, 0, 0, 0, 2, 0, 0, 0, 3, 0, 0, 0, 4
 
     ;
     ; Lookup tables for graphics
