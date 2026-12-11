@@ -1,0 +1,361 @@
+; bank 5: text screens (stream B): the shift's instructions (GM_INSTRUCT),
+; the boss's announcement (GM_BOSS), game over (GM_GAMEOVER). Each is a
+; transition that draws its own screen, as the entrance does (_enter.asm):
+; the game bank runs the frame up to its input and the dispatcher jumps
+; here (text_vblank) for the rest of vblank, which waits out the timer and
+; draws the band's lines blank, three lines of text (text_kernel) and the
+; chrome (CHROME_TAIL), ending at the game bank's far_footer.
+;
+; level_counter: the shift in its high nibble, the shape in the shift in
+; its low (0-7 the shapes, 8 the boss).
+;
+; The text: three lines of the 48 pixel kind (as the title's PRESS START),
+; centred on the board (CENTER_X), each from scripts/text.py's tables
+; (_text_data.asm): a line's rows are at TEXT_<NAME> in the column tables,
+; and a live line's digit (its column 4) at TEXT_DIG_<NAME> + d * TEXT_ROWS.
+; The sidebar is the entrance's: the reflected playfield, COLUPF black by
+; cycle 22 for its left copy, SIDEBAR_COLOR from cycle 35 to 64.
+;
+; The modes run at half speed (text_vblank undoes the overscan's countdown
+; on odd frames): FAR_FRAMES is half their length.
+
+; RAM, in these modes only (the game bank resets or recomputes it all
+; before it reads it: not drip_state, which it reads first)
+txt_ofs      = target_row   ; this line's TEXT_<NAME>: columns 0-3 and 5 (Y)
+txt_dig      = target_col   ; and its column 4's (X): a digit's, or the same
+txt_tmp      = ball_slot    ; the kernel's: column 4's byte
+txt_k        = beam_fire    ; the text line drawn next, 0-2
+txt_tread    = beam_enabl   ; the ship's tread frame * 8, for the track
+txt_line_ofs = board_pos    ; (3) each line's txt_ofs,
+txt_line_dig = board_pos + 3 ; (3) txt_dig (the third: hm_vars, the
+                            ; chrome's once the text is drawn)
+txt_line_col = grid_copy    ; (3) and colour
+
+TEXT_X = CENTER_X - 24      ; the 48 pixels' first: centred on the board
+TEXT_LINES = TEXT_ROWS * TEXT_ROW_LINES ; a text line's scanlines
+; the screen's lines, as the entrance's (scripts/enter.py): 36 is the
+; sidebar's alone, then 37 to 175, then the chrome. Each text line has a
+; setup line before it; TEXT_GAP: the lines before each setup line (the
+; first from 37, the others from the text line before), then those after the
+; last (to 175). The text is centred on the board's middle (line 111/112)
+TEXT_GAP_0 = 52
+TEXT_GAP_1 = 6
+TEXT_GAP_2 = 6
+TEXT_GAP_3 = 175 - 36 - TEXT_GAP_0 - TEXT_GAP_1 - TEXT_GAP_2 - 3 * (1 + TEXT_LINES)
+    IF TEXT_GAP_3 < 2 || TEXT_GAP_1 < 2 || TEXT_GAP_2 < 2
+        ECHO "TEXT_GAP: the gaps after a text line need 2 lines at least"
+        ERR
+    ENDIF
+
+; the rest of vblank, from the dispatcher after the game bank's input
+    DEF_LBL text_vblank
+            lda frame                       ; half speed: undo the overscan's
+            lsr                             ; countdown every other frame
+            bcc ._text_timer
+            inc mode_timer
+._text_timer
+            lda #0
+            sta board_mirror                ; overscan swaps no columns
+            sta GRP0
+            sta GRP1
+            sta GRP0                        ; both players' delayed copies too
+            sta ENAM0
+            sta ENAM1
+            sta ENABL
+            sta COLUBK
+            sta COLUPF                      ; black: no left copy on the first line
+    CHROME_TREAD txt_tread
+            lda #TEXT_X
+            ldx #0
+            jsr text_resp
+            lda #TEXT_X + 8
+            ldx #1
+            jsr text_resp
+            sta WSYNC
+            sta HMOVE                       ; 3
+            lda #SIDEBAR_PF0                ; 5
+            sta PF0                         ; 8
+            lda #SIDEBAR_PF1                ; 10
+            sta PF1                         ; 13
+            lda #0                          ; 15
+            sta PF2                         ; 18
+            SLEEP 10                        ; 28
+            sta HMCLR                       ; 31  past the HMOVE's 24 cycles
+            lda #1                          ; the sidebar's reflected playfield
+            sta CTRLPF
+            sta VDELP0                      ; the 48 pixels: both delayed,
+            sta VDELP1
+            lda #3                          ; 3 copies close
+            sta NUSIZ0
+            sta NUSIZ1
+
+;; the lines: their text and colour, for this mode
+            lda level_counter               ; the shift's digit: X = shift * 5
+            lsr
+            lsr
+            lsr
+            lsr
+            sta txt_tmp
+            asl
+            asl
+            adc txt_tmp                     ; (carry clear: shift < 16)
+            tax
+            lda game_mode
+            cmp #GM_BOSS
+            beq ._text_boss
+            bcs ._text_gameover
+
+;; GM_INSTRUCT: SHIFT n / FHORM 0x8 / SHAPES
+            lda #TEXT_SHIFT_N
+            sta txt_line_ofs
+            txa
+            adc #TEXT_DIG_SHIFT_N           ; carry clear
+            sta txt_line_dig
+            lda #TEXT_FHORM_0X8
+            sta txt_line_ofs + 1
+            sta txt_line_dig + 1
+            lda #TEXT_SHAPES
+            sta txt_line_ofs + 2
+            sta txt_line_dig + 2
+            lda #ENERGY_COLOR
+            sta txt_line_col
+            lda #WHITE
+            sta txt_line_col + 1
+            sta txt_line_col + 2
+            jmp text_vblank_end
+
+;; GM_BOSS: SHIFT SHAPE / INCOMING (flashing) / the boss's name
+._text_boss
+            lda #TEXT_SHIFT_SHAPE
+            sta txt_line_ofs
+            sta txt_line_dig
+            lda #TEXT_INCOMING
+            sta txt_line_ofs + 1
+            sta txt_line_dig + 1
+            jsr text_boss_name
+            sta txt_line_ofs + 2
+            sta txt_line_dig + 2
+            lda #WHITE
+            sta txt_line_col
+            lda frame
+            and #$10
+            beq ._text_boss_flash
+            lda #WHITE ^ RED
+._text_boss_flash
+            eor #RED
+            sta txt_line_col + 1
+            lda #ENERGY_COLOR
+            sta txt_line_col + 2
+            jmp text_vblank_end
+
+;; GM_GAMEOVER: GAME OVER / SHIFT n / FHORM m (the shape reached, from 1),
+;; or the boss's name if it was the boss
+._text_gameover
+            lda #TEXT_GAME_OVER
+            sta txt_line_ofs
+            sta txt_line_dig
+            lda #TEXT_SHIFT_N
+            sta txt_line_ofs + 1
+            txa
+            clc
+            adc #TEXT_DIG_SHIFT_N
+            sta txt_line_dig + 1
+            lda level_counter
+            and #$0f
+            cmp #8
+            bcs ._text_gameover_boss
+            sta txt_tmp                     ; FHORM position + 1: X = that * 5
+            asl
+            asl
+            adc txt_tmp                     ; carry clear
+            adc #TEXT_DIG_FHORM_N + TEXT_ROWS
+            sta txt_line_dig + 2
+            lda #TEXT_FHORM_N
+            sta txt_line_ofs + 2
+            bne ._text_gameover_color       ; always
+._text_gameover_boss
+            jsr text_boss_name
+            sta txt_line_ofs + 2
+            sta txt_line_dig + 2
+._text_gameover_color
+            lda #RED
+            sta txt_line_col
+            lda #WHITE
+            sta txt_line_col + 1
+            sta txt_line_col + 2
+            jmp text_vblank_end
+
+; A = the shift's boss's line (shifts past the last: from the first again)
+text_boss_name
+            lda level_counter
+            lsr
+            lsr
+            lsr
+            lsr
+            cmp #TEXT_BOSSES
+            bcc ._text_boss_index
+            sbc #TEXT_BOSSES
+._text_boss_index
+            tay
+            lda TEXT_BOSS,y
+            rts
+
+; A = x, X = object (0 P0, 1 P1, 2 M0, 3 M1, 4 BL): as the game's resp_obj
+    CHROME_RESP text_resp
+
+; the end of vblank: wait out the timer, then the score band's lines
+; (SCORE_LINES), blank (as the entrance's), then the screen at cycle 35 of
+; its first line
+text_vblank_end
+            ldx #0
+._text_vblank_wait
+            cpx INTIM
+            bmi ._text_vblank_wait
+            sta WSYNC
+            stx VBLANK                      ; 3
+            ldx #SCORE_LINES                ; 2  5
+._text_band_line                            ;       (COLUPF black from vblank)
+            SLEEP 32                        ;32 37
+            lda #SIDEBAR_COLOR              ; 2 39
+            sta COLUPF                      ; 3 42
+            sta WSYNC
+            lda #0                          ; 2  2
+            sta COLUPF                      ; 3  5  black: the left copy
+            dex                             ; 2  7
+            bne ._text_band_line            ; 3 10 (9: then the kernel's first line)
+            SLEEP 23                        ;23 32
+            jmp text_kernel                 ; 3 35
+    IF (._text_band_line & $ff00) != ((. - 1) & $ff00)
+        ECHO "text_vblank_end: the band's loop crosses a page"
+        ERR
+    ENDIF
+
+; TEXT_TAIL row: the rest of a text line (or the setup line before one),
+; from cycle 35 or more: the sidebar, then the next line's first two bytes
+; (row `row`), stored now that this line's copies are drawn (past pixel 86:
+; cycle 52). The players are delayed: GRP0, GRP1 here put byte 0 on screen
+; for P0's first copy, byte 1 waits for P1's
+  MAC TEXT_TAIL
+            lda #SIDEBAR_COLOR              ; 2 50
+            sta COLUPF                      ; 3 53  the sidebar
+            ldy txt_ofs                     ; 3 56
+            lda TEXT_C0 + {1},y             ; 4 60
+            sta GRP0                        ; 3 63
+            lda TEXT_C1 + {1},y             ; 4 67
+            sta GRP1                        ; 3 70
+            sta WSYNC                       ; 3 73
+  ENDM
+
+; TEXT_HEAD row: a text line to cycle 48: black for the left copy, byte 2,
+; then bytes 3, 4, 5 and a last write, 3 cycles apart, each as the copy
+; before it ends (P0 at TEXT_X: its copies end at pixels 45, 61, 77 and
+; P1's at 53, 69: cycles 38, 43, 48 and 41, 46)
+  MAC TEXT_HEAD
+            lda #0                          ; 2  2
+            sta COLUPF                      ; 3  5  black: the left copy
+            lda TEXT_C2 + {1},y             ; 4  9
+            sta GRP0                        ; 3 12  byte 2 (and P1's byte 1)
+            ldx txt_dig                     ; 3 15
+            lda TEXT_C4 + {1},x             ; 4 19
+            sta txt_tmp                     ; 3 22
+            ldx TEXT_C5 + {1},y             ; 4 26
+            lda TEXT_C3 + {1},y             ; 4 30
+            ldy txt_tmp                     ; 3 33
+            SLEEP 3                         ; 3 36
+            sta GRP1                        ; 3 39  byte 3 (P0: byte 2)
+            sty GRP0                        ; 3 42  byte 4 (P1: byte 3)
+            stx GRP1                        ; 3 45  byte 5 (P0: byte 4)
+            sta GRP0                        ; 3 48  (P1: byte 5)
+  ENDM
+
+; the screen, from the first line after vblank (36), cycle 35: the gaps and
+; the three text lines, to line 175; then the chrome. Every line ends with
+; a WSYNC; all but the text lines' are the gap's: black by cycle 22, the
+; sidebar from 35 (40 here)
+    TIMED_AT $200
+text_kernel
+            lda #SIDEBAR_COLOR              ; 37
+            sta COLUPF                      ; 40  line 36: the sidebar alone
+            ldx #0
+            stx txt_k                       ; X = the text line next
+            ldy #TEXT_GAP_0
+._text_gap_line
+            sta WSYNC
+            lda #0                          ; 2  2
+            sta COLUPF                      ; 3  5
+            SLEEP 30                        ;30 35
+._text_gap_side
+            lda #SIDEBAR_COLOR              ; 2 37
+            sta COLUPF                      ; 3 40
+            dey                             ; 2 42
+            bne ._text_gap_line             ; 3 45
+            cpx #3                          ; 2 46
+            bne ._text_setup                ; 3 49
+            lda #0                          ; 2 50  the text is done
+            sta VDELP0                      ; 3 53
+            sta VDELP1                      ; 3 56
+            jmp text_chrome                 ; 3 59
+    IF (._text_gap_line & $ff00) != ((. - 1) & $ff00)
+        ECHO "text_kernel: the gap's loop crosses a page"
+        ERR
+    ENDIF
+
+;; a text line's setup line: its colour and its columns' indexes, then the
+;; first line's bytes 0 and 1
+._text_setup
+            sta WSYNC
+            lda #0                          ; 2  2
+            sta COLUPF                      ; 3  5
+            lda txt_line_col,x              ; 4  9
+            sta COLUP0                      ; 3 12
+            sta COLUP1                      ; 3 15
+            lda txt_line_ofs,x              ; 4 19
+            sta txt_ofs                     ; 3 22
+            lda txt_line_dig,x              ; 4 26  
+            sta txt_dig                     ; 3 29
+            SLEEP 3                         ; 3 32
+            TEXT_TAIL 0                     ;   37: the sidebar
+;; the text line: TEXT_ROWS rows, each TEXT_ROW_LINES lines
+TXT_ROW_I       SET 0
+    REPEAT TEXT_ROWS
+TXT_LINE_I      SET 1
+      REPEAT TEXT_ROW_LINES
+            TEXT_HEAD TXT_ROW_I
+        IF TXT_LINE_I < TEXT_ROW_LINES
+            TEXT_TAIL TXT_ROW_I
+        ELSE
+          IF TXT_ROW_I < TEXT_ROWS - 1
+            TEXT_TAIL TXT_ROW_I + 1
+          ENDIF
+        ENDIF
+TXT_LINE_I      SET TXT_LINE_I + 1
+      REPEND
+TXT_ROW_I       SET TXT_ROW_I + 1
+    REPEND
+;; past the last line's copies: clear both players' bytes, delayed copies
+;; too, then the next gap (its first line here)
+            lda #SIDEBAR_COLOR              ; 2 50
+            sta COLUPF                      ; 3 53
+            lda #0                          ; 2 55
+            sta GRP0                        ; 3 58
+            sta GRP1                        ; 3 61
+            sta GRP0                        ; 3 64
+            sta WSYNC
+            lda #0                          ; 2  2
+            sta COLUPF                      ; 3  5
+            inc txt_k                       ; 5 10
+            ldx txt_k                       ; 3 13
+            ldy TEXT_GAP-1,x                ; 4 17  this one and the rest
+            SLEEP 18                        ;18 35
+            jmp ._text_gap_side             ; 3 38  (the sidebar at 43)
+
+TEXT_GAP
+    byte TEXT_GAP_1, TEXT_GAP_2, TEXT_GAP_3
+
+    CHROME_TAIL text_chrome, text_resp, txt_tread, TEXT_SHIP_GFX, TEXT_SHIP_COLOR, TEXT_RAIL_COLOR
+
+    ; the tables the kernels index: each in one page
+    IN_ONE_PAGE 32 + 8 + 3
+    SHIP_TABLES TEXT_SHIP_GFX, TEXT_SHIP_COLOR, TEXT_RAIL_COLOR
+
+    include "_text_data.asm"
