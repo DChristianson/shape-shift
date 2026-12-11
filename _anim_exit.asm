@@ -22,6 +22,7 @@ EXIT_ERASE_SPAN = 80    ; the erase's frames: the blocks share them
 EXIT_STEP = 10          ; rows and cols: frames between moves
 EXIT_BLINK = 16         ; the last cell's blink, then it's gone
 DROP_STEP_MASK = 1      ; a falling cell moves a row every 2 frames
+TANK_BLOCK_LINES = 3    ; the tank's lines a shot block drains
 
 ; X = GM_WIN, GM_FAIL or GM_INTRO: its hold ran out (the game bank's
 ; mode_timeout, in overscan). Start an exit (X = it; JMP_LBL start_mode),
@@ -475,9 +476,74 @@ exit_close_cols
             bpl ._close_cols_loop
             rts
 
-; once a frame in overscan, from logic_tick (no jsr in it: the stack)
+;-----------------------------------------------------------------------
+; the tank (tank_dry: its lines dry, 0 full to IMAGE_LINES empty), once a
+; frame in overscan, from logic_tick (no jsr in it: the stack).
+; Drain: each block shot in play dries TANK_BLOCK_LINES more. A shot is a
+; play frame that ends with fire held and player_fire 0: firing counts it
+; up every frame (jx_game_fire), and only the shot puts it back to 0 with
+; fire held, unless the board is turning, when test_game leaves this
+; frame's target_match slot MATCH_UNTESTED (a turn that ends on the frame
+; fire is first held would otherwise count as a shot). A shot can also end
+; play on its frame (test_game: the board already matched, or failed, while
+; fire was held): a hold's first frame (test_rot $80 from test_game, and
+; its timer one down) with fire held was a shot's too.
+; Refill: a match's exit (either) fills it a line a frame.
 tank_tick
+            lda game_mode
+            beq ._tank_play
+            cmp #GM_FAIL + 1
+            bcc ._tank_hold                 ; GM_WIN, GM_FAIL
+            cmp #GM_WIN_ERASE
+            beq ._tank_fill
+            cmp #GM_WIN_COLLAPSE
+            bne ._tank_done
+._tank_fill
+            lda tank_dry
+            beq ._tank_done
+            dec tank_dry
+._tank_done
             rts
+._tank_hold
+            lda mode_timer
+            cmp #MODE_FRAMES - 1
+            bne ._tank_done                 ; not its first frame
+            lda test_rot
+            cmp #$80
+            bne ._tank_done                 ; (win_align has had a frame)
+            bit player_input
+            bpl ._tank_drain                ; fire held (player_fire is 0)
+            rts
+._tank_play
+            lda player_fire
+            bne ._tank_done
+            bit player_input
+            bmi ._tank_done                 ; fire not held
+            lda frame
+            and #3
+            tax
+            lda target_match
+            and TANK_SLOT,x
+            cmp TANK_SLOT,x
+            beq ._tank_done                 ; untested: turning
+._tank_drain
+            lda tank_dry
+            clc
+            adc #TANK_BLOCK_LINES
+            cmp #IMAGE_LINES
+            bcc ._tank_save
+            lda #IMAGE_LINES
+._tank_save
+            sta tank_dry
+            rts
+
+; target_match's slot k (frame & 3): bits 2k+1..2k, MATCH_UNTESTED all set
+TANK_SLOT
+    byte $03, $0c, $30, $c0
+    IF MATCH_UNTESTED != 3
+        ECHO "TANK_SLOT: MATCH_UNTESTED is a slot's bits all set"
+        ERR
+    ENDIF
 
 ; the erase: by the board's blocks (0-25), each one's frames << 4
 ; (EXIT_ERASE_SPAN / blocks, 3 to 15)
