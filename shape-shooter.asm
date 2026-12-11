@@ -134,7 +134,8 @@ NEXT_ENTRANCE = $82 ; this board enters: next_board_mode (bank 6) picks how
 ; is drawn by the game bank's own kernels: anim_vblank runs its ANIM_STEP
 ; routine (which edits grid_gfx, board_x, board_y, board_color, tank_dry,
 ; shape_rot_dir...) and returns to board_vblank, the rest of the game
-; bank's vblank, with no beam (player_fire 0). Their state: anim_state.
+; bank's vblank, with no beam (anim_vblank marks fire up). Their state:
+; anim_state.
 MODE_FRAMES = 120 ; length of each timed mode
     IF BLOCK_FIRE_THRESHOLD != 14 * 4
         ECHO "BLOCK_FIRE_THRESHOLD: the melt (player_fire / 4 + 1) must cover 13 kernel lines"

@@ -17,6 +17,9 @@
 ; game bank's vblank. A step may jsr once (the stack: this jsr, and its)
     DEF_LBL anim_vblank
             jsr anim_step
+            lda player_input                ; no beam in a transition: as if fire
+            ora #$80                        ; were up (play takes a held fire as
+            sta player_input                ; a fresh press: it charges the same)
             JMP_LBL board_vblank
 anim_step
             ldx game_mode
