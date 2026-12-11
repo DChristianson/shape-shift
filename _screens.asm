@@ -803,13 +803,13 @@ screen_timeout
             sta title_step
             jmp ._screen_overscan_wait
 ._timeout_new_game
-            ; a new game: score 0 (each digit * 5), a full tank, the board
+            ; a new game: a full tank, the board
             ; in its place, the first shape
             lda #0
             sta level_counter
             ldx #tank_dry - board_x
 ._timeout_clear
-            sta board_x,x                   ; board_x, board_y, score, tank_dry
+            sta board_x,x                   ; board_x, board_y, (free), tank_dry
             dex
             bpl ._timeout_clear
             JMP_LBL game_start              ; loads the shape, finishes this overscan

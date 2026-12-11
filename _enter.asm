@@ -189,7 +189,7 @@ enter_kernel
             cpy enter_end                   ; 3 66 (+3 from a segment's first line)
             bcc ._enter_seg_start           ; 3 69 (72: its WSYNC by 75)
 
-    CHROME_TAIL enter_chrome, enter_resp, enter_tread, ENTER_SHIP_GFX, ENTER_SHIP_COLOR, ENTER_RAIL_COLOR
+    CHROME_TAIL enter_chrome, enter_resp, enter_tread, ENTER_SHIP_GFX, ENTER_SHIP_COLOR, ENTER_RAIL_COLOR, target_shape
 
     ; the tables the kernels index stay put (a read across a page takes a
     ; cycle more): the chrome's code above can change
@@ -251,11 +251,8 @@ COLLAPSE_FRAMES = ENTER_BURST_FRAMES + COLLAPSE_FLASH_FRAMES
 ._collapse_frame
             jmp enter_vb_frame
 
-; the end of the entrance's vblank: wait out the timer, then the score
-; band's lines (SCORE_LINES), blank here (the band's players would undo the
-; entrance's), then the screen at cycle 35 of its first line. The sidebar
-; on the band's lines is the entrance's: the reflected playfield in COLUPF,
-; black by cycle 22 for its left copy, SIDEBAR_COLOR from 35 to 64
+; the end of the entrance's vblank: wait out the timer, then the screen at
+; cycle 35 of its first line
 enter_vblank_end
             ldx #0
 ._enter_vblank_wait
@@ -263,17 +260,7 @@ enter_vblank_end
             bmi ._enter_vblank_wait
             sta WSYNC
             stx VBLANK                      ; 3
-            ldx #SCORE_LINES                ; 2  5
-._enter_band_line                           ;       (COLUPF black from vblank)
-            SLEEP 32                        ;32 37
-            lda #SIDEBAR_COLOR              ; 2 39
-            sta COLUPF                      ; 3 42
-            sta WSYNC
-            lda #0                          ; 2  2
-            sta COLUPF                      ; 3  5  black: the left copy
-            dex                             ; 2  7
-            bne ._enter_band_line           ; 3 10 (9: then the kernel's first line)
-            SLEEP 23                        ;23 32
+            SLEEP 29                        ;29 32
             jmp enter_kernel                ; 3 35
 
 ;-----------------------------------------------------------------------
@@ -298,6 +285,8 @@ FAR_VBLANK_LO
     byte <(anim_vblank - 1)         ; GM_FAIL_SHAKE
     byte <(anim_vblank - 1)         ; GM_FAIL_ROWS
     byte <(anim_vblank - 1)         ; GM_FAIL_COLS
+    byte <(pour_vblank - 1)         ; GM_POUR
+    byte <(pour_vblank - 1)         ; GM_FORM
 FAR_VBLANK_HI
     byte >(enter_vblank - 1)        ; GM_ENTER
     byte >(text_vblank - 1)         ; GM_INSTRUCT
@@ -310,6 +299,8 @@ FAR_VBLANK_HI
     byte >(anim_vblank - 1)         ; GM_FAIL_SHAKE
     byte >(anim_vblank - 1)         ; GM_FAIL_ROWS
     byte >(anim_vblank - 1)         ; GM_FAIL_COLS
+    byte >(pour_vblank - 1)         ; GM_POUR
+    byte >(pour_vblank - 1)         ; GM_FORM
 FAR_VBLANK_BANK
     byte enter_vblank_BANK          ; GM_ENTER
     byte text_vblank_BANK           ; GM_INSTRUCT
@@ -322,6 +313,8 @@ FAR_VBLANK_BANK
     byte anim_vblank_BANK           ; GM_FAIL_SHAKE
     byte anim_vblank_BANK           ; GM_FAIL_ROWS
     byte anim_vblank_BANK           ; GM_FAIL_COLS
+    byte pour_vblank_BANK           ; GM_POUR
+    byte pour_vblank_BANK           ; GM_FORM
 FAR_FRAMES
     byte ENTER_FRAMES               ; GM_ENTER
     byte 150                        ; GM_INSTRUCT: 5 s (half speed: _text.asm)
@@ -334,6 +327,8 @@ FAR_FRAMES
     byte EXIT_DROP_FRAMES           ; GM_FAIL_SHAKE
     byte EXIT_ROWS_FRAMES           ; GM_FAIL_ROWS
     byte EXIT_COLS_FRAMES           ; GM_FAIL_COLS
+    byte POUR_FRAMES                ; GM_POUR
+    byte FORM_FRAMES                ; GM_FORM
 FAR_COLOR
     byte WHITE                      ; GM_ENTER
     byte WHITE                      ; GM_INSTRUCT
@@ -346,6 +341,8 @@ FAR_COLOR
     byte RED                        ; GM_FAIL_SHAKE
     byte RED                        ; GM_FAIL_ROWS
     byte RED                        ; GM_FAIL_COLS
+    byte WHITE                      ; GM_POUR
+    byte WHITE                      ; GM_FORM
 FAR_NEXT
     byte GM_SHAPE                   ; GM_ENTER
     byte NEXT_ENTRANCE              ; GM_INSTRUCT
@@ -353,11 +350,13 @@ FAR_NEXT
     byte GM_TITLE                   ; GM_GAMEOVER
     byte GM_SHAPE                   ; GM_ENTER_COLS
     byte GM_SHAPE                   ; GM_ENTER_ROWS
-    byte NEXT_SHAPE                 ; GM_WIN_COLLAPSE
-    byte NEXT_SHAPE                 ; GM_WIN_ERASE
+    byte GM_POUR                    ; GM_WIN_COLLAPSE
+    byte GM_POUR                    ; GM_WIN_ERASE
     byte SAME_SHAPE                 ; GM_FAIL_SHAKE
     byte SAME_SHAPE                 ; GM_FAIL_ROWS
     byte SAME_SHAPE                 ; GM_FAIL_COLS
+    byte NEXT_SHAPE                 ; GM_POUR: then GM_FORM (next_board_mode)
+    byte NEXT_ENTRANCE              ; GM_FORM
     IF FAR_NEXT - FAR_COLOR != GM_LAST - GM_FAR + 1
         ECHO "the dispatcher's tables: a line per transition, GM_FAR to GM_LAST"
         ERR

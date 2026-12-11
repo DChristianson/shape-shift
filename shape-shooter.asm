@@ -42,7 +42,7 @@ WHITE = $0f
 BLACK = 0
 BROWN = $F1
 ENERGY_HUE = $B0 ; refhraktor's power teal
-SIDEBAR_COLOR = $A0 ; the entrance's sidebar: a dark slate blue
+SIDEBAR_COLOR = $A4 ; the sidebar: slate
 SCANLINES = 262
 #else
 ; PAL Colors
@@ -63,7 +63,7 @@ WHITE = $0E
 BLACK = 0
 BROWN = $21
 ENERGY_HUE = $50
-SIDEBAR_COLOR = $90
+SIDEBAR_COLOR = $94
 SCANLINES = 262
 #endif
 
@@ -125,7 +125,9 @@ GM_WIN_ERASE = 13 ; exit on a match: cells flash and erase at random
 GM_FAIL_SHAKE = 14 ; exit on a fail: shake, red, cells drop at random
 GM_FAIL_ROWS = 15 ; exit on a fail: to the centre row, then a line
 GM_FAIL_COLS = 16 ; exit on a fail: to the centre column, then collapse
-GM_LAST    = 16
+GM_POUR    = 17 ; after a win's exit: the target sinks, the tank refills (bank 4)
+GM_FORM    = 18 ; the next target forms under the surface, then it enters (bank 4)
+GM_LAST    = 18
 ; a transition's next mode (FAR_NEXT, bank 3) can also be one of these
 NEXT_SHAPE = $80    ; load the next shape (as a win's hold ends), then it enters
 SAME_SHAPE = $81    ; load this shape again (as a fail's), then it enters
@@ -142,12 +144,10 @@ MODE_FRAMES = 120 ; length of each timed mode
         ERR
     ENDIF
 SCREEN_LINES = 194 ; visible lines of a screen mode: as many as the board kernel draws
-SCORE_LINES = 7    ; the score band's, above every board screen (overscan gave them up)
-SCORE_COLOR = $0e
 ; the game's frame: 262 lines, whatever the board does. Vblank has the
 ; extra 64 cycles a quarter turn's middle frame (rotate_grid, load_gfx) needs
 VBLANK_TIMER = 45   ; TIM64T
-OVERSCAN_TIMER = 24 ; (32 before the score band's 7 lines)
+OVERSCAN_TIMER = 32
 ; target_match: one 2-bit result a slot, slot k in bits 2k+1..2k
 ; the board's offset from its place (board_x pixels right, board_y lines
 ; down). The play kernel (0 degrees) takes it whole, in these ranges; the
@@ -292,8 +292,8 @@ board_ctrlpf  ds 1 ; the board's CTRLPF (the ball's width): vblank and the
 stream_hmbl   ds 1 ; HMBL for the stream's first row: a drip's DRIP_ALIGN, else 0
 board_x       ds 1 ; the board's offset: pixels right (BOARD_X_MIN to BOARD_X_MAX)
 board_y       ds 1 ;   and lines down (BOARD_Y_MIN to BOARD_Y_MAX)
-score         ds 4 ; the score's 4 digits, most significant first, each digit * 5
-                   ; (its offset in FONT_HI, FONT_LO: the band reads them as they are)
+ram_free_4    ds 4 ; free (the score band's digits, gone): kept so the bytes
+                   ; after it stay where they are
 tank_dry      ds 1 ; the power left, as the target image draws it: its lines dry
                    ; from the top (0 full: teal to the top, IMAGE_LINES empty).
                    ; A line on a row's last can't change colour: it shows the one above's
@@ -874,15 +874,14 @@ jx_game_player_move_lr
 
             jmp vblankEnd
 
-    TIMED_AT $2e9
+    TIMED_AT $2ec                           ; (board_kernel stays at $2f7)
 vblankEnd
             ldx #$00
 waitOnVBlank            
             cpx INTIM
             bmi waitOnVBlank
             sta WSYNC
-            stx VBLANK                      ; 3
-            jmp score_band                  ; 6  the score's lines; board_kernel on 3
+            stx VBLANK                      ; 3  board_kernel on 3
 
 board_kernel
             SLEEP 9                         ; (was the entrance's check, whose
@@ -946,7 +945,7 @@ draw_return
             sta NUSIZ1                      ; 3 31
             lda tank_dry                    ; 3 34  the tank: lines dry from the top
             sta hm_vars                     ; 3 37  (hm_vars: the kernels are done with them)
-            lda #IMAGE_BORDER               ; 2 39  the top border row
+            lda #0                          ; 2 39  the top border row
             sta image_grp1                  ; 3 42
             lda #NUM_COLUMNS * IMAGE_CELL_LINES ; 2 44  the dots: (x * 6 + y - frame) & 4
             sec                             ; 2 46  for row x, 5 to 0
@@ -977,16 +976,20 @@ draw_return
             and beam_fire                   ; 3 19
             sta ENABL                       ; 3 22  the beam from pixel 40: cycle 36
             lda image_grp1                  ; 3 25
-            sta GRP1                        ; 3 28  image from pixel 128: cycle 65
-            dec hm_vars                     ; 5 33  the tank: negative once wet
-            lda hm_vars                     ; 3 36
-            asl                             ; 2 38
-            lda #0                          ; 2 40
-            sbc #0                          ; 2 42  $ff dry, 0 wet
-            and #IMAGE_DRY ^ ENERGY_COLOR   ; 2 44
-            eor #ENERGY_COLOR               ; 2 46
-            sta COLUP1                      ; 3 49
-            SLEEP 10                        ;10 59
+            dec hm_vars                     ; 5 30  the tank: negative once wet
+            bit hm_vars                     ; 3 33
+            bpl ._positive_image            ; 2 35
+            eor #IMAGE_BORDER               ; 2 37
+            sta GRP1                        ; 3 40  image from pixel 128: cycle 65
+            lda #ENERGY_COLOR               ; 2 42
+            bne ._positive_image_done       ; 3 45 always true
+._positive_image
+            sta GRP1                        ; 3 39
+            lda #IMAGE_DRY                  ; 2 41
+            SLEEP 4                         ; 4 45
+._positive_image_done 
+            sta COLUP1                      ; 3 48
+            SLEEP 11                        ;11 59
             lda #SIDEBAR_COLOR              ; 2 61
             sta COLUBK                      ; 3 64
             dey                             ; 2 66
@@ -1010,11 +1013,10 @@ draw_return
             bmi ._image_done                ; 2 36
             lda target_shape,x              ; 4 40  the shape's blocks are bits 7-3:
             lsr                             ; 2 42  the image's 6-2, inside its border
-            eor #IMAGE_BORDER               ; 2 44
-            sta image_grp1                  ; 3 47
-            ldy #IMAGE_CELL_LINES           ; 2 49
-            dec hm_vars                     ; 5 54  (this line keeps the line above's colour)
-            SLEEP 5                         ; 5 59
+            sta image_grp1                  ; 3 45
+            ldy #IMAGE_CELL_LINES           ; 2 47
+            dec hm_vars                     ; 5 52  (this line keeps the line above's colour)
+            SLEEP 7                         ; 7 59
             lda #SIDEBAR_COLOR              ; 2 61
             sta COLUBK                      ; 3 64
             jmp ._image_line                ; 3 67
@@ -1349,109 +1351,6 @@ test_game
 ._test_game_done
             rts
 
-; the score band: a board screen's top SCORE_LINES lines, the score's 4
-; digits in the sidebar, two to a player: P0 at 138, P1 at 147 (RESPed after
-; the sidebar's write on 64: no time for an HMOVE line to centre them), a
-; line a row. Score mode is off on its lines, so COLUP0 and COLUP1 are the
-; digits' and COLUBK draws the sidebar (black by cycle 5, SIDEBAR_COLOR on
-; 64, as on the board's lines); its last line puts the header's sidebar
-; back. From vblankEnd on the line VBLANK turns off; ends at board_kernel on
-; cycle 3, as vblankEnd did before. hm_vars (free until the header) count
-; each digit's row through the font.
-score_band                      ;    6
-        lda #0                  ; 2  8
-        sta PF0                 ; 3 11  the sidebar's playfield off, by pixel 0
-        sta PF1                 ; 3 14  (cycle 22: GRP0, GRP1 are clear)
-        sta CTRLPF              ; 3 17
-        lda #SCORE_COLOR        ; 2 19
-        sta COLUP0              ; 3 22
-        sta COLUP1              ; 3 25
-        lda score               ; 3 28
-        sta hm_vars             ; 3 31
-        lda score+1             ; 3 34
-        sta hm_vars+1           ; 3 37
-        lda score+2             ; 3 40
-        sta hm_vars+2           ; 3 43
-        lda score+3             ; 3 46
-        sta hm_vars+3           ; 3 49
-        ldy #5                  ; 2 51  rows
-        SLEEP 8                 ; 8 59
-        lda #SIDEBAR_COLOR      ; 2 61
-        sta COLUBK              ; 3 64
-        sta RESP0               ; 3 67  pixel 138
-        sta RESP1               ; 3 70  pixel 147
-._score_row
-        sta WSYNC
-        lda #0                  ; 2  2
-        sta COLUBK              ; 3  5
-        ldx hm_vars             ; 3  8
-        lda FONT_HI,x           ; 4 12
-        ldx hm_vars+1           ; 3 15
-        ora FONT_LO,x           ; 4 19
-        sta GRP0                ; 3 22
-        ldx hm_vars+2           ; 3 25
-        lda FONT_HI,x           ; 4 29
-        ldx hm_vars+3           ; 3 32
-        ora FONT_LO,x           ; 4 36
-        sta GRP1                ; 3 39  (the digits from pixel 138: cycle 69)
-        inc hm_vars             ; 5 44  the next row
-        inc hm_vars+1           ; 5 49
-        inc hm_vars+2           ; 5 54
-        inc hm_vars+3           ; 5 59
-        lda #SIDEBAR_COLOR      ; 2 61
-        sta COLUBK              ; 3 64
-        dey                     ; 2 66
-        bne ._score_row         ; 3 69
-        sta WSYNC               ;       the last line: the header's sidebar back
-        lda #0                  ; 2  2
-        sta COLUBK              ; 3  5
-        sta COLUP0              ; 3  8  score mode's left half: black
-        sta GRP0                ; 3 11
-        sta GRP1                ; 3 14
-        lda board_ctrlpf        ; 3 17
-        ora #3                  ; 2 19  reflected, score mode
-        sta CTRLPF              ; 3 22
-        lda #SIDEBAR_PF0        ; 2 24  (the left copy is black: late is fine)
-        sta PF0                 ; 3 27
-        lda #SIDEBAR_PF1        ; 2 29
-        sta PF1                 ; 3 32
-        lda #SIDEBAR_COLOR      ; 2 34
-        sta COLUP1              ; 3 37  the right half, from pixel 80: cycle 49
-        sta WSYNC
-        jmp board_kernel        ; 3  3
-    IF (._score_row & $ff00) != (. & $ff00)
-        ECHO "score_band: its row loop crosses a page"
-        byte TIMED_CODE_WOULD_MOVE
-    ENDIF
-
-; the score's 3x5 digits, by digit * 5 + row (top down): FONT_HI in bits 7-5
-; (the left digit of a player's two), FONT_LO in bits 3-1. Each in one page
-; (an indexed read across one takes a cycle more)
-    IN_ONE_PAGE 50
-FONT_HI
-    byte $e0, $a0, $a0, $a0, $e0 ; 0
-    byte $40, $c0, $40, $40, $e0 ; 1
-    byte $e0, $20, $e0, $80, $e0 ; 2
-    byte $e0, $20, $e0, $20, $e0 ; 3
-    byte $a0, $a0, $e0, $20, $20 ; 4
-    byte $e0, $80, $e0, $20, $e0 ; 5
-    byte $e0, $80, $e0, $a0, $e0 ; 6
-    byte $e0, $20, $20, $20, $20 ; 7
-    byte $e0, $a0, $e0, $a0, $e0 ; 8
-    byte $e0, $a0, $e0, $20, $e0 ; 9
-    IN_ONE_PAGE 50
-FONT_LO
-    byte $0e, $0a, $0a, $0a, $0e ; 0
-    byte $04, $0c, $04, $04, $0e ; 1
-    byte $0e, $02, $0e, $08, $0e ; 2
-    byte $0e, $02, $0e, $02, $0e ; 3
-    byte $0a, $0a, $0e, $02, $02 ; 4
-    byte $0e, $08, $0e, $02, $0e ; 5
-    byte $0e, $08, $0e, $0a, $0e ; 6
-    byte $0e, $02, $02, $02, $02 ; 7
-    byte $0e, $0a, $0e, $0a, $0e ; 8
-    byte $0e, $0a, $0e, $02, $0e ; 9
-
 ; target_match: a MATCH_* in every slot, and each slot's bits
 MATCH_SPREAD
     byte $00, $55, $aa, $ff
@@ -1649,7 +1548,7 @@ POWER_GE_SELF
 
 ;-----------------------------------------------------------------------
     START_BANK 4
-    ; (empty: success and fail transitions)
+    include "_pour.asm"
     END_BANK
 
 ;-----------------------------------------------------------------------
