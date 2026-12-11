@@ -1,0 +1,190 @@
+"""Tables for the text screens (bank 5, _text.asm): every line of text they
+show, pre-rendered for the 48 pixel kernel, and the digits a line can show
+live.
+
+    python3 scripts/text.py > _text_data.asm
+    python3 scripts/text.py --preview      # the lines as text, to check them
+
+A line is 48 pixels, six bytes (column 0 the left), TEXT_ROWS rows of a
+proportional font, top first; the kernel draws each row TEXT_ROW_LINES
+lines. Lines are centred in the 48 pixels; letters are set a pixel apart, a
+space is SPACE pixels (with its gaps, 4 between words).
+
+Tables: TEXT_C0 .. TEXT_C5, one per column, each in one page (the kernel's
+abs,y reads never cross one). A line's rows are at TEXT_<NAME> + row in
+every table: the kernel reads columns 0-3 and 5 with Y = TEXT_<NAME>, column
+4 with X (txt_dig).
+
+A live line has a digit slot ("{d}" in its text): the slot always lands in
+column 4 (pixels 32-39), so only column 4 changes with the digit. Its
+digits' column 4 bytes follow the lines in TEXT_C4: digit d of line NAME at
+TEXT_DIG_<NAME> + d * TEXT_ROWS. A static line's X is its own TEXT_<NAME>.
+"""
+import sys
+
+TEXT_ROWS = 5
+TEXT_ROW_LINES = 2
+SPACE = 2
+SLOT = (32, 36)  # a digit slot starts on one of these pixels (column 4,
+                 # room for the widest digit: 4)
+
+# 5 rows, top first; # = on. Letters 4 wide (M, W, V, Y 5; I 1; T 3);
+# digits 3 wide (hex A-F as letters, 4) to tell 0 from O
+FONT = {
+    'A': [".##.", "#..#", "####", "#..#", "#..#"],
+    'B': ["###.", "#..#", "###.", "#..#", "###."],
+    'C': [".###", "#...", "#...", "#...", ".###"],
+    'D': ["###.", "#..#", "#..#", "#..#", "###."],
+    'E': ["####", "#...", "###.", "#...", "####"],
+    'F': ["####", "#...", "###.", "#...", "#..."],
+    'G': [".###", "#...", "#.##", "#..#", ".###"],
+    'H': ["#..#", "#..#", "####", "#..#", "#..#"],
+    'I': ["#", "#", "#", "#", "#"],
+    'K': ["#..#", "#.#.", "##..", "#.#.", "#..#"],
+    'L': ["#...", "#...", "#...", "#...", "####"],
+    'M': ["#...#", "##.##", "#.#.#", "#...#", "#...#"],
+    'N': ["#..#", "##.#", "#.##", "#..#", "#..#"],
+    'O': [".##.", "#..#", "#..#", "#..#", ".##."],
+    'P': ["###.", "#..#", "###.", "#...", "#..."],
+    'R': ["###.", "#..#", "###.", "#.#.", "#..#"],
+    'S': [".###", "#...", ".##.", "...#", "###."],
+    'T': ["###", ".#.", ".#.", ".#.", ".#."],
+    'U': ["#..#", "#..#", "#..#", "#..#", ".##."],
+    'V': ["#...#", "#...#", "#...#", ".#.#.", "..#.."],
+    'W': ["#...#", "#...#", "#.#.#", "##.##", "#...#"],
+    'Y': ["#...#", ".#.#.", "..#..", "..#..", "..#.."],
+    'x': ["...", "...", "#.#", ".#.", "#.#"],
+    '0': ["###", "#.#", "#.#", "#.#", "###"],
+    '1': [".#.", "##.", ".#.", ".#.", "###"],
+    '2': ["###", "..#", "###", "#..", "###"],
+    '3': ["###", "..#", ".##", "..#", "###"],
+    '4': ["#.#", "#.#", "###", "..#", "..#"],
+    '5': ["###", "#..", "###", "..#", "###"],
+    '6': ["###", "#..", "###", "#.#", "###"],
+    '7': ["###", "..#", "..#", ".#.", ".#."],
+    '8': ["###", "#.#", "###", "#.#", "###"],
+    '9': ["###", "#.#", "###", "..#", "###"],
+}
+HEX = "0123456789ABCDEF"
+
+BOSSES = ["FHLANGE", "KOG", "FHERRULE", "KLINKER", "BAFHLE",
+          "MANIFHOLD", "KRUCIBLE", "FHLYWHEEL", "KATALYST", "FHURNACE"]
+
+# (name, text, digits a live line can show)
+LINES = [
+    ("SHIFT_N", "SHIFT {d}", HEX),      # the shift: level_counter's high nibble
+    ("FHORM_0X8", "FHORM 0x8", None),
+    ("SHAPES", "SHAPES", None),
+    ("SHIFT_SHAPE", "SHIFT SHAPE", None),
+    ("INCOMING", "INCOMING", None),
+] + [("BOSS_%d" % i, b, None) for i, b in enumerate(BOSSES)] + [
+    ("GAME_OVER", "GAME OVER", None),
+    ("FHORM_N", "FHORM {d}", HEX[:10]),  # the shape reached in the shift
+]
+
+
+def layout(text, digit=None):
+    """48-pixel rows: centred, a slot pushed into SLOT"""
+    rows = [""] * TEXT_ROWS
+    slot = None
+    first = True
+    for w, word in enumerate(text.split(" ")):
+        if w:
+            rows = [r + "." * (SPACE + 1) for r in rows]
+            first = True
+        i = 0
+        while i < len(word):
+            if not first:
+                rows = [r + "." for r in rows]
+            first = False
+            if word.startswith("{d}", i):
+                slot = len(rows[0])
+                g = FONT[digit] if digit is not None else ["...."] * TEXT_ROWS
+                g = [x.ljust(4, ".") for x in g]
+                i += 3
+            else:
+                g = FONT[word[i]]
+                i += 1
+            assert len(g) == TEXT_ROWS and len(set(map(len, g))) == 1, (text, word)
+            rows = [r + x for r, x in zip(rows, g)]
+    rows = [r.rstrip(".") if slot is None else r for r in rows]
+    width = max(len(r) for r in rows)
+    assert width <= 48, (text, width)
+    pad = (48 - width) // 2
+    if slot is not None:
+        pad = min(max(pad, SLOT[0] - slot), SLOT[1] - slot)
+        assert pad >= 0 and pad + width <= 48, (text, pad, width)
+    return [("." * pad + r).ljust(48, ".") for r in rows]
+
+
+def columns(rows):
+    """6 lists of TEXT_ROWS bytes, top row first"""
+    return [[int(r[k * 8:(k + 1) * 8].replace("#", "1").replace(".", "0"), 2)
+             for r in rows] for k in range(6)]
+
+
+def build():
+    tables = [[] for _ in range(6)]
+    names, digits = [], []
+    for name, text, digs in LINES:
+        names.append((name, len(tables[0])))
+        cols = columns(layout(text, digs[0] if digs else None))
+        for k in range(6):
+            tables[k] += cols[k]
+        if digs:
+            digits.append((name, text, digs))
+    for name, text, digs in digits:
+        base = len(tables[4])
+        names.append(("DIG_" + name, base))
+        ref = columns(layout(text, digs[0]))
+        for d in digs:
+            cols = columns(layout(text, d))
+            for k in (0, 1, 2, 3, 5):
+                assert cols[k] == ref[k], (text, d, k)  # the digit stays in column 4
+            tables[4] += cols[4]
+    for t in tables:
+        assert len(t) <= 256
+    return tables, names
+
+
+def preview():
+    for name, text, digs in LINES:
+        for d in (digs or [None])[:2] if digs else [None]:
+            print(name, repr(text), d if d is not None else "")
+            for r in layout(text, d):
+                print("  |" + r.replace(".", " ") + "|")
+
+
+def emit_table(label, data, note=""):
+    print(f"{label}{('  ; ' + note) if note else ''}")
+    for i in range(0, len(data), 16):
+        print("    byte " + ", ".join(f"${v:02x}" for v in data[i:i + 16]))
+
+
+def main():
+    if "--preview" in sys.argv:
+        preview()
+        return 0
+    tables, names = build()
+    print("; generated by scripts/text.py, do not edit")
+    print(f"TEXT_ROWS = {TEXT_ROWS}")
+    print(f"TEXT_ROW_LINES = {TEXT_ROW_LINES}")
+    for name, off in names:
+        print(f"TEXT_{name} = {off}")
+    print()
+    print("; a line per boss, shift 0-9")
+    print("TEXT_BOSS")
+    print("    byte " + ", ".join(f"TEXT_BOSS_{i}" for i in range(len(BOSSES))))
+    print(f"TEXT_BOSSES = {len(BOSSES)}")
+    print()
+    print("; the columns, rows top first, each in one page (column 4, the")
+    print("; longest, first: the others pack in after it)")
+    for k in (4, 0, 1, 2, 3, 5):
+        t = tables[k]
+        print(f"    IN_ONE_PAGE {len(t)}")
+        emit_table(f"TEXT_C{k}", t)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
