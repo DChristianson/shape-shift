@@ -69,15 +69,18 @@ screen_frame
             sta WSYNC
             stx VBLANK
 
-            lda game_mode
-            cmp #GM_TITLE
-            bne ._screen_plain
+            ldy game_mode                   ; 3  6
+            lda SCREEN_COLOR-GM_STARTUP,y   ; 4 10  the plain screen's colour, before
+            sta COLUBK                      ; 3 13  pixel 0 (the others' is black)
+            cpy #GM_TITLE
+            bne ._screen_not_title
             jmp title_kernel
+._screen_not_title
+            cpy #GM_STARTUP
+            bne ._screen_plain
+            jmp load_kernel
 ._screen_plain
-            ; the screen: a colour per mode
-            ldy game_mode
-            lda SCREEN_COLOR-GM_STARTUP,y
-            sta COLUBK
+            ; the screen: a colour per mode (the intro's)
             ldy #SCREEN_LINES
 ._screen_loop
             sta WSYNC
@@ -518,10 +521,73 @@ title_kernel
 ; per screen mode, from GM_STARTUP
 SCREEN_TIMER
     byte MODE_FRAMES, 0, MODE_FRAMES
-SCREEN_COLOR ; placeholders
-    byte BLACK, SKY_BLUE, DARK_WATER+4
+SCREEN_COLOR ; placeholders: only the intro's draws (the load screen and the
+    byte BLACK, BLACK, DARK_WATER+4 ; title have kernels of their own)
 
     include "_title.asm"
+
+;-----------------------------------------------------------------------
+; the load screen (GM_STARTUP): a mosaic of shapes from the library
+; (_load.asm, from scripts/shapes.py --emit-load), a cell a playfield pixel,
+; LOAD_CELL_LINES lines, each cell row its colour. SCREEN_LINES lines in
+; all, from the line VBLANK turns off; then the overscan
+LOAD_TOP_LINES = (SCREEN_LINES - LOAD_ENTRIES * LOAD_CELL_LINES) / 2
+LOAD_BOTTOM_LINES = SCREEN_LINES - LOAD_ENTRIES * LOAD_CELL_LINES - LOAD_TOP_LINES
+
+load_kernel
+            lda #0
+            sta COLUBK
+            sta CTRLPF                      ; no reflect: the halves are their own
+            sta PF0
+            sta PF1
+            sta PF2
+            sta GRP0
+            sta GRP1
+            sta ENAM0
+            sta ENAM1
+            sta ENABL
+            ldx #LOAD_TOP_LINES
+._load_top
+            sta WSYNC
+            dex
+            bne ._load_top
+            ldy #0                          ; Y = cell row, top first
+._load_cell
+            ldx #LOAD_CELL_LINES
+._load_line                                 ; left PF0, PF1, PF2 by 22, 28, 38;
+            sta WSYNC                       ; right PF0 28-49, PF1 39-54, PF2 49-65
+            lda LOAD_COLOR,y                ; 4  4
+            sta COLUPF                      ; 3  7
+            lda LOAD_PF0L,y                 ; 4 11
+            sta PF0                         ; 3 14
+            lda LOAD_PF1L,y                 ; 4 18
+            sta PF1                         ; 3 21
+            lda LOAD_PF2L,y                 ; 4 25
+            sta PF2                         ; 3 28
+            lda LOAD_PF0R,y                 ; 4 32
+            sta PF0                         ; 3 35
+            lda LOAD_PF1R,y                 ; 4 39
+            sta PF1                         ; 3 42
+            lda LOAD_PF2R,y                 ; 4 46
+            SLEEP 4                         ; 4 50
+            sta PF2                         ; 3 53
+            dex                             ; 2 55
+            bne ._load_line                 ; 3 58
+            iny                             ; 2 59
+            cpy #LOAD_ENTRIES               ; 2 61
+            bne ._load_cell                 ; 3 64
+            ldx #LOAD_BOTTOM_LINES
+._load_bottom
+            sta WSYNC
+            lda #0                          ; 2  2
+            sta PF0                         ; 3  5  (the first: before the last row
+            sta PF1                         ; 3  8  draws again)
+            sta PF2                         ; 3 11
+            dex
+            bne ._load_bottom
+            jmp screen_overscan
+
+    include "_load.asm"
 
 ; A = screen mode: start its timer
 screen_set_mode
