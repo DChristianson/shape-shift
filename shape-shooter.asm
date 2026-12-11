@@ -2,7 +2,7 @@
 NO_ILLEGAL_OPCODES = 1 ; SLEEP pads odd cycles with bit VSYNC
     include "vcs.h"
     include "macro.h"
-    include "bank_switch_f6.h"
+    include "bank_switch_f4.h"
 
 NTSC = 0
 PAL60 = 1
@@ -257,11 +257,15 @@ grid_draw_reg_4 = grid_draw_line + __grid_draw_reg_4_offset
 ; code
 
 ;-----------------------------------------------------------------------
-; 16K, F6 bank switching (as refhraktor):
+; 32K, F4 bank switching: 8 banks, hotspots $FFF4-$FFFB
 ;   bank 0  the game: play's frame loop, the board kernels, the ship
 ;   bank 1  power on and the screens before play (_screens.asm)
 ;   bank 2  board designs: the target shapes (_designs.asm)
 ;   bank 3  the board entrance: a new board's animation (_enter.asm)
+;   bank 4  success and fail transitions (empty for now)
+;   bank 5  text screens (empty for now)
+;   bank 6  game logic: power, shifts, movement (empty for now)
+;   bank 7  audio (empty for now)
 ; JMP_LBL jumps between banks (through SWITCH_BANKS, at the same place in
 ; every bank); labels it jumps to are made with DEF_LBL.
 
@@ -1347,7 +1351,7 @@ POWER_GE_SELF
     byte $f0, $e0, $c0, $80                     ; PF0: pixel 20 is bit 4
     byte $ff, $7f, $3f, $1f, $0f, $07, $03, $01 ; PF1
     byte $ff, $fe, $fc, $f8, $f0, $e0, $c0, $80 ; PF2
-    IF (. & $FFF) > $FF6
+    IF (. & $FFF) > $FF4
         ECHO "the drip page runs into the bank switch hotspots"
         ERR
     ENDIF
@@ -1369,6 +1373,22 @@ POWER_GE_SELF
 ;-----------------------------------------------------------------------
     START_BANK 3
     include "_enter.asm"
+    END_BANK
+
+;-----------------------------------------------------------------------
+    START_BANK 4
+    END_BANK
+
+;-----------------------------------------------------------------------
+    START_BANK 5
+    END_BANK
+
+;-----------------------------------------------------------------------
+    START_BANK 6
+    END_BANK
+
+;-----------------------------------------------------------------------
+    START_BANK 7
     END_BANK
 
     END

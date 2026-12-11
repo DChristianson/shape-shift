@@ -1,6 +1,6 @@
 ; bank 1: power on, and the screens before play: startup and intro (a colour
 ; each, placeholders) and the title (the FHORMENTER logo forms in blocks,
-; glitches, and unforms on a fire press). F6 carts start in this bank. The screens
+; glitches, and unforms on a fire press). Every bank's reset vector switches to this bank. The screens
 ; have their own frame loop, timed like the game's; when the intro runs out
 ; its overscan jumps to the game bank (game_start), which loads the shape.
 
