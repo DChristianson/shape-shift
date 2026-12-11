@@ -33,17 +33,7 @@ enter_tread = grid_copy + 4 ; the ship's tread frame * 8, for the track
             sta board_mirror                ; overscan swaps no columns
             sta power_level                 ; play starts with the rail empty
             sta power_head
-            sta GRP0
-            sta GRP1
-            sta ENAM0
-            sta ENAM1
-            sta ENABL
-            sta COLUBK
-            sta COLUPF                      ; black: no left copy on the first line
-            lda board_color
-            sta COLUP0
-            sta COLUP1
-    CHROME_TREAD enter_tread
+            jsr enter_setup
             lda #ENTER_FRAMES               ; this frame
             sec
             sbc mode_timer
@@ -74,6 +64,7 @@ enter_tread = grid_copy + 4 ; the ship's tread frame * 8, for the track
             bcc ._enter_vb_frame
             lda #ENTER_BURST_FRAMES         ; the board, held
 ._enter_vb_frame
+enter_vb_frame                              ; A = the burst frame (the collapse's too)
             tay
             lda ENTER_SEG_LO,y
             sta enter_ptr
@@ -210,6 +201,56 @@ enter_kernel
 ; A = x, X = object (0 P0, 1 P1, 2 M0, 3 M1, 4 BL): as the game's resp_obj
     CHROME_RESP enter_resp
 
+; the entrance's and the collapse's first in vblank: the objects off, the
+; background and the left copy black, the board's colour
+enter_setup
+            lda #0
+            sta GRP0
+            sta GRP1
+            sta ENAM0
+            sta ENAM1
+            sta ENABL
+            sta COLUBK
+            sta COLUPF                      ; black: no left copy on the first line
+            lda board_color
+            sta COLUP0
+            sta COLUP1
+    CHROME_TREAD enter_tread
+            rts
+
+; GM_WIN_COLLAPSE: on a match, the board collapses into the centre and
+; vanishes in a flash: the entrance's burst backwards (frame
+; ENTER_BURST_FRAMES, the full board, down to 0, a single swollen cell),
+; then that cell white for a few frames, then nothing (board_color black).
+; Its frames all take the kernel's burst (mode_timer below the hero's).
+; The board's own cells don't show: the burst draws all 25
+COLLAPSE_FLASH_FRAMES = 6 ; the last frames: burst frame 0, white then gone
+COLLAPSE_GONE_FRAMES = 3  ; the last of those: black
+COLLAPSE_FRAMES = ENTER_BURST_FRAMES + COLLAPSE_FLASH_FRAMES
+    IF COLLAPSE_FRAMES > ENTER_FRAMES - ENTER_HERO_FRAMES
+        ECHO "the collapse runs into the entrance's hero frames (enter_kernel)"
+        ERR
+    ENDIF
+    DEF_LBL collapse_vblank
+            lda mode_timer
+            cmp #COLLAPSE_FLASH_FRAMES + 1
+            bcs ._collapse_color_kept
+            ldx #WHITE
+            cmp #COLLAPSE_GONE_FRAMES + 1
+            bcs ._collapse_color
+            ldx #BLACK
+._collapse_color
+            stx board_color
+._collapse_color_kept
+            jsr enter_setup
+            lda mode_timer                  ; the burst frame: mode_timer less
+            sec                             ; the flash's frames, from 0
+            sbc #COLLAPSE_FLASH_FRAMES
+            bcs ._collapse_frame
+            lda #0
+._collapse_frame
+            jmp enter_vb_frame
+
 ; the end of the entrance's vblank: wait out the timer, then the score
 ; band's lines (SCORE_LINES), blank here (the band's players would undo the
 ; entrance's), then the screen at cycle 35 of its first line. The sidebar
@@ -286,9 +327,9 @@ FAR_FRAMES
     byte 150                        ; GM_INSTRUCT: 5 s (half speed: _text.asm)
     byte 120                        ; GM_BOSS: 4 s
     byte 180                        ; GM_GAMEOVER: 6 s
-    byte 90                         ; GM_ENTER_COLS
-    byte 90                         ; GM_ENTER_ROWS
-    byte 90                         ; GM_WIN_COLLAPSE
+    byte ENTER_ANIM_FRAMES          ; GM_ENTER_COLS
+    byte ENTER_ANIM_FRAMES          ; GM_ENTER_ROWS
+    byte COLLAPSE_FRAMES            ; GM_WIN_COLLAPSE
     byte 90                         ; GM_WIN_ERASE
     byte 90                         ; GM_FAIL_SHAKE
     byte 90                         ; GM_FAIL_ROWS
@@ -366,8 +407,3 @@ FAR_NEXT
             JMP_LBL timeout_load
 ._far_next_entrance
             JMP_LBL next_board_mode
-
-; GM_WIN_COLLAPSE's vblank (stream C: the burst backwards); for now, drawn
-; as a board transition with no step
-    DEF_LBL collapse_vblank
-            JMP_LBL anim_vblank
