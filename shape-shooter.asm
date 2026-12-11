@@ -292,8 +292,10 @@ board_ctrlpf  ds 1 ; the board's CTRLPF (the ball's width): vblank and the
 stream_hmbl   ds 1 ; HMBL for the stream's first row: a drip's DRIP_ALIGN, else 0
 board_x       ds 1 ; the board's offset: pixels right (BOARD_X_MIN to BOARD_X_MAX)
 board_y       ds 1 ;   and lines down (BOARD_Y_MIN to BOARD_Y_MAX)
-ram_free_4    ds 4 ; free (the score band's digits, gone): kept so the bytes
-                   ; after it stay where they are
+move_t        ds 1 ; the frames into play, for the movement engine (bank 6)
+move_tmp      ds 1 ;   and its scratch
+ram_free_2    ds 2 ; free (the score band's, gone): kept so the bytes after
+                   ; them stay where they are
 tank_dry      ds 1 ; the power left, as the target image draws it: its lines dry
                    ; from the top (0 full: teal to the top, IMAGE_LINES empty).
                    ; A line on a row's last can't change colour: it shows the one above's
@@ -1561,6 +1563,7 @@ POWER_GE_SELF
     include "_logic.asm"
     include "_anim_enter.asm"
     include "_anim_exit.asm"
+    include "_move.asm"
     END_BANK
 
 ;-----------------------------------------------------------------------
