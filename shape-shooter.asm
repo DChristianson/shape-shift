@@ -81,6 +81,8 @@ SIDEBAR_PF1 = $f8 ; and 31-35 (and 4-8)
 IMAGE_X = 128 ; the target image (P1, quad width): its 7 lit columns, 128-155
 IMAGE_BORDER = $fe ; the image's border cells: its 7 columns
 IMAGE_CELL_LINES = 6 ; lines per image row
+IMAGE_LINES = 6 * IMAGE_CELL_LINES ; the image: the top border, then the 5 rows
+IMAGE_DRY = $04       ; the image's square above the tank's waterline (teal below)
 MAX_PLAYER_X = SIDEBAR_X - 10 ; the ship stops short of the sidebar
 AUDIO_VOLUME = 8
 SHAPE_ROT_MAX = 5 << 2
@@ -267,6 +269,9 @@ board_ctrlpf  ds 1 ; the board's CTRLPF (the ball's width): vblank and the
 stream_hmbl   ds 1 ; HMBL for the stream's first row: a drip's DRIP_ALIGN, else 0
 board_x       ds 1 ; the board's offset: pixels right (BOARD_X_MIN to BOARD_X_MAX)
 board_y       ds 1 ;   and lines down (BOARD_Y_MIN to BOARD_Y_MAX)
+tank_dry      ds 1 ; the power left, as the target image draws it: its lines dry
+                   ; from the top (0 full: teal to the top, IMAGE_LINES empty).
+                   ; A line on a row's last can't change colour: it shows the one above's
 
 CODE_RAM = .
     IF title_mask + TITLE_MASK_BYTES > stream_hmbl + 1
@@ -898,17 +903,17 @@ draw_return
             sta CTRLPF                      ; 3 26  (the beam's dots: 1 clock)
             lda #7                          ; 2 28  the target image: quad width, teal
             sta NUSIZ1                      ; 3 31
-            lda #ENERGY_COLOR               ; 2 33
-            sta COLUP1                      ; 3 36
-            lda #IMAGE_BORDER               ; 2 38  the top border row
-            sta image_grp1                  ; 3 41
-            lda #NUM_COLUMNS * IMAGE_CELL_LINES ; 2 43  the dots: (x * 6 + y - frame) & 4
-            sec                             ; 2 45  for row x, 5 to 0
-            sbc frame                       ; 3 48
-            sta image_dots                  ; 3 51
-            ldx #NUM_COLUMNS                ; 2 53  5: the top border, then target_shape 4..0
-            ldy #IMAGE_CELL_LINES           ; 2 55
-            SLEEP 4                         ; 4 59
+            lda tank_dry                    ; 3 34  the tank: lines dry from the top
+            sta hm_vars                     ; 3 37  (hm_vars: the kernels are done with them)
+            lda #IMAGE_BORDER               ; 2 39  the top border row
+            sta image_grp1                  ; 3 42
+            lda #NUM_COLUMNS * IMAGE_CELL_LINES ; 2 44  the dots: (x * 6 + y - frame) & 4
+            sec                             ; 2 46  for row x, 5 to 0
+            sbc frame                       ; 3 49
+            sta image_dots                  ; 3 52
+            ldx #NUM_COLUMNS                ; 2 54  5: the top border, then target_shape 4..0
+            ldy #IMAGE_CELL_LINES           ; 2 56
+            bit VSYNC                       ; 3 59
             lda #SIDEBAR_COLOR              ; 2 61
             sta COLUBK                      ; 3 64
 
@@ -916,7 +921,9 @@ draw_return
 ;; holes, in a border of cells. Its rows are target_shape columns 4..0 (the
 ;; target turned a quarter turn), under a top border row; the bottom border
 ;; is drawn under the track. The beam's dots run on down through these
-;; lines, rising a line a frame. A row's last line sets up the next.
+;; lines, rising a line a frame. A row's last line sets up the next. The
+;; square is teal below the tank's waterline, IMAGE_DRY above (tank_dry
+;; lines, counted down in hm_vars).
 ._image_line                                ;       Y = 6..2
             sta WSYNC
             lda #0                          ; 2  2
@@ -930,7 +937,15 @@ draw_return
             sta ENABL                       ; 3 22  the beam from pixel 40: cycle 36
             lda image_grp1                  ; 3 25
             sta GRP1                        ; 3 28  image from pixel 128: cycle 65
-            SLEEP 31                        ;31 59
+            dec hm_vars                     ; 5 33  the tank: negative once wet
+            lda hm_vars                     ; 3 36
+            asl                             ; 2 38
+            lda #0                          ; 2 40
+            sbc #0                          ; 2 42  $ff dry, 0 wet
+            and #IMAGE_DRY ^ ENERGY_COLOR   ; 2 44
+            eor #ENERGY_COLOR               ; 2 46
+            sta COLUP1                      ; 3 49
+            SLEEP 10                        ;10 59
             lda #SIDEBAR_COLOR              ; 2 61
             sta COLUBK                      ; 3 64
             dey                             ; 2 66
@@ -957,7 +972,8 @@ draw_return
             eor #IMAGE_BORDER               ; 2 44
             sta image_grp1                  ; 3 47
             ldy #IMAGE_CELL_LINES           ; 2 49
-            SLEEP 10                        ;10 59
+            dec hm_vars                     ; 5 54  (this line keeps the line above's colour)
+            SLEEP 5                         ; 5 59
             lda #SIDEBAR_COLOR              ; 2 61
             sta COLUBK                      ; 3 64
             jmp ._image_line                ; 3 67

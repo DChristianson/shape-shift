@@ -200,12 +200,15 @@ enter_kernel
 
     CHROME_TAIL enter_chrome, enter_resp, enter_tread, ENTER_SHIP_GFX, ENTER_SHIP_COLOR, ENTER_RAIL_COLOR
 
-; A = x, X = object (0 P0, 1 P1, 2 M0, 3 M1, 4 BL): as the game's resp_obj
-    CHROME_RESP enter_resp
-
+    ; the tables the kernels index stay put (a read across a page takes a
+    ; cycle more): the chrome's code above can change
+    TIMED_AT $2b8
     SHIP_TABLES ENTER_SHIP_GFX, ENTER_SHIP_COLOR, ENTER_RAIL_COLOR
 
     include "_enter_data.asm"
+
+; A = x, X = object (0 P0, 1 P1, 2 M0, 3 M1, 4 BL): as the game's resp_obj
+    CHROME_RESP enter_resp
 
 ; the end of the entrance's vblank: wait out the timer, then the screen at
 ; cycle 35 of its first line, as when the game bank jumped to it

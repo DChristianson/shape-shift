@@ -5,6 +5,11 @@
 ; transition, a text screen) puts these after its last line. The game bank
 ; keeps its own copy, with the beam and the power rail.
 ;
+; The target image shows the tank as the game bank does: teal below the
+; waterline (tank_dry), IMAGE_DRY above, counted down in hm_vars (free once
+; the board's lines are drawn). Here every line takes its colour; the game
+; bank's can't on a row's last line, which shows the one above's.
+;
 ; The sidebar on the bank's own lines is its business: as the entrance does
 ; it, the reflected playfield (SIDEBAR_PF0, SIDEBAR_PF1) in COLUPF, black
 ; by cycle 22 for the left copy, SIDEBAR_COLOR from cycle 35 to 64.
@@ -88,8 +93,8 @@
             sta HMCLR                       ; 3 35
             lda #1                          ; 2 37
             sta CTRLPF                      ; 3 40  past the left copy: no score mode
-            lda #ENERGY_COLOR               ; 2 42
-            sta COLUP1                      ; 3 45  the image
+            lda tank_dry                    ; 3 43  the tank: lines dry from the top
+            sta hm_vars                     ; 3 46
 
 ;; the target image, 36 lines, as the game draws it (without the beam's
 ;; dots): the top border, then target_shape 4..0
@@ -111,7 +116,15 @@
 .img_gfx
             sta GRP1                        ; 3 26  image from pixel 128: cycle 65
 .img_side
-            SLEEP 26                        ;26 52 (36 from the bne)
+            dec hm_vars                     ; 5 31 (15) the tank: negative once wet
+            lda hm_vars                     ; 3 34
+            asl                             ; 2 36
+            lda #0                          ; 2 38
+            sbc #0                          ; 2 40  $ff dry, 0 wet
+            and #IMAGE_DRY ^ ENERGY_COLOR   ; 2 42
+            eor #ENERGY_COLOR               ; 2 44
+            sta COLUP1                      ; 3 47 (31) before the image: cycle 65
+            SLEEP 5                         ; 5 52 (36 from the bne)
             lda #SIDEBAR_COLOR              ; 2 54
             sta COLUPF                      ; 3 57 (41)
             dey
