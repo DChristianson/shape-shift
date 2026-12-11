@@ -240,34 +240,6 @@ BOARD_XPOS_LAST                     ; index of the kernel's last BOARD_XPOS entr
     byte BOARD_XPOS_30 - BOARD_XPOS + 4
     byte BOARD_XPOS_15 - BOARD_XPOS + 4
 
-; vblank: pick the kernel's mirroring and object positions.
-; A mirrored kernel draws angle A as 90-A: x positions mirror about the board
-; center, hmove amounts negate (hm_vars), and grid_gfx columns 0<->4 and 1<->3
-; are swapped from the header until overscan, so it draws the cells the
-; unmirrored 90-A kernel would.
-board_setup
-            lda shape_rot
-            lsr
-            lsr
-            tax
-            lda BOARD_MIRROR,x
-            sta board_mirror
-            ldy BOARD_XPOS_LAST,x
-            ldx #4
-._board_setup_pos_loop
-            lda BOARD_XPOS,y
-            bit board_mirror
-            bpl ._board_setup_pos_save
-            eor #$ff
-            sec
-            adc #MIRROR_X               ; MIRROR_X - x
-._board_setup_pos_save
-            sta board_pos,x
-            dey
-            dex
-            bpl ._board_setup_pos_loop
-            rts
-
 ; header (on the timer): hmove amounts, and the column swap if mirrored
 board_header
             ldy #4
@@ -339,44 +311,9 @@ OBJ_BY_SLOT
 
     TIMED_AT $7c9
 DRAW_BOARD_0
-        ; position in column order so each resp_obj stays on one line (score
-        ; mode: the playfield draws the sidebar)
-        ldy ball_slot
-        SET_COL 0, -22
-        SET_COL 1, -13
-        SET_COL 2, -4
-        SET_COL 3, 5
-        SET_COL 4, 14
-        ; the ball again: its column, or the beam on a clear shot
-        ldx #4
-        lda board_ball_x
-        jsr resp_obj
-        sta WSYNC
-        sta HMOVE
-        sta WSYNC
-        sta HMCLR
-        sta WSYNC               ; (the resp_obj calls above never run into
-                                ; another line, board x <= 77: a line for that)
-        lda beam_enabl          ; clear shot: beam from the top of the board
-        sta ENABL
-        ldx #18                 ; 18 lines, then row 0's graphics in the next
-        jsr sidebar_on          ;   16
-        lda grid_gfx_0          ; 3 19
-        sta grid_draw_col_0     ; 3 22
-        lda grid_gfx_1          ; 3 25
-        sta grid_draw_col_1     ; 3 28
-        lda grid_gfx_2          ; 3 31
-        sta grid_draw_col_2     ; 3 34
-        lda grid_gfx_3          ; 3 37
-        sta grid_draw_col_3     ; 3 40
-        lda grid_gfx_4          ; 3 43
-        sta grid_draw_col_4     ; 3 46
-        ldx #0                  ; 2 48
-        SLEEP 11                ;11 59
-        lda #SIDEBAR_COLOR      ; 2 61
-        sta COLUBK              ; 3 64
-        jmp ._grid_draw_line_16 ; 3 67  row 0's line 16: its ball slot, then row 0
+        jmp draw_board_0_top    ; (below the kernel, so changes there move nothing timed)
 
+    TIMED_AT $830
 ;; a stream row's line 0, from _grid_draw_loop below
 ._stream_row                    ;   46 (the cpx there: Z on the stream's first row)
         bne ._stream_row_on     ; 2 48
@@ -617,11 +554,12 @@ _grid_draw_line_loop:
         ; last of the 21 is draw_return's); a drip darkens as it falls
         lda stream_row          ; 3 21
         bpl ._grid_draw_stream_below ; 2 23
-        SLEEP 36                ;36 59
+        ldx.w hm_vars+2         ; 4 27  19 - board_y lines (from the top)
+        bit VSYNC               ; 3 30  (these 36 cycles in 20 bytes, as the
+        SLEEP 29                ;29 59  SLEEP 36 and ldx #19 they replace)
         lda #SIDEBAR_COLOR      ; 2 61
         sta COLUBK              ; 3 64
-        ldx #19                 ; 2 66
-        jsr sidebar_skip        ; 6 72  lines 157-175; 176 from cycle 16
+        jsr sidebar_skip        ; 6 70  lines 157-175; 176 from cycle 16
         SLEEP 43                ;43 59
         lda #SIDEBAR_COLOR      ; 2 61
         sta COLUBK              ; 3 64
@@ -635,11 +573,9 @@ _grid_draw_line_loop:
 ._grid_draw_below_ptr           ;   29
         SLEEP 8                 ; 8 37
 ._grid_draw_below_ptr_2
-        lda stream_ptr          ; 3 40
-        sec                     ; 2 42
-        sbc #(STREAM_BELOW - 14 - 1) ; 2 44  read from STREAM_BELOW down, after line 0's 14
-        sta stream_ptr          ; 3 47  (one more: Y runs from STREAM_BELOW - 1)
-        ldy #STREAM_BELOW - 1   ; 2 49
+        lda.w hm_vars+3         ; 4 41  the pointer below the board, from the top
+        sta.w stream_ptr        ; 4 45  (as STREAM_BELOW - 15 less, board_y more)
+        ldy.w hm_vars+4         ; 4 49  STREAM_BELOW - 1 - board_y lines
         lda beam_fire           ; 3 52
         bne ._grid_draw_beam_below ; 2 54
         lda #DRIP_CTRLPF        ; 2 56  a drip's width (from row 4's block: line 16
@@ -685,6 +621,163 @@ _grid_draw_line_loop:
         dey                     ; 2 66
         bne ._grid_draw_beam_below_loop ; 3 69
         jmp draw_return         ; 3 71
+
+; DRAW_BOARD_0's top: the objects to their columns' places, then the board
+; moved board_x pixels on BOARD_SHIFT_LINES HMOVE lines, and board_y lines
+; down. hm_vars are free in this kernel (only the rotated ones use them):
+;   hm_vars    the shift still to make (board_shift_step)
+;   hm_vars+1  (board_shift_step's)
+;   hm_vars+2  sidebar lines below the board, for the bottom (19 - board_y)
+;   hm_vars+3  stream_ptr for the stream's lines below the board
+;   hm_vars+4  and how many (STREAM_BELOW - 1 - board_y)
+draw_board_0_top
+        ; position in column order so each resp_obj stays on one line (score
+        ; mode: the playfield draws the sidebar)
+        ldy ball_slot
+        SET_COL 0, -22
+        SET_COL 1, -13
+        SET_COL 2, -4
+        SET_COL 3, 5
+        SET_COL 4, 14
+        ; the ball again: its column (with board_x), or the beam on a clear shot
+        ldx #4
+        lda board_ball_x
+        jsr resp_obj
+        sta WSYNC
+        sta HMOVE
+        lda board_x             ; the shift to make
+        sta hm_vars
+        sta WSYNC
+        sta HMCLR               ; 3  3
+        jsr board_shift_step    ;69 72  the first shift line's moves (63-67 cycles
+                                ;       with the jsr: the next WSYNC by 74)
+        sta WSYNC               ; (the resp_obj calls above never run into
+                                ; another line, board x <= 89: a line for that)
+        lda beam_enabl          ; clear shot: beam from the top of the board
+        sta ENABL
+        lda #19                 ; the bottom's numbers
+        sec
+        sbc board_y
+        sta hm_vars+2
+        clc
+        adc #STREAM_BELOW - 1 - 19
+        sta hm_vars+4
+        lda stream_ptr          ; (5 rows take 16 each off it)
+        sec
+        sbc #5 * 16 + STREAM_BELOW - 14 - 1
+        clc
+        adc board_y
+        sta hm_vars+3
+    REPEAT BOARD_SHIFT_LINES - 1
+        sta WSYNC
+        sta HMOVE
+        jsr board_shift_step
+    REPEND
+        sta WSYNC
+        sta HMOVE               ; 3  3  the last shift
+        lda board_y             ; 3  6
+        clc                     ; 2  8
+        adc #18 - BOARD_SHIFT_LINES ; 2 10  the lines above the board
+        tax                     ; 2 12
+        SLEEP 14                ;14 26
+        sta HMCLR               ; 3 29  past the HMOVE's 24 cycles
+        jsr sidebar_on          ;   16
+        lda grid_gfx_0          ; 3 19
+        sta grid_draw_col_0     ; 3 22
+        lda grid_gfx_1          ; 3 25
+        sta grid_draw_col_1     ; 3 28
+        lda grid_gfx_2          ; 3 31
+        sta grid_draw_col_2     ; 3 34
+        lda grid_gfx_3          ; 3 37
+        sta grid_draw_col_3     ; 3 40
+        lda grid_gfx_4          ; 3 43
+        sta grid_draw_col_4     ; 3 46
+        ldx #0                  ; 2 48
+        SLEEP 11                ;11 59
+        lda #SIDEBAR_COLOR      ; 2 61
+        sta COLUBK              ; 3 64
+        jmp ._grid_draw_line_16 ; 3 67  row 0's line 16: its ball slot, then row 0
+
+
+; one of DRAW_BOARD_0's shift lines: HMP0, HMP1, HMM0, HMM1 for the next
+; HMOVE, as much of what's left (hm_vars, signed) as one can move: 8 right
+; or 7 left. Writes them 30+ cycles into a line that HMOVEs at cycle 3, and
+; returns 63-67 cycles after the jsr starts: called by cycle 3 of a line,
+; the next WSYNC is written by cycle 72.
+board_shift_step
+        lda hm_vars             ; 3  (from the jsr: 6)
+        bmi ._shift_left        ; 2
+        cmp #8 + 1              ; 2
+        bcc ._shift_move        ; 3
+        lda #8
+        bne ._shift_move        ;    always
+._shift_left
+        cmp #-7
+        bcs ._shift_move
+        lda #-7
+._shift_move                    ;   (16-21 in)
+        sta hm_vars+1           ; this line's move, pixels right
+        lda hm_vars
+        sec
+        sbc hm_vars+1
+        sta hm_vars             ; what's left
+        lda #0
+        sec
+        sbc hm_vars+1           ; HMxx: the move left, in the top nibble
+        asl
+        asl
+        asl
+        asl
+        sta HMP0                ;   (45-50 in)
+        sta HMP1
+        sta HMM0
+        sta HMM1
+        rts
+
+; vblank: pick the kernel's mirroring and object positions.
+; A mirrored kernel draws angle A as 90-A: x positions mirror about the board
+; center, hmove amounts negate (hm_vars), and grid_gfx columns 0<->4 and 1<->3
+; are swapped from the header until overscan, so it draws the cells the
+; unmirrored 90-A kernel would.
+board_setup
+            lda shape_rot
+            lsr
+            lsr
+            tax
+            lda BOARD_MIRROR,x
+            sta board_mirror
+            txa
+            beq ._board_setup_done      ; 0 degrees: DRAW_BOARD_0 positions its own
+            lda board_x                 ; the board's offset, clamped to this kernel's
+            bmi ._board_setup_dx_neg    ; positioning (power_a: vblank scratch)
+            cmp BOARD_DX_MAX,x
+            bcc ._board_setup_dx
+            lda BOARD_DX_MAX,x
+            bcs ._board_setup_dx        ; always
+._board_setup_dx_neg
+            cmp BOARD_DX_MIN,x
+            bcs ._board_setup_dx
+            lda BOARD_DX_MIN,x
+._board_setup_dx
+            sta power_a
+            ldy BOARD_XPOS_LAST,x
+            ldx #4
+._board_setup_pos_loop
+            lda BOARD_XPOS,y
+            bit board_mirror
+            bpl ._board_setup_pos_save
+            eor #$ff
+            sec
+            adc #MIRROR_X               ; MIRROR_X - x
+._board_setup_pos_save
+            clc
+            adc power_a
+            sta board_pos,x
+            dey
+            dex
+            bpl ._board_setup_pos_loop
+._board_setup_done
+            rts
 
 ; power rail: Y = pixel a, X = power_pf byte: that byte's pixels >= a
 power_ge

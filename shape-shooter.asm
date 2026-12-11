@@ -124,6 +124,25 @@ SCREEN_LINES = 194 ; visible lines of a screen mode: as many as the board kernel
 VBLANK_TIMER = 45   ; TIM64T
 OVERSCAN_TIMER = 32
 ; target_match: one 2-bit result a slot, slot k in bits 2k+1..2k
+; the board's offset from its place (board_x pixels right, board_y lines
+; down). The play kernel (0 degrees) takes it whole, in these ranges; the
+; rotated kernels (a quarter turn's frames) clamp it to their own windows
+; (BOARD_DX_MIN/MAX from scripts/grid.py, and ROTATED_LINES). Transitions
+; draw the board in its place: keep the offset 0 for them.
+BOARD_X_MIN = -32   ; (column 0 at pixel 8: clear of the rows' HMOVE comb)
+BOARD_X_MAX = 35
+BOARD_Y_MIN = -12   ; (the stream tables have room for 16: scripts/drip.py BOARD_RISE)
+BOARD_Y_MAX = 12
+BOARD_SHIFT_LINES = 5 ; DRAW_BOARD_0's HMOVE lines for board_x: 7 left or 8 right each
+    IF BOARD_X_MIN < -7 * BOARD_SHIFT_LINES || BOARD_X_MAX > 8 * BOARD_SHIFT_LINES
+        ECHO "board_x: more than DRAW_BOARD_0's shift lines can move"
+        ERR
+    ENDIF
+    IF BOARD_Y_MIN < -(18 - BOARD_SHIFT_LINES - 1) || BOARD_Y_MAX > 19
+        ECHO "board_y: more lines than DRAW_BOARD_0 has above or below the board"
+        ERR
+    ENDIF
+
 MATCH_YES      = 0  ; the board matches the target at this turn
 MATCH_POSSIBLE = 1  ; not yet: extra blocks to shoot
 MATCH_NEVER    = 2  ; a block the target needs is gone
@@ -246,6 +265,8 @@ board_ball_x  ds 1 ; DRAW_BOARD_0 ball x: its column, or the beam on a clear sho
 board_ctrlpf  ds 1 ; the board's CTRLPF (the ball's width): vblank and the
                    ; header draw in score mode, the board's lines don't
 stream_hmbl   ds 1 ; HMBL for the stream's first row: a drip's DRIP_ALIGN, else 0
+board_x       ds 1 ; the board's offset: pixels right (BOARD_X_MIN to BOARD_X_MAX)
+board_y       ds 1 ;   and lines down (BOARD_Y_MIN to BOARD_Y_MAX)
 
 CODE_RAM = .
     IF title_mask + TITLE_MASK_BYTES > stream_hmbl + 1
@@ -479,9 +500,12 @@ jx_game_player_move_lr
 ;; must move right from the column's left edge to line up with the player.
             ldy #-1
             ldx #-1
-            lda player_x
+            lda #(CENTER_X - 22 - PLAYER_CENTER) ; the board's left edge (less the
+            clc                             ; beam's offset) with the board: board_x is
+            adc board_x                     ; signed, the sum positive
+            eor #$ff
             sec
-            sbc #(CENTER_X - 22 - PLAYER_CENTER)
+            adc player_x                    ; player_x - that: carry clear if left of it
             bcc ._skip_target_row_calc      ; left of the board
 ._target_col_loop
             inx
@@ -748,6 +772,8 @@ jx_game_player_move_lr
             adc ball_slot
             adc ball_slot                   ; 9 * column
             adc #(CENTER_X - 22)            ; DRAW_BOARD_0 column pitch is 9
+            clc
+            adc board_x                     ; with the board (signed: the sum positive)
             ldx shape_rot
             cpx #4
             bcs ._ball_x_save               ; rotated board

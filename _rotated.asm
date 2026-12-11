@@ -31,6 +31,35 @@ ROTATED_HI
 
     SIDEBAR_LINES sidebar_on_k, sidebar_skip_k
 
+; a kernel's lines above and below the board ({1}, {2}: as drawn in its
+; place), moved by board_y, clamped to leave a line above: X = the lines
+; above, and the lines below pushed for the kernel's end to pull
+        MAC ROTATED_LINES
+          IF {1} < 2
+            ECHO "ROTATED_LINES: no room above to clamp to"
+            ERR
+          ENDIF
+            lda board_y
+            bmi .up
+            cmp #{2} + 1
+            bcc .moved
+            lda #{2}
+            bcs .moved              ; always
+.up
+            cmp #-({1} - 1)
+            bcs .moved
+            lda #-({1} - 1)
+.moved
+            eor #$ff                ; {2} - board_y lines below
+            sec
+            adc #{2}
+            pha
+            eor #$ff                ; {1} + board_y above: {1} + {2} - below
+            sec
+            adc #{1} + {2}
+            tax
+        ENDM
+
         MAC POSITION_OBJ_K
             ldx #{1}
             lda board_pos+{1}

@@ -8,3 +8,10 @@ BOARD_XPOS_30
     byte -11 + CENTER_X, -3 + CENTER_X, 5 + CENTER_X, 13 + CENTER_X, 21 + CENTER_X
 BOARD_XPOS_45
     byte -29 + CENTER_X, -23 + CENTER_X, -17 + CENTER_X, -10 + CENTER_X, -4 + CENTER_X
+
+; board_x's range in each kernel, by shape_rot / 4 (0 degrees, then
+; 75 60 45 30 15): what the rotated kernels' positioning allows
+BOARD_DX_MIN
+    byte BOARD_X_MIN, -28, -25, -25, -43, -37
+BOARD_DX_MAX
+    byte BOARD_X_MAX, 27, 32, 36, 13, 17
