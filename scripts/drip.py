@@ -32,6 +32,7 @@ DRIP_PATTERN = [
     (0, 1), (0, -1), (1, -1), (1, -1), (0, 0), (1, 1), (1, 2), (0, -1),
 ]
 assert len(DRIP_PATTERN) == DRIP_PERIOD
+DRIP_SHIFT = 0  # pixels right of the beam the whole drip sits
 
 BEAM_PERIOD = 8
 BEAM_PATTERN = [1, 1, 1, 1, 0, 0, 0, 0]
@@ -40,7 +41,8 @@ assert len(BEAM_PATTERN) == BEAM_PERIOD
 
 def drip_entry(j):
     """DRIP_PATTERN entry drawn at table index j (index falls going down)."""
-    return DRIP_PATTERN[(-j) % DRIP_PERIOD]
+    on, x = DRIP_PATTERN[(-j) % DRIP_PERIOD]
+    return on, x + DRIP_SHIFT
 
 
 def hm(pixels_left):

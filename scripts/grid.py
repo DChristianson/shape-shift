@@ -1,10 +1,15 @@
 """Rotated board kernel generator.
 
-    python3 scripts/grid.py --emit > _board_data.asm   # write the kernels
-    python3 scripts/grid.py                           # animate the rotation
+    python3 scripts/grid.py --emit > _board_data.asm            # positions (bank 0)
+    python3 scripts/grid.py --emit-kernels > _board_kernels.asm # kernels (bank 2)
+    python3 scripts/grid.py                                     # animate the rotation
 
 Only 15, 30 and 45 degrees are emitted: 75 and 60 are drawn by the 15 and 30
 kernels mirrored left-right (see board_setup in _board.asm).
+
+Every kernel line draws the sidebar: COLUBK black early in the line (in
+grid_draw_line, or the skip routines) and SIDEBAR_COLOR on cycle 64 exactly,
+so the emitted kernels count every cycle (see sidebar_kernel).
 """
 import sys
 import math
@@ -219,7 +224,125 @@ def emit_plan(positions, assignments, num_sprites, square_height, mirrorable=Fal
                 plan.append(f"SKIP_LINES {next_skip}")
     plan.append('DRAW_RETURN')
 
-    return initial_positions, plan
+    return initial_positions, plan, lines, final_skip
+
+
+# The sidebar kernels' cycles (see SIDEBAR_LINES in _board.asm and
+# grid_draw_line): grid_draw_line returns at DRAW_RET; a skip routine returns
+# in the line before a draw at SKIP_RET, a line begun inline is at INLINE_RET
+# after its black write. The sidebar's lda/sta must start by SIDE_START, and
+# after it a jsr to grid_draw_line has its WSYNC by cycle 76.
+DRAW_RET = 40
+SKIP_RET = 16
+INLINE_RET = 5
+SIDE_START = 59
+
+
+def op_units(ops):
+    """ops as (cycles, [instructions]): an lda stays with the stores after it."""
+    units = []
+    for op in ops:
+        if op.startswith(';'):
+            units.append((0, [op]))
+        elif op.startswith('UPDATE_GFX'):
+            units.append((6, [op]))
+        elif op.startswith('sty'):
+            units.append((3, [op]))
+        elif op.startswith('lda hm'):
+            units.append((3, [op]))
+        elif op.startswith('lda #'):
+            units.append((2, [op]))
+        elif op.startswith('sta HMP'):
+            c, ins = units[-1]
+            assert ins[-1].startswith(('lda', 'sta HMP'))
+            units[-1] = (c + 3, ins + [op])
+        else:
+            raise ValueError(op)
+    return units
+
+
+def side_write(cycle):
+    """Pad from cycle to the sidebar's write on 64."""
+    pad = SIDE_START - cycle
+    assert pad >= 0, f"line over budget: {cycle}"
+    if pad == 1:                          # no 1 cycle pad: a 4 cycle store
+        return ["lda #SIDEBAR_COLOR", "sta.w COLUBK"]
+    return delay(pad) + ["lda #SIDEBAR_COLOR", "sta COLUBK"]
+
+
+DELAY_SLED = 24                           # nops in _rotated.asm's delay_sled
+
+
+def delay(cycles):
+    """Code that takes cycles (not 1): a jsr into delay_sled once it's long."""
+    out = []
+    if cycles >= 15 and cycles % 2:
+        out.append("bit VSYNC")
+        cycles -= 3
+    if cycles >= 12 and cycles % 2 == 0:
+        k = (cycles - 12) // 2
+        assert k <= DELAY_SLED
+        return out + [f"jsr delay_sled_end - {k}"]
+    return out + ([f"SLEEP {cycles}"] if cycles else [])
+
+
+def sidebar_kernel(lines, final_skip):
+    """A kernel's code from emit_plan's lines: each draw's ops run on the line
+    before it (right after the previous draw, or on the last skip line; on the
+    last two when they need more time)."""
+    out = ["jsr position_board_k"]
+
+    def skip_then_ops(m, ops, first):
+        """m lines before a draw (m >= 1), the last running its ops."""
+        units = op_units(ops)
+        total = sum(c for c, _ in units)
+        budget = SIDE_START - SKIP_RET
+        groups = [units]
+        if total > budget:                # the ops on the last two lines
+            assert m >= 2, "ops over budget with one skip line"
+            a, used = [], 0
+            while units and used + units[0][0] <= budget:
+                used += units[0][0]
+                a.append(units.pop(0))
+            groups = [a, units]
+            assert sum(c for c, _ in units) <= SIDE_START - INLINE_RET
+        code = []
+        full = m - len(groups)
+        if first:
+            assert full >= 1
+            code += [f"ldx #{full}", "jsr sidebar_on_k"]
+        else:
+            code += [f"ldx #{full}", "jsr sidebar_skip_k"]
+        start = SKIP_RET
+        for k, g in enumerate(groups):
+            if k:
+                code += ["sta WSYNC", "lda #0", "sta COLUBK"]
+                start = INLINE_RET
+            for _, ins in g:
+                code += ins
+            code += side_write(start + sum(c for c, _ in g))
+        return code + ["jsr grid_draw_line"]
+
+    out += skip_then_ops(lines[0][0], lines[0][1], True)
+    for k in range(len(lines)):
+        if k + 1 < len(lines):
+            m, ops, cycles = lines[k + 1]
+            if m == 0:                    # tight: right after this draw
+                for _, ins in op_units(ops):
+                    out += ins
+                out += side_write(DRAW_RET + cycles)
+                out.append("jsr grid_draw_line")
+            else:
+                out += side_write(DRAW_RET)
+                out += skip_then_ops(m, ops, False)
+        else:
+            # the last lines: draw_return's WSYNC ends the one before what
+            # was its first line, which it now draws itself
+            assert final_skip >= 2
+            out += side_write(DRAW_RET)
+            out += [f"ldx #{final_skip - 2}", "jsr sidebar_skip_k",
+                    "JMP_LBL draw_return_far      ; arrives at cycle 41"]
+    return out
 
 paused = False
 margin = 1
@@ -263,7 +386,7 @@ def animate_rotation_with_crossings(grid_size=5, square_size=8.0, angle_step=15)
                 rect.set_xy((x, y))
             
             assignments = assign_labels(positions, grid_size=grid_size)
-            _, plan = emit_plan(positions, assignments, 5, square_size)
+            _, plan, _, _ = emit_plan(positions, assignments, 5, square_size)
             if plan is not None:
                 break 
             margin += 1        
@@ -321,23 +444,25 @@ KERNELS = {
     45: (False, (0, -1)),
 }
 
-def emit_board_data(grid_size=5, square_size=8.0, margin=1):
+def emit_board_data(grid_size=5, square_size=8.0, margin=1, kernels_out=False):
     out = ["; generated by scripts/grid.py --emit, do not edit", "",
            "; resp_obj x per object, ascending (mirrored kernels position in reverse)",
            "BOARD_XPOS"]
-    kernels = []
+    kernels = ["; generated by scripts/grid.py --emit-kernels, do not edit"]
     for angle, (mirrorable, adjust) in KERNELS.items():
         positions = rotated_squares_positions(grid_size, square_size, margin, angle)
         assignments = assign_labels(positions, grid_size)
-        xpos, plan = emit_plan(positions, assignments, 5, square_size, mirrorable, adjust)
+        xpos, _, lines, final_skip = emit_plan(positions, assignments, 5, square_size, mirrorable, adjust)
         out.append(f"BOARD_XPOS_{angle}")
         out.append("    byte " + ", ".join(f"{x} + CENTER_X" for x in xpos))
         kernels.append(f"DRAW_BOARD_{angle}")
-        kernels += [f"        {step}" for step in plan]
-    return "\n".join(out + [""] + kernels) + "\n"
+        kernels += [f"        {step}" for step in sidebar_kernel(lines, final_skip)]
+    return "\n".join(kernels if kernels_out else out) + "\n"
 
 if __name__ == "__main__":
-    if "--emit" in sys.argv:
+    if "--emit-kernels" in sys.argv:
+        sys.stdout.write(emit_board_data(kernels_out=True))
+    elif "--emit" in sys.argv:
         sys.stdout.write(emit_board_data())
     else:
         animate_rotation_with_crossings()
