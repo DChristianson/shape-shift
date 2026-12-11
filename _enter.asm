@@ -330,10 +330,10 @@ FAR_FRAMES
     byte ENTER_ANIM_FRAMES          ; GM_ENTER_COLS
     byte ENTER_ANIM_FRAMES          ; GM_ENTER_ROWS
     byte COLLAPSE_FRAMES            ; GM_WIN_COLLAPSE
-    byte 90                         ; GM_WIN_ERASE
-    byte 90                         ; GM_FAIL_SHAKE
-    byte 90                         ; GM_FAIL_ROWS
-    byte 90                         ; GM_FAIL_COLS
+    byte EXIT_ERASE_FRAMES          ; GM_WIN_ERASE
+    byte EXIT_DROP_FRAMES           ; GM_FAIL_SHAKE
+    byte EXIT_ROWS_FRAMES           ; GM_FAIL_ROWS
+    byte EXIT_COLS_FRAMES           ; GM_FAIL_COLS
 FAR_COLOR
     byte WHITE                      ; GM_ENTER
     byte WHITE                      ; GM_INSTRUCT
