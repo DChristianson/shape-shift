@@ -1,13 +1,17 @@
-; bank 1: power on, and the screens before play: startup and intro (a colour
-; each, placeholders) and the title (the FHORMENTER logo forms in blocks,
-; glitches, and unforms on a fire press). Every bank's reset vector switches to this bank. The screens
-; have their own frame loop, timed like the game's; when the intro runs out
-; its overscan jumps to the game bank (game_start), which loads the shape.
+; bank 1: power on, and the screens before play. The load screen (startup:
+; a mosaic of shapes, broken by blasts of static that grow until the
+; FHORMENTER logo comes through them), the title (the logo, formed, glitches;
+; PRESS START; it unforms on a fire press; from game over it forms in blocks
+; first), and the intro (a black hold). Every bank's reset vector switches to
+; this bank. The screens have their own frame loop, timed like the game's;
+; when the intro runs out it sets up a new game and its overscan jumps to the
+; game bank (game_start), which loads the shape.
 
     DEF_LBL CleanStart
             CLEAN_START
             lda #80
             sta player_x
+            sta title_seed                  ; the static's LFSR (not 0)
             lda #GM_STARTUP
             jsr screen_set_mode
 
@@ -58,8 +62,13 @@ screen_frame
 
             lda game_mode
             cmp #GM_TITLE
-            bne ._screen_vblank_wait_start
+            bne ._screen_load_update
             jsr title_update
+._screen_load_update
+            lda game_mode
+            cmp #GM_STARTUP
+            bne ._screen_vblank_wait_start
+            jsr load_update
 ._screen_vblank_wait_start
 
             ldx #0
@@ -70,8 +79,8 @@ screen_frame
             stx VBLANK
 
             ldy game_mode                   ; 3  6
-            lda SCREEN_COLOR-GM_STARTUP,y   ; 4 10  the plain screen's colour, before
-            sta COLUBK                      ; 3 13  pixel 0 (the others' is black)
+            lda #BLACK                      ; 2  8  every screen's background, before
+            sta COLUBK                      ; 3 11  pixel 0
             cpy #GM_TITLE
             bne ._screen_not_title
             jmp title_kernel
@@ -80,7 +89,7 @@ screen_frame
             bne ._screen_plain
             jmp load_kernel
 ._screen_plain
-            ; the screen: a colour per mode (the intro's)
+            ; the intro: a black hold
             ldy #SCREEN_LINES
 ._screen_loop
             sta WSYNC
@@ -89,7 +98,7 @@ screen_frame
             sty COLUBK
 
             ; overscan, on the game's timer: startup times out to the title,
-            ; the intro to the game
+            ; the intro to the game (screen_timeout)
 screen_overscan
             lda #36
             sta TIM64T
@@ -101,13 +110,7 @@ screen_overscan
             beq ._screen_overscan_wait
             dec mode_timer
             bne ._screen_overscan_wait
-            lda game_mode
-            cmp #GM_INTRO
-            bne ._screen_to_title
-            JMP_LBL game_start              ; loads the shape, finishes this overscan
-._screen_to_title
-            lda #GM_TITLE
-            jsr screen_set_mode
+            jmp screen_timeout
 ._screen_overscan_wait
             lda INTIM
             bne ._screen_overscan_wait
@@ -520,21 +523,126 @@ title_kernel
 
 ; per screen mode, from GM_STARTUP
 SCREEN_TIMER
-    byte MODE_FRAMES, 0, MODE_FRAMES
-SCREEN_COLOR ; placeholders: only the intro's draws (the load screen and the
-    byte BLACK, BLACK, DARK_WATER+4 ; title have kernels of their own)
+    byte LOAD_FRAMES, 0, MODE_FRAMES
 
     include "_title.asm"
 
 ;-----------------------------------------------------------------------
 ; the load screen (GM_STARTUP): a mosaic of shapes from the library
 ; (_load.asm, from scripts/shapes.py --emit-load), a cell a playfield pixel,
-; LOAD_CELL_LINES lines, each cell row its colour. SCREEN_LINES lines in
-; all, from the line VBLANK turns off; then the overscan
+; LOAD_CELL_LINES lines, each cell row its colour. Blasts of static break
+; it: at the end of each LOAD_WINDOW frames, for BLAST_LEN of them, cell
+; rows turn to noise at random, longer and denser blasts toward the end.
+; Then LOAD_LOGO_FRAMES of static (static_kernel) with the FHORMENTER logo
+; coming through it, line by line, where the title draws it; the title
+; takes over formed, on black. SCREEN_LINES lines in all, from the line
+; VBLANK turns off; then the overscan
 LOAD_TOP_LINES = (SCREEN_LINES - LOAD_ENTRIES * LOAD_CELL_LINES) / 2
 LOAD_BOTTOM_LINES = SCREEN_LINES - LOAD_ENTRIES * LOAD_CELL_LINES - LOAD_TOP_LINES
+LOAD_WINDOW = 32         ; frames: a blast ends each window
+LOAD_WINDOWS = 5
+LOAD_LOGO_FRAMES = 48    ; the static with the logo in it
+LOAD_FRAMES = LOAD_WINDOWS * LOAD_WINDOW + LOAD_LOGO_FRAMES
+LOAD_NOISE_PAGE = >BANK_RORG ; the noise: this bank's code, from its first 4 pages
+; the static kernel's lines, as the title's: lines 1 to TITLE_TOP_LINES,
+; the logo's TITLE_LINES, then the rest
+STATIC_BOTTOM_LINES = SCREEN_LINES - TITLE_TOP_LINES - TITLE_LINES - 1
+
+; RAM, the load screen's only (the title's, after: it sets its own up)
+load_rows    = title_mask       ; per cell row (or logo line): bit 7, noise
+load_noise_l = title_mask + 38  ; (2) the left half's noise: a pointer into ROM
+load_noise_r = title_mask + 40  ; (2) the right's
+load_tmp     = title_mask + 42
+    IF load_rows + LOAD_ENTRIES > load_noise_l || load_rows + TITLE_LINES > load_noise_l
+        ECHO "load_rows runs into the noise pointers"
+        ERR
+    ENDIF
+    IF load_tmp > stream_hmbl
+        ECHO "the load screen's RAM runs past the screens' borrowed RAM"
+        ERR
+    ENDIF
+
+; per window, from the last (the one before the logo): its blast's frames,
+; and its noise cut (a row is noise when a random byte is >= it)
+BLAST_LEN
+    byte 24, 12, 7, 3, 0
+BLAST_CUT
+    byte 24, 96, 150, 200, 255
+
+; vblank, on the load screen: the noise pointers, and which rows (or logo
+; lines) are noise this frame. (jsr: title_random's the second level)
+load_update
+            jsr title_random                ; the noise: two places in the
+            sta load_noise_l                ; bank's code, its first pages
+            jsr title_random
+            sta load_noise_r
+            and #3
+            ora #LOAD_NOISE_PAGE
+            sta load_noise_l + 1
+            eor #2
+            sta load_noise_r + 1
+            lda mode_timer
+            sec
+            sbc #LOAD_LOGO_FRAMES + 1
+            bcc ._load_logo
+            ; the mosaic: A = frames left before the logo's
+            tay
+            and #LOAD_WINDOW - 1
+            sta load_tmp                    ; frames left in this window
+            tya
+            lsr
+            lsr
+            lsr
+            lsr
+            lsr
+            tay                             ; Y = the window, 0 the last
+            ldx #LOAD_ENTRIES - 1
+            lda load_tmp
+            cmp BLAST_LEN,y
+            bcc ._load_blast
+            lda #0                          ; no blast: all mosaic
+._load_clear
+            sta load_rows,x
+            dex
+            bpl ._load_clear
+            rts
+._load_blast
+            lda BLAST_CUT,y
+            bne ._load_cut                  ; (always)
+._load_logo
+            ; the logo through the static. (The rumble starts here, on the
+            ; first of these frames, mode_timer = LOAD_LOGO_FRAMES: a low
+            ; note under the logo. No audio driver yet: trigger it from here
+            ; when bank 7 has one.) A logo line shows more often each
+            ; frame, then all of them
+            lda #LOAD_LOGO_FRAMES
+            sec
+            sbc mode_timer                  ; 0 to LOAD_LOGO_FRAMES - 1
+            asl
+            sta load_tmp
+            asl
+            adc load_tmp                    ; * 6
+            ldx #TITLE_LINES - 1
+            bcc ._load_cut
+            lda #0                          ; past 255: the whole logo
+            beq ._load_clear                ; (always)
+._load_cut
+            sta load_tmp
+._load_row
+            jsr title_random
+            cmp load_tmp                    ; C: noise
+            ror                             ; into bit 7
+            sta load_rows,x
+            dex
+            bpl ._load_row
+            rts
 
 load_kernel
+            lda mode_timer
+            cmp #LOAD_LOGO_FRAMES + 1
+            bcs ._load_mosaic
+            jmp static_kernel
+._load_mosaic
             lda #0
             sta COLUBK
             sta CTRLPF                      ; no reflect: the halves are their own
@@ -556,26 +664,48 @@ load_kernel
             ldx #LOAD_CELL_LINES
 ._load_line                                 ; left PF0, PF1, PF2 by 22, 28, 38;
             sta WSYNC                       ; right PF0 28-49, PF1 39-54, PF2 49-65
-            lda LOAD_COLOR,y                ; 4  4
-            sta COLUPF                      ; 3  7
-            lda LOAD_PF0L,y                 ; 4 11
-            sta PF0                         ; 3 14
-            lda LOAD_PF1L,y                 ; 4 18
-            sta PF1                         ; 3 21
-            lda LOAD_PF2L,y                 ; 4 25
-            sta PF2                         ; 3 28
-            lda LOAD_PF0R,y                 ; 4 32
-            sta PF0                         ; 3 35
-            lda LOAD_PF1R,y                 ; 4 39
-            sta PF1                         ; 3 42
-            lda LOAD_PF2R,y                 ; 4 46
-            SLEEP 4                         ; 4 50
-            sta PF2                         ; 3 53
-            dex                             ; 2 55
-            bne ._load_line                 ; 3 58
-            iny                             ; 2 59
-            cpy #LOAD_ENTRIES               ; 2 61
-            bne ._load_cell                 ; 3 64
+            lda load_rows,y                 ; 4  4
+            bmi ._load_noise                ; 2  6
+            lda LOAD_COLOR,y                ; 4 10
+            sta COLUPF                      ; 3 13
+            lda LOAD_PF0L,y                 ; 4 17
+            sta PF0                         ; 3 20
+            lda LOAD_PF1L,y                 ; 4 24
+            sta PF1                         ; 3 27
+            lda LOAD_PF2L,y                 ; 4 31
+            sta PF2                         ; 3 34
+            lda LOAD_PF0R,y                 ; 4 38
+            sta PF0                         ; 3 41
+            lda LOAD_PF1R,y                 ; 4 45
+            sta PF1                         ; 3 48
+            lda LOAD_PF2R,y                 ; 4 52
+            sta PF2                         ; 3 55
+            dex                             ; 2 57
+            bne ._load_line                 ; 3 60  (+1 across a page)
+._load_next_row
+            iny                             ; 2 61  (noise: 60, 61 across a page)
+            cpy #LOAD_ENTRIES               ; 2 63
+            bne ._load_cell                 ; 3 66: ldx 68, sta WSYNC 71 (noise: 70, +2 across pages)
+            jmp ._load_bottom_start
+            ; a noise row: two bytes of the bank's code, xor'd, for pixels
+            ; and colour; the left pointer a byte on each line
+._load_noise                                ; 3  7  (+1 across a page)
+            inc load_noise_l                ; 5 12
+            lda (load_noise_l),y            ; 6 18  (worst: across a page)
+            eor (load_noise_r),y            ; 6 24
+            sta COLUPF                      ; 3 27
+            sta PF0                         ; 3 30
+            sta PF1                         ; 3 33
+            eor frame                       ; 3 36
+            sta PF2                         ; 3 39
+            sta PF0                         ; 3 42
+            adc load_noise_r                ; 3 45
+            sta PF1                         ; 3 48
+            sta PF2                         ; 3 51
+            dex                             ; 2 53
+            bne ._load_line                 ; 3 56  (+1 across a page)
+            beq ._load_next_row             ; 3 58  (+1 across a page)
+._load_bottom_start
             ldx #LOAD_BOTTOM_LINES
 ._load_bottom
             sta WSYNC
@@ -586,6 +716,103 @@ load_kernel
             dex
             bne ._load_bottom
             jmp screen_overscan
+
+; a line of static: Y = the line, its noise from the pointers
+        MAC STATIC_LINE
+            lda (load_noise_l),y            ; 6  6  (worst: across a page)
+            eor (load_noise_r),y            ; 6 12
+            sta COLUPF                      ; 3 15
+            sta PF0                         ; 3 18
+            sta PF1                         ; 3 21
+            eor frame                       ; 3 24
+            sta PF2                         ; 3 27
+            sta PF0                         ; 3 30
+            adc load_noise_r                ; 3 33
+            sta PF1                         ; 3 36
+            sta PF2                         ; 3 39
+        ENDM
+
+; the logo through the static: static, then the logo's lines (each the
+; logo's, or static: load_rows), then static. Lines as the title's: its
+; logo on the same lines
+static_kernel
+            lda #0
+            sta COLUBK
+            sta CTRLPF
+            sta GRP0
+            sta GRP1
+            sta ENAM0
+            sta ENAM1
+            sta ENABL
+            ldy #TITLE_TOP_LINES
+._static_top
+            sta WSYNC
+            STATIC_LINE                     ;39 39
+            dey                             ; 2 41
+            bne ._static_top                ; 3 44
+            ldy #TITLE_LINES - 1            ; Y = line, as the title's
+._static_logo
+            sta WSYNC
+            lda load_rows,y                 ; 4  4
+            bmi ._static_noise              ; 2  6
+            lda #TITLE_COLOR                ; 2  8
+            sta COLUPF                      ; 3 11
+            lda TITLE_LINE_PF0L,y           ; 4 15
+            sta PF0                         ; 3 18  by 22
+            lda TITLE_LINE_PF1L,y           ; 4 22
+            sta PF1                         ; 3 25  by 28
+            lda TITLE_LINE_PF2L,y           ; 4 29
+            sta PF2                         ; 3 32  by 38
+            lda TITLE_LINE_PF0R,y           ; 4 36
+            sta PF0                         ; 3 39  28-49
+            lda TITLE_LINE_PF1R,y           ; 4 43
+            sta PF1                         ; 3 46  39-54
+            lda TITLE_LINE_PF2R,y           ; 4 50
+            sta PF2                         ; 3 53  49-65
+            dey                             ; 2 55
+            bpl ._static_logo               ; 3 58  (+1 across a page)
+            bmi ._static_bottom_start       ; 3 (always)
+._static_noise                              ; 3  7  (+1 across a page)
+            STATIC_LINE                     ;39 46
+            dey                             ; 2 48
+            bpl ._static_logo               ; 3 51
+._static_bottom_start
+            ldy #STATIC_BOTTOM_LINES
+._static_bottom
+            sta WSYNC
+            STATIC_LINE                     ;39 39
+            dey                             ; 2 41
+            bne ._static_bottom             ; 3 44
+            sta WSYNC
+            lda #0
+            sta PF0
+            sta PF1
+            sta PF2
+            jmp screen_overscan
+
+; a screen mode ran out (overscan, timer running): the load screen to the
+; title, the intro to the game
+screen_timeout
+            lda game_mode
+            cmp #GM_INTRO
+            beq ._timeout_new_game
+            ; the logo came through the static: the title, formed, on black
+            lda #GM_TITLE
+            jsr screen_set_mode
+            lda #TITLE_STEPS - 1
+            sta title_step
+            jmp ._screen_overscan_wait
+._timeout_new_game
+            ; a new game: score 0 (each digit * 5), a full tank, the board
+            ; in its place, the first shape
+            lda #0
+            sta level_counter
+            ldx #tank_dry - board_x
+._timeout_clear
+            sta board_x,x                   ; board_x, board_y, score, tank_dry
+            dex
+            bpl ._timeout_clear
+            JMP_LBL game_start              ; loads the shape, finishes this overscan
 
     include "_load.asm"
 
