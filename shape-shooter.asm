@@ -207,23 +207,22 @@ grid_gfx_2 ds NUM_COLUMNS
 grid_gfx_3 ds NUM_COLUMNS
 grid_gfx_4 ds NUM_COLUMNS
 
-; the title screen (bank 1) borrows grid_gfx: the game's load_gfx rebuilds it
-; before play
-title_step    = grid_gfx     ; logo form step, 0 (black) to TITLE_STEPS - 1
-title_tick    = grid_gfx + 1 ; frames into this step
-title_unform  = grid_gfx + 2 ; 0: forming or formed, else fire was pressed: unforming
-title_base    = grid_gfx + 3 ; title_step * TITLE_ROWS: the step's first table index
-title_sp      = grid_gfx + 4 ; the stack pointer, while the kernel's php writes ENAMx
-title_m0      = grid_gfx + 5 ; table index of the row M0's glitch shows on ($ff none)
-title_m1      = grid_gfx + 6 ; and M1's
-title_g0      = grid_gfx + 7 ; (2) GLITCH_GFX pointer for P0
-title_g1      = grid_gfx + 9 ; (2) and P1
-title_seed    = grid_gfx + 11
-title_x       = grid_gfx + 12 ; (4) P0, P1, M0, M1 x
-press_line    = grid_gfx + 16 ; PRESS START kernel line
-press_tmp     = grid_gfx + 17
-title_m0_row  = grid_gfx + 18 ; M0's glitch row, 0 (bottom) to TITLE_ROWS - 1, $ff none
-title_m1_row  = grid_gfx + 19 ; and M1's
+; the title screen (bank 1) borrows the board's RAM: play reloads it all
+; (load_shape, refill_grid, load_gfx; draw_line_copy every frame) first
+title_mask    = target_row  ; (TITLE_MASK_BYTES) the logo's masks, L then R: from
+                            ; target_row through stream_hmbl (all reset or
+                            ; recomputed before play reads them)
+TITLE_GAPS    = 8           ; the mask's gaps
+title_step    = grid_draw_line     ; logo form step, 0 (black) to TITLE_STEPS - 1
+title_tick    = grid_draw_line + 1 ; frames into this step
+title_unform  = grid_draw_line + 2 ; 0: forming or formed, else fire was pressed: unforming
+title_base    = grid_draw_line + 3 ; title_step * TITLE_ROWS: the step's first table index
+title_seed    = grid_draw_line + 4
+press_line    = grid_draw_line + 5 ; PRESS START kernel line
+press_tmp     = grid_draw_line + 6 ; (and title_update's scratch)
+gap_line      = grid_draw_line + 7 ; (TITLE_GAPS) its line (kernel Y), bit 7: drifting up
+gap_life      = gap_line + TITLE_GAPS ; (TITLE_GAPS) ticks left << 4 | its lane
+title_lane    = gap_life + TITLE_GAPS ; the lane the next gap opens in (in turn)
 
 board_mirror  ds 1 ; bit 7 set: kernel is drawn mirrored left-right
 board_pos     ds 5 ; resp_obj x per board object
@@ -234,6 +233,10 @@ board_ctrlpf  ds 1 ; the board's CTRLPF (the ball's width): vblank and the
 stream_hmbl   ds 1 ; HMBL for the stream's first row: a drip's DRIP_ALIGN, else 0
 
 CODE_RAM = .
+    IF title_mask + TITLE_MASK_BYTES > stream_hmbl + 1
+        ECHO "title_mask runs past the board's vars"
+        ERR
+    ENDIF
 
     ORG CODE_RAM
 

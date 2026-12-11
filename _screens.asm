@@ -116,27 +116,19 @@ screen_set_mode
             sta mode_timer
             cpx #GM_TITLE
             bne ._set_mode_done
-            ; the title starts black and forms
+            ; the title starts black and forms; the gaps closed
             lda #0
             sta title_step
             sta title_tick
             sta title_unform
+            sta title_lane
+            ldx #TITLE_GAPS - 1
+._set_mode_gaps
+            sta gap_life,x
+            dex
+            bpl ._set_mode_gaps
             lda #$a5
             sta title_seed
-            lda #20
-            sta title_x
-            lda #100
-            sta title_x + 1
-            lda #60
-            sta title_x + 2
-            lda #140
-            sta title_x + 3
-            lda #$ff
-            sta title_m0_row
-            sta title_m1_row
-            lda #>GLITCH_GFX
-            sta title_g0 + 1
-            sta title_g1 + 1
 ._set_mode_done
             rts
 
@@ -144,6 +136,8 @@ screen_set_mode
 ; title
 
 TITLE_COLOR       = ENERGY_COLOR
+TITLE_GAP_AGE     = 4  ; frames a gap's tick (15 ticks a life): powers of 2
+TITLE_GAP_DRIFT   = 8  ; frames a gap takes to drift a line
 TITLE_FORM_FRAMES = 3  ; frames a form step shows
 TITLE_UNFORM_FRAMES = 2
 TITLE_TOP_LINES   = 56 ; blank lines above the logo
@@ -153,8 +147,7 @@ PRESS_X           = 56 ; PRESS START's first pixel (48 wide: centred)
 ; an HMOVE line, PRESS START, its clear line, bottom
 TITLE_BOTTOM_LINES = SCREEN_LINES - TITLE_TOP_LINES - TITLE_LINES - 1 - TITLE_GAP_LINES - 3 - PRESS_LINES - 1
 
-; vblank, on the title: the form step and the glitches; positions the four
-; glitch objects (5 lines)
+; vblank, on the title: the form step and the gaps in the logo's mask
 title_update
             ; form, hold, or unform
             inc title_tick
@@ -183,85 +176,136 @@ title_update
             lda #0
             sta title_tick
 ._title_base
-            lda title_step                  ; base = step * 10
-            asl
-            asl
-            adc title_step
-            asl
+            ldx title_step
+            lda TITLE_BASE,x
             sta title_base
 
-            ; glitches: every 4 frames one of the four objects jumps somewhere
-            ; new; the players also drift a pixel a frame
-            lda frame
-            and #3
-            bne ._title_drift
-            jsr title_random
-            cmp #160
-            bcc ._title_x
-            sbc #96                         ; 64-159
-._title_x
-            tay
-            lda frame
-            lsr
-            lsr
-            and #3
-            tax
-            sty title_x,x
-            jsr title_random
-            cpx #2
-            bcs ._title_missile
-            and #$3f                        ; a player: a new run of glitch lines
-            cpx #1
-            beq ._title_g1
-            sta title_g0
-            bpl ._title_drift               ; (always: $3f or less)
-._title_g1
-            sta title_g1
-            bpl ._title_drift               ; (always)
-._title_missile
-            and #$8f                        ; a missile: a row, or none (bit 7)
-            cmp #TITLE_ROWS
-            bcc ._title_m_row
+            ; the masks: all on, then each gap clears its lane's bit on its
+            ; line (two lines in mid life: it opens and closes). A closed gap
+            ; opens 1 time in 8, in the next lane; an open one ages a tick
+            ; every TITLE_GAP_AGE frames and drifts a line every
+            ; TITLE_GAP_DRIFT, turning at its lane's ends
             lda #$ff
-._title_m_row
-            sta title_m0_row - 2,x
-._title_drift
-            inc title_x
-            lda title_x
-            cmp #160
-            bcc ._title_drift_1
-            lda #0
-            sta title_x
-._title_drift_1
-            dec title_x + 1
-            lda title_x + 1
-            cmp #160
-            bcc ._title_m_rows
-            lda #159
-            sta title_x + 1
-
-            ; the missiles' rows as table indexes for this step
-._title_m_rows
-            ldx #1
-._title_m_index
-            lda title_m0_row,x
-            bmi ._title_m_none
+            ldx #TITLE_MASK_BYTES - 1
+._title_mask_clear
+            sta title_mask,x
+            dex
+            bpl ._title_mask_clear
+            ldx #TITLE_GAPS - 1
+._title_gap_each
+            lda gap_life,x
+            cmp #$10
+            bcs ._title_gap_open
+            jsr title_random                ; closed: open now and then
+            and #7
+            bne ._title_gap_skip
+            ldy title_lane                  ; the lanes in turn
+            iny
+            cpy #TITLE_LANES
+            bcc ._title_gap_lane
+            ldy #0
+._title_gap_lane
+            sty title_lane                  ; Y = the lane
+            tya
+            ora #$f0                        ; 15 ticks
+            sta gap_life,x
+            jsr title_random                ; a line in it: (random ^ frame) mod
+            eor frame                       ; its span, from its lowest
+            and #31
+            sec
+._title_gap_mod
+            sbc TITLE_LANE_SPAN,y
+            bcs ._title_gap_mod
+            adc TITLE_LANE_SPAN,y
             clc
-            adc title_base
-._title_m_none
-            sta title_m0,x
+            adc TITLE_LANE_LO,y
+            sta gap_line,x
+            lda frame                       ; and a way
+            eor title_seed
+            and #4
+            beq ._title_gap_down
+            lda gap_line,x
+            ora #$80
+            sta gap_line,x
+._title_gap_down
+            jmp ._title_gap_draw
+._title_gap_skip
+            jmp ._title_gap_next
+._title_gap_open
+            txa                             ; the gaps take turns
+            eor frame
+            sta press_tmp
+            and #TITLE_GAP_AGE - 1
+            bne ._title_gap_age_done
+            lda gap_life,x                  ; a tick older
+            sec
+            sbc #$10
+            sta gap_life,x
+._title_gap_age_done
+            lda press_tmp
+            and #TITLE_GAP_DRIFT - 1
+            bne ._title_gap_draw
+            lda gap_life,x
+            and #$0f
+            tay                             ; Y = the lane
+            lda gap_line,x                  ; a line on, turning at its ends
+            bmi ._title_gap_up
+            cmp TITLE_LANE_LO,y
+            beq ._title_gap_turn
+            bcc ._title_gap_turn
+            dec gap_line,x
+            jmp ._title_gap_draw
+._title_gap_up
+            and #$7f
+            cmp TITLE_LANE_HI,y
+            bcs ._title_gap_turn
+            inc gap_line,x
+            jmp ._title_gap_draw
+._title_gap_turn
+            lda gap_line,x
+            eor #$80
+            sta gap_line,x
+._title_gap_draw
+            lda gap_life,x
+            cmp #$10
+            bcc ._title_gap_next            ; closed
+            and #$0f
+            tay                             ; Y = the lane
+            lda TITLE_LANE_CLEAR,y
+            sta press_tmp
+            lda gap_line,x
+            and #$7f
+            sta press_line                  ; the line
+            lda gap_life,x                  ; mid life, below the lane's top:
+            cmp #$40                        ; the line above too
+            bcc ._title_gap_one
+            cmp #$c0
+            bcs ._title_gap_one
+            lda press_line
+            cmp TITLE_LANE_HI,y
+            bcs ._title_gap_one
+            lda TITLE_LANE_OFF,y
+            clc
+            adc press_line
+            tay
+            lda title_mask + 1,y
+            and press_tmp
+            sta title_mask + 1,y
+            jmp ._title_gap_clear
+._title_gap_one
+            lda TITLE_LANE_OFF,y
+            clc
+            adc press_line
+            tay
+._title_gap_clear
+            lda title_mask,y
+            and press_tmp
+            sta title_mask,y
+._title_gap_next
             dex
-            bpl ._title_m_index
-
-            ; position P0, P1, M0, M1
-            ldx #3
-._title_position
-            lda title_x,x
-            jsr screen_resp
-            dex
-            bpl ._title_position
-            sta WSYNC
-            sta HMOVE
+            bmi ._title_gaps_done
+            jmp ._title_gap_each
+._title_gaps_done
             rts
 
 ; the title's LFSR: A = next value
@@ -292,14 +336,36 @@ screen_resp
             sta RESP0,x             ;4  23
             rts
 
+; one band of the logo: lines until Y = {1}, then the next band's index
+        MAC TITLE_BAND
+.line
+            sta WSYNC
+            lda TITLE_PF0L,x                ;4  4
+            sta PF0                         ;3  7  by 22
+            lda TITLE_PF1L,x                ;4 11
+            sta PF1                         ;3 14  by 28
+            lda TITLE_PF2L,x                ;4 18
+            sta PF2                         ;3 21  by 38
+            lda TITLE_PF0R,x                ;4 25
+            SLEEP 4                         ;4 29
+            sta PF0                         ;3 32  28-49
+            lda TITLE_PF1R,x                ;4 36
+            SLEEP 4                         ;4 40
+            sta PF1                         ;3 43  39-54
+            lda TITLE_PF2R,x                ;4 47
+            sta PF2                         ;3 50  49-65
+            dey                             ;2 52
+            cpy #{1}                        ;2 54
+            bne .line                       ;3 57
+            dex                             ;2 56
+        ENDM
+
 ; the title: SCREEN_LINES lines, from the line vblank ends on
 title_kernel
             lda #0
             sta COLUBK
-            sta COLUP0                      ; the glitches are black: cut into the logo
+            sta COLUP0
             sta COLUP1
-            sta NUSIZ0                      ; one copy, missiles 1 clock
-            sta NUSIZ1
             sta VDELP0
             sta VDELP1
             sta CTRLPF                      ; no reflect; players over the playfield
@@ -308,6 +374,8 @@ title_kernel
             sta ENAM0
             sta ENAM1
             sta HMCLR
+            sta NUSIZ0
+            sta NUSIZ1
             lda #TITLE_COLOR
             sta COLUPF
 
@@ -316,107 +384,59 @@ title_kernel
             sta WSYNC
             dex
             bne ._title_top
-            ; the last top line: set up. php writes ENAM1 then ENAM0 (the
-            ; status register's Z, bit 1, from cpx: on on the glitch's row)
-            tsx
-            stx title_sp
-            ldx #ENAM1
-            txs
+            ; the last top line: set up. Formed: a line at a time, with the
+            ; gaps; forming or unforming: the step's bands, whole
+            ldy #TITLE_LINES - 1            ; Y = line
+            lda title_unform
+            bne ._title_bands
+            lda title_step
+            cmp #TITLE_STEPS - 1
+            bne ._title_bands
+            jmp ._title_formed
+._title_bands
             lda title_base
             clc
             adc #TITLE_ROWS - 1
-            tax                             ; X = the top row's table index
-            ldy #TITLE_LINES - 1            ; Y = line, for the glitch players
+            tax                             ; X = the top band's table index
 
-            ; a row: 4 lines, unrolled. Left PF0, PF1, PF2 by 22, 28, 38;
-            ; right PF0 28-49, PF1 39-54, PF2 49-65. A player write lands
-            ; mid line: the pixel's left part shows a line late (it's a glitch)
-._title_row
+            ; a band: its lines, from the band's table index (X). Left PF0,
+            ; PF1, PF2 by 22, 28, 38; right PF0 28-49, PF1 39-54, PF2 49-65
+            TITLE_BAND TITLE_BAND_END_0
+            TITLE_BAND TITLE_BAND_END_1
+            TITLE_BAND TITLE_BAND_END_2
+            TITLE_BAND TITLE_BAND_END_3
+            TITLE_BAND TITLE_BAND_END_4
+            TITLE_BAND TITLE_BAND_END_5
+            jmp ._title_rows_done
+
+            ; the formed logo: every byte and'ed with its line's mask. Five
+            ; and'ed writes would put the right PF1 past 54, so each line
+            ; ends by masking the next line's left PF0, written on cycle 3
+._title_formed
+            lda TITLE_LINE_PF0L,y
+            and title_mask + TITLE_MASK_RIGHT,y
+._title_line
             sta WSYNC
-            ; line A: M1's row?
-            lda TITLE_PF0L,x                ;4  4
-            sta PF0                         ;3  7
-            lda TITLE_PF1L,x                ;4 11
-            sta PF1                         ;3 14
-            lda TITLE_PF2L,x                ;4 18
-            sta PF2                         ;3 21
-            lda (title_g0),y                ;5 26
-            sta GRP0                        ;3 29
-            lda TITLE_PF0R,x                ;4 33
-            sta PF0                         ;3 36
-            lda TITLE_PF1R,x                ;4 40
-            sta PF1                         ;3 43
-            lda (title_g1),y                ;5 48
-            sta GRP1                        ;3 51
-            lda TITLE_PF2R,x                ;4 55
-            sta PF2                         ;3 58
-            dey                             ;2 60
-            cpx title_m1                    ;3 63
-            php                             ;3 66  ENAM1
-            sta WSYNC
-            ; line B: M0's row?
-            lda TITLE_PF0L,x                ;4  4
-            sta PF0                         ;3  7
-            lda TITLE_PF1L,x                ;4 11
-            sta PF1                         ;3 14
-            lda TITLE_PF2L,x                ;4 18
-            sta PF2                         ;3 21
-            lda (title_g0),y                ;5 26
-            sta GRP0                        ;3 29
-            lda TITLE_PF0R,x                ;4 33
-            sta PF0                         ;3 36
-            lda TITLE_PF1R,x                ;4 40
-            sta PF1                         ;3 43
-            lda (title_g1),y                ;5 48
-            sta GRP1                        ;3 51
-            lda TITLE_PF2R,x                ;4 55
-            sta PF2                         ;3 58
-            dey                             ;2 60
-            cpx title_m0                    ;3 63
-            php                             ;3 66  ENAM0
-            sta WSYNC
-            ; line C: the stack back to ENAM1
-            lda TITLE_PF0L,x                ;4  4
-            sta PF0                         ;3  7
-            lda TITLE_PF1L,x                ;4 11
-            sta PF1                         ;3 14
-            lda TITLE_PF2L,x                ;4 18
-            sta PF2                         ;3 21
-            lda (title_g0),y                ;5 26
-            sta GRP0                        ;3 29
-            lda TITLE_PF0R,x                ;4 33
-            sta PF0                         ;3 36
-            lda TITLE_PF1R,x                ;4 40
-            sta PF1                         ;3 43
-            lda (title_g1),y                ;5 48
-            sta GRP1                        ;3 51
-            lda TITLE_PF2R,x                ;4 55
-            sta PF2                         ;3 58
-            dey                             ;2 60
-            pla                             ;4 64
-            pla                             ;4 68
-            sta WSYNC
-            ; line D: next row
-            lda TITLE_PF0L,x                ;4  4
-            sta PF0                         ;3  7
-            lda TITLE_PF1L,x                ;4 11
-            sta PF1                         ;3 14
-            lda TITLE_PF2L,x                ;4 18
-            sta PF2                         ;3 21
-            lda (title_g0),y                ;5 26
-            sta GRP0                        ;3 29
-            lda TITLE_PF0R,x                ;4 33
-            sta PF0                         ;3 36
-            lda TITLE_PF1R,x                ;4 40
-            sta PF1                         ;3 43
-            lda (title_g1),y                ;5 48
-            sta GRP1                        ;3 51
-            lda TITLE_PF2R,x                ;4 55
-            sta PF2                         ;3 58
-            dex                             ;2 60
-            dey                             ;2 62
-            bmi ._title_rows_done           ;2 64
-            jmp ._title_row                 ;3 67
+            sta PF0                         ;3  3  left PF0 by 22
+            lda TITLE_LINE_PF1L,y           ;4  7
+            and title_mask,y                ;4 11
+            sta PF1                         ;3 14  by 28
+            lda TITLE_LINE_PF2L,y           ;4 18
+            and title_mask,y                ;4 22
+            sta PF2                         ;3 25  by 38
+            lda TITLE_LINE_PF0R,y           ;4 29
+            and title_mask,y                ;4 33
+            sta PF0                         ;3 36  28-49
+            lda TITLE_LINE_PF1R,y           ;4 40
+            and title_mask + TITLE_MASK_RIGHT,y ;4 44
+            sta PF1                         ;3 47  39-54
+            lda TITLE_LINE_PF2R,y           ;4 51
+            and title_mask + TITLE_MASK_RIGHT,y ;4 55
+            sta PF2                         ;3 58  49-65
+            lda TITLE_LINE_PF0L - 1,y       ;4 62  the next line's left PF0
+            and title_mask + TITLE_MASK_RIGHT - 1,y ;4 66
+            dey                             ;2 68
+            bpl ._title_line                ;3 71
 ._title_rows_done
             sta WSYNC
             lda #0                          ;   clear before the left PF0 (22)
@@ -425,10 +445,6 @@ title_kernel
             sta PF2
             sta GRP0
             sta GRP1
-            sta ENAM0
-            sta ENAM1
-            ldx title_sp
-            txs
 
             ldx #TITLE_GAP_LINES
 ._title_gap
