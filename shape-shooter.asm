@@ -946,7 +946,7 @@ draw_return
             sta NUSIZ1                      ; 3 31
             lda tank_dry                    ; 3 34  the tank: lines dry from the top
             sta hm_vars                     ; 3 37  (hm_vars: the kernels are done with them)
-            lda #IMAGE_BORDER               ; 2 39  the top border row
+            lda #0                          ; 2 39  the top border row
             sta image_grp1                  ; 3 42
             lda #NUM_COLUMNS * IMAGE_CELL_LINES ; 2 44  the dots: (x * 6 + y - frame) & 4
             sec                             ; 2 46  for row x, 5 to 0
@@ -977,16 +977,20 @@ draw_return
             and beam_fire                   ; 3 19
             sta ENABL                       ; 3 22  the beam from pixel 40: cycle 36
             lda image_grp1                  ; 3 25
-            sta GRP1                        ; 3 28  image from pixel 128: cycle 65
-            dec hm_vars                     ; 5 33  the tank: negative once wet
-            lda hm_vars                     ; 3 36
-            asl                             ; 2 38
-            lda #0                          ; 2 40
-            sbc #0                          ; 2 42  $ff dry, 0 wet
-            and #IMAGE_DRY ^ ENERGY_COLOR   ; 2 44
-            eor #ENERGY_COLOR               ; 2 46
-            sta COLUP1                      ; 3 49
-            SLEEP 10                        ;10 59
+            dec hm_vars                     ; 5 30  the tank: negative once wet
+            bit hm_vars                     ; 3 33
+            bpl ._positive_image            ; 2 35
+            eor #IMAGE_BORDER               ; 2 37
+            sta GRP1                        ; 3 40  image from pixel 128: cycle 65
+            lda #ENERGY_COLOR               ; 2 42
+            bne ._positive_image_done       ; 3 45 always true
+._positive_image
+            sta GRP1                        ; 3 39
+            lda #IMAGE_DRY                  ; 2 41
+            SLEEP 4                         ; 4 45
+._positive_image_done 
+            sta COLUP1                      ; 3 48
+            SLEEP 11                        ;11 59
             lda #SIDEBAR_COLOR              ; 2 61
             sta COLUBK                      ; 3 64
             dey                             ; 2 66
@@ -1010,11 +1014,10 @@ draw_return
             bmi ._image_done                ; 2 36
             lda target_shape,x              ; 4 40  the shape's blocks are bits 7-3:
             lsr                             ; 2 42  the image's 6-2, inside its border
-            eor #IMAGE_BORDER               ; 2 44
-            sta image_grp1                  ; 3 47
-            ldy #IMAGE_CELL_LINES           ; 2 49
-            dec hm_vars                     ; 5 54  (this line keeps the line above's colour)
-            SLEEP 5                         ; 5 59
+            sta image_grp1                  ; 3 45
+            ldy #IMAGE_CELL_LINES           ; 2 47
+            dec hm_vars                     ; 5 52  (this line keeps the line above's colour)
+            SLEEP 7                         ; 7 59
             lda #SIDEBAR_COLOR              ; 2 61
             sta COLUBK                      ; 3 64
             jmp ._image_line                ; 3 67
