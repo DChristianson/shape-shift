@@ -7,5 +7,54 @@
     DEF_LBL logic_tick
             txa
             pha                             ; the bank to come back to
-            ; (the rules go here)
+            jsr tank_tick                   ; (_anim_exit.asm: no jsr in it)
             JMP_LBL audio_tick
+
+;-----------------------------------------------------------------------
+; board transitions: a transition the game bank's kernels draw (GM_FAR):
+; from the dispatcher (far_vblank) after the game bank's input, run its
+; step (ANIM_STEP, a line per transition) and go back for the rest of the
+; game bank's vblank. A step may jsr once (the stack: this jsr, and its)
+    DEF_LBL anim_vblank
+            jsr anim_step
+            lda player_input                ; no beam in a transition: as if fire
+            ora #$80                        ; were up (play takes a held fire as
+            sta player_input                ; a fresh press: it charges the same)
+            JMP_LBL board_vblank
+anim_step
+            ldx game_mode
+            lda ANIM_STEP_HI-GM_FAR,x
+            pha
+            lda ANIM_STEP_LO-GM_FAR,x
+            pha
+anim_none
+            rts
+
+ANIM_STEP_LO
+    byte <(anim_none - 1)           ; GM_ENTER
+    byte <(anim_none - 1)           ; GM_INSTRUCT
+    byte <(anim_none - 1)           ; GM_BOSS
+    byte <(anim_none - 1)           ; GM_GAMEOVER
+    byte <(anim_enter_cols - 1)     ; GM_ENTER_COLS
+    byte <(anim_enter_rows - 1)     ; GM_ENTER_ROWS
+    byte <(anim_none - 1)           ; GM_WIN_COLLAPSE
+    byte <(anim_win_erase - 1)      ; GM_WIN_ERASE
+    byte <(anim_fail_shake - 1)     ; GM_FAIL_SHAKE
+    byte <(anim_fail_rows - 1)      ; GM_FAIL_ROWS
+    byte <(anim_fail_cols - 1)      ; GM_FAIL_COLS
+ANIM_STEP_HI
+    byte >(anim_none - 1)           ; GM_ENTER
+    byte >(anim_none - 1)           ; GM_INSTRUCT
+    byte >(anim_none - 1)           ; GM_BOSS
+    byte >(anim_none - 1)           ; GM_GAMEOVER
+    byte >(anim_enter_cols - 1)     ; GM_ENTER_COLS
+    byte >(anim_enter_rows - 1)     ; GM_ENTER_ROWS
+    byte >(anim_none - 1)           ; GM_WIN_COLLAPSE
+    byte >(anim_win_erase - 1)      ; GM_WIN_ERASE
+    byte >(anim_fail_shake - 1)     ; GM_FAIL_SHAKE
+    byte >(anim_fail_rows - 1)      ; GM_FAIL_ROWS
+    byte >(anim_fail_cols - 1)      ; GM_FAIL_COLS
+    IF ANIM_STEP_HI - ANIM_STEP_LO != GM_LAST - GM_FAR + 1
+        ECHO "ANIM_STEP: a line per transition, GM_FAR to GM_LAST"
+        ERR
+    ENDIF
