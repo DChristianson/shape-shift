@@ -3,7 +3,7 @@
 ; transition that draws its own screen, as the entrance does (_enter.asm):
 ; the game bank runs the frame up to its input and the dispatcher jumps
 ; here (text_vblank) for the rest of vblank, which waits out the timer and
-; draws the band's lines blank, three lines of text (text_kernel) and the
+; draws three lines of text (text_kernel) and the
 ; chrome (CHROME_TAIL), ending at the game bank's far_footer.
 ;
 ; level_counter: the shift in its high nibble, the shape in the shift in
@@ -203,8 +203,7 @@ text_boss_name
 ; A = x, X = object (0 P0, 1 P1, 2 M0, 3 M1, 4 BL): as the game's resp_obj
     CHROME_RESP text_resp
 
-; the end of vblank: wait out the timer, then the score band's lines
-; (SCORE_LINES), blank (as the entrance's), then the screen at cycle 35 of
+; the end of vblank: wait out the timer, then the screen at cycle 35 of
 ; its first line
 text_vblank_end
             ldx #0
@@ -213,22 +212,8 @@ text_vblank_end
             bmi ._text_vblank_wait
             sta WSYNC
             stx VBLANK                      ; 3
-            ldx #SCORE_LINES                ; 2  5
-._text_band_line                            ;       (COLUPF black from vblank)
-            SLEEP 32                        ;32 37
-            lda #SIDEBAR_COLOR              ; 2 39
-            sta COLUPF                      ; 3 42
-            sta WSYNC
-            lda #0                          ; 2  2
-            sta COLUPF                      ; 3  5  black: the left copy
-            dex                             ; 2  7
-            bne ._text_band_line            ; 3 10 (9: then the kernel's first line)
-            SLEEP 23                        ;23 32
+            SLEEP 29                        ;29 32
             jmp text_kernel                 ; 3 35
-    IF (._text_band_line & $ff00) != ((. - 1) & $ff00)
-        ECHO "text_vblank_end: the band's loop crosses a page"
-        ERR
-    ENDIF
 
 ; TEXT_TAIL row: the rest of a text line (or the setup line before one),
 ; from cycle 35 or more: the sidebar, then the next line's first two bytes

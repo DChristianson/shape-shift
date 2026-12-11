@@ -14,7 +14,7 @@
 ; Each draws its own screen, as the text screens do (_text.asm): the game
 ; bank runs the frame up to its input and the dispatcher jumps here
 ; (pour_vblank) for the rest of vblank, which waits out the timer and
-; draws the band's lines blank, then one of two kernels to the track
+; then one of two kernels to the track
 ; (CHROME_TRACK) and the game bank's far_footer:
 ;
 ; - kernel A (the sinking, and GM_FORM): the board's lines empty, then the
@@ -263,9 +263,8 @@ pour_edge
 ; A = x, X = object (0 P0, 1 P1, 2 M0, 3 M1, 4 BL): as the game's resp_obj
     CHROME_RESP pour_resp
 
-; the end of vblank: wait out the timer, then the score band's lines
-; (SCORE_LINES), blank, then a kernel at cycle 35-36 of its first line
-; (as the text screens' text_vblank_end)
+; the end of vblank: wait out the timer, then a kernel at cycle 35-36 of
+; its first line (as the text screens' text_vblank_end)
 pour_vblank_end
             ldx #0
 ._pour_vblank_wait
@@ -273,26 +272,12 @@ pour_vblank_end
             bmi ._pour_vblank_wait
             sta WSYNC
             stx VBLANK                      ; 3
-            ldx #SCORE_LINES                ; 2  5
-._pour_band_line                            ;       (COLUPF black from vblank)
-            SLEEP 32                        ;32 37
-            lda #SIDEBAR_COLOR              ; 2 39
-            sta COLUPF                      ; 3 42
-            sta WSYNC
-            lda #0                          ; 2  2
-            sta COLUPF                      ; 3  5  black: the left copy
-            dex                             ; 2  7
-            bne ._pour_band_line            ; 3 10 (9: then the kernel's first line)
-            SLEEP 18                        ;18 27
+            SLEEP 24                        ;24 27
             lda pour_kernel_b               ; 3 30
-            beq ._pour_band_a               ; 2 32 (3 33)
+            beq ._pour_kernel_a               ; 2 32 (3 33)
             jmp pour_kernel_b_line_36       ; 3 35
-._pour_band_a
+._pour_kernel_a
             jmp pour_kernel_a               ; 3 36
-    IF (._pour_band_line & $ff00) != ((. - 1) & $ff00)
-        ECHO "pour_vblank_end: the band's loop crosses a page"
-        ERR
-    ENDIF
 
 ; kernel A, from the first line after vblank (36), cycle 36: the board's
 ; lines, empty but for the sidebar, to line 175; then the chrome
