@@ -286,8 +286,8 @@ FAR_FRAMES
     byte 255                        ; GM_INSTRUCT
     byte 180                        ; GM_BOSS
     byte 240                        ; GM_GAMEOVER
-    byte 90                         ; GM_ENTER_COLS
-    byte 90                         ; GM_ENTER_ROWS
+    byte ENTER_ANIM_FRAMES          ; GM_ENTER_COLS
+    byte ENTER_ANIM_FRAMES          ; GM_ENTER_ROWS
     byte 90                         ; GM_WIN_COLLAPSE
     byte 90                         ; GM_WIN_ERASE
     byte 90                         ; GM_FAIL_SHAKE
