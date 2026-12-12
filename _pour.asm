@@ -428,10 +428,14 @@ pour_kernel_b_line_36
             sta GRP1                        ; 3 35-37
             lda #POUR_DROP_COLOR            ; 2 39
             sta COLUP1                      ; 3 42
-            lda #SIDEBAR_COLOR              ; 2 44
-            sta COLUPF                      ; 3 47
-            dey                             ; 2 49
-            bne ._pour_b_line               ; 3 52
+            lda #TANK_COLOR                 ; 2 44  the tank's lines (Y <= IMAGE_LINES):
+            cpy #IMAGE_LINES + 1            ; 2 46  its background; above its top,
+            bcc ._pour_b_side               ; 2 48  black (3 49)
+            lda #SIDEBAR_COLOR              ; 2 50
+._pour_b_side
+            sta COLUPF                      ; 3 52-53
+            dey                             ; 2 55
+            bne ._pour_b_line               ; 3 58
             jmp pour_track
 ._pour_b_wave
             lda (pour_wptr),y               ; 6 22  (5, + 1 for a page cross)
@@ -439,7 +443,7 @@ pour_kernel_b_line_36
             lda #ENERGY_COLOR               ; 2 27
             sta COLUP1                      ; 3 30
             SLEEP 4                         ; 4 34
-            lda #SIDEBAR_COLOR              ; 2 36
+            lda #TANK_COLOR                 ; 2 36
             sta COLUPF                      ; 3 39
             dey                             ; 2 41
             bne ._pour_b_line               ; 3 44
@@ -450,7 +454,7 @@ pour_kernel_b_line_36
             lda #ENERGY_COLOR               ; 2 18
             sta COLUP1                      ; 3 21
             SLEEP 12                        ;12 33
-            lda #SIDEBAR_COLOR              ; 2 35
+            lda #TANK_COLOR                 ; 2 35
             sta COLUPF                      ; 3 38
             dey                             ; 2 40
             bne ._pour_b_line               ; 3 43

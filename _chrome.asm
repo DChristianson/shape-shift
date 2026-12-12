@@ -89,7 +89,7 @@
             sta NUSIZ0                      ; 3  8  the ship
             lda #7                          ; 2 10
             sta NUSIZ1                      ; 3 13  the image: quad width
-            lda #SIDEBAR_COLOR              ; 2 15
+            lda #TANK_COLOR                 ; 2 15
             sta COLUPF                      ; 3 18  (score mode: not drawn yet)
             SLEEP 14                        ;14 32
             sta HMCLR                       ; 3 35
@@ -132,7 +132,7 @@
             SLEEP 4                         ; 4 45
 .img_color
             sta COLUP1                      ; 3 48 (36) before the image: cycle 65
-            lda #SIDEBAR_COLOR              ; 2 50
+            lda #TANK_COLOR                 ; 2 50
             sta COLUPF                      ; 3 53 (41)
             dey
             bne .img_line

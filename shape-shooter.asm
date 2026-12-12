@@ -42,7 +42,7 @@ WHITE = $0f
 BLACK = 0
 BROWN = $F1
 ENERGY_HUE = $B0 ; refhraktor's power teal
-SIDEBAR_COLOR = $A4 ; the sidebar: slate
+SIDEBAR_COLOR = BLACK ; the sidebar above the tank: drawn black (the tank's own: TANK_COLOR)
 SCANLINES = 262
 #else
 ; PAL Colors
@@ -63,7 +63,7 @@ WHITE = $0E
 BLACK = 0
 BROWN = $21
 ENERGY_HUE = $50
-SIDEBAR_COLOR = $94
+SIDEBAR_COLOR = BLACK
 SCANLINES = 262
 #endif
 
@@ -82,7 +82,9 @@ IMAGE_X = 128 ; the target image (P1, quad width): its 7 lit columns, 128-155
 IMAGE_BORDER = $fe ; the image's border cells: its 7 columns
 IMAGE_CELL_LINES = 6 ; lines per image row
 IMAGE_LINES = 6 * IMAGE_CELL_LINES ; the image: the top border, then the 5 rows
-IMAGE_DRY = $04       ; the image's square above the tank's waterline (teal below)
+IMAGE_DRY = $08       ; the image's shape above the tank's waterline (teal below)
+TANK_COLOR = $02      ; the tank's background, from its top: the rail's darkest grey
+PLAYER_START_X = CENTER_X - PLAYER_CENTER ; the ship under the board's middle column
 
 ; the shifts: level_counter is the shift (high nibble, 0 to NUM_SHIFTS - 1)
 ; and the position in it (low nibble): SHIFT_SHAPES shapes from 0, then
@@ -951,8 +953,12 @@ jx_game_player_move_lr
             sta power_pf,x
             dex
             bpl ._power_right_loop
-            lda power_pf+3                  ; pixels 31-39 dark: the rail runs 4-30,
-            and #$fe                        ; to the image's edge
+            lda power_pf+3                  ; pixels 32-39 dark: the rail runs 4-30;
+            and #$fe                        ; pixel 31, between it and the tank,
+            sta power_pf+3                  ; is the fluid's join: lit with the
+            and #$02                        ; rail's right end (pixel 30)
+            lsr
+            ora power_pf+3
             sta power_pf+3
             lda #0
             sta power_pf+4
@@ -1138,7 +1144,7 @@ draw_return
 ._positive_image_done 
             sta COLUP1                      ; 3 48
             SLEEP 11                        ;11 59
-            lda #SIDEBAR_COLOR              ; 2 61
+            lda #TANK_COLOR                 ; 2 61
             sta COLUBK                      ; 3 64
             dey                             ; 2 66
             cpy #1                          ; 2 68
@@ -1165,7 +1171,7 @@ draw_return
             ldy #IMAGE_CELL_LINES           ; 2 47
             dec hm_vars                     ; 5 52  (this line keeps the line above's colour)
             SLEEP 7                         ; 7 59
-            lda #SIDEBAR_COLOR              ; 2 61
+            lda #TANK_COLOR                 ; 2 61
             sta COLUBK                      ; 3 64
             jmp ._image_line                ; 3 67
 ._image_done                                ;   37
@@ -1184,7 +1190,7 @@ draw_return
             tay                             ; 2 50  Y = frame * 8 + line
             ldx #0                          ; 2 52  X = the line
             SLEEP 7                         ; 7 59
-            lda #SIDEBAR_COLOR              ; 2 61
+            lda #TANK_COLOR                 ; 2 61
             sta COLUBK                      ; 3 64
             sta WSYNC                       ; the track's setup line
             stx COLUBK                      ; 3  3
@@ -1298,7 +1304,14 @@ _track_power_loop                           ;       lines 7-8: the power rail
             lda #$ff                        ; 2 24
             sta PF1                         ; 3 27
             sta PF2                         ; 3 30
-            sta WSYNC                       ;       the line after
+            ldx #0                          ;       the last line: return power across
+            lda power_level                 ;       the screen while the rail is lit,
+            beq ._track_return              ;       in its colour (a turn's flash too)
+            ora rail_hue
+            tax
+._track_return
+            sta WSYNC                       ;       the line after (228, the last)
+            stx COLUBK                      ; 3  3
             lda #0
             sta GRP0
             sta GRP1
@@ -1310,6 +1323,8 @@ _track_power_loop                           ;       lines 7-8: the power rail
             ldx #3
 _footer_loop
             sta WSYNC
+            lda #0                          ; (the last line's return power: off)
+            sta COLUBK
             dex
             bpl _footer_loop
 
