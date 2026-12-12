@@ -7,10 +7,14 @@
 ; win and fail holds the board eases back to its place, for the exits.
 ;
 ; The rotated kernels clamp the offset while the board turns (x -25 to 13,
-; y -3 to 4 or so), so a turn the engine starts is always one the board
-; fits: the quarter spins as the sway crosses the middle, the full spin
-; while the bob waits at it, the patrol's on its middle row at its walls.
-; A turn the player starts far off centre still jumps, as before.
+; y -3 to 4 or so), so every turn starts near the middle and the pattern
+; holds still (move_t too) until it ends. The engine's own: the quarter
+; spins as the sway crosses the middle, the full spin while the bob waits
+; at it, the patrol's on its middle row at its walls. The player's
+; (turn_req, from bank 0's stick handler): taken only within TURN_RANGE_X
+; and TURN_RANGE_Y of the middle, for TANK_TURN_LINES of the tank, with a
+; white flash of the power rail; refused outside, with a red one. A press
+; mid turn is dropped. Out of range the board is drawn dimmer (BOARD_DIM).
 ;
 ; The curves: _move_data.asm (scripts/move.py).
 ; No jsr in here: logic_tick's caller has the stack (move_tick is jsr'd).
@@ -24,19 +28,33 @@ MOVE_FSPIN  = 5             ; bob, then a full turn at the middle, then still
 MOVE_PATROL = 6             ; back and forth, a row a wall, turning at the middle row's
 MOVE_WANDER = 7             ; straight drifts that bounce, x and y at 2:3
 
-; the sway's quarter turns: each starts half a turn before the middle
-QSPIN_CW_AT = 256 - SHAPE_ROT_MAX / 2       ; going right
-QSPIN_CCW_AT = 128 - SHAPE_ROT_MAX / 2      ; going left
-; the full spin: from FSPIN_AT, a quarter turn whenever the last has ended,
-; until FSPIN_END (four turns fit: 4 * 21 frames)
+; the sway's quarter turns: each as it crosses the middle (the sway holds
+; while the board turns)
+QSPIN_CW_AT = 255                           ; going right
+QSPIN_CCW_AT = 127                          ; going left
+; the full spin: four quarter turns from FSPIN_AT (move_t holds during
+; each, so one a step), then still
 FSPIN_AT = 128
-FSPIN_END = 192
+FSPIN_END = FSPIN_AT + 4
+
+; the player's turns: taken within this of the middle (inside the rotated
+; kernels' window), for this much of the tank
+TURN_RANGE_X = 12           ; pixels either side
+TURN_RANGE_Y = 3            ; lines either side
+TANK_TURN_LINES = 2
+TURN_FLASH_LEVEL = $0e      ; the rail's flash: full, at this luminance
+TURN_OK_HUE = $00           ;   white, a turn taken
+TURN_NO_HUE = RED & $f0     ;   red, refused
+BOARD_DIM = WHITE - 6       ; the board out of turning range
 
 move_tick
             lda game_mode
             beq ._move_play
             ldx #0
             stx move_t                      ; out of play: the next starts at 0
+            stx turn_req                    ; (a press the frame play ended)
+            ldy #ENERGY_HUE
+            sty rail_hue
             cmp #GM_FAIL + 1
             bcs ._move_done                 ; a transition has the offset
 ;; the win and fail holds: x 2 pixels a frame, y a line, back to 0
@@ -66,8 +84,53 @@ move_tick
 ._move_done
             rts
 
-;; play: the shape's pattern at move_t
+;; play: the player's turn, if pressed: taken in range (white flash),
+;; refused out of it (red), dropped mid turn. In range: the board as drawn
+;; (move_tint's colour, from where it was last frame)
 ._move_play
+            ldx turn_req
+            beq ._move_rail
+            lda #0
+            sta turn_req
+            lda shape_rot
+            ora shape_rot_dir
+            bne ._move_rail                 ; mid turn
+            ldy #TURN_NO_HUE
+            lda board_color
+            cmp #WHITE
+            bne ._move_flash                ; out of range
+            stx shape_rot_dir
+            lda tank_dry
+            clc
+            adc #TANK_TURN_LINES
+            cmp #IMAGE_LINES
+            bcc ._move_turn_tank
+            lda #IMAGE_LINES
+._move_turn_tank
+            sta tank_dry
+            ldy #TURN_OK_HUE
+._move_flash
+            sty rail_hue                    ; the whole rail lit, to fade as
+            lda #TURN_FLASH_LEVEL           ; the beam's does
+            sta power_level
+            lda #POWER_PIXELS
+            sta power_head
+._move_rail
+            lda power_level                 ; the energy's hue again once the
+            beq ._move_rail_hue             ; flash has faded, or the beam fires
+            bit player_input
+            bmi ._move_hold                 ; fire up
+._move_rail_hue
+            lda #ENERGY_HUE
+            sta rail_hue
+;; the pattern holds while the board turns
+._move_hold
+            lda shape_rot
+            ora shape_rot_dir
+            beq ._move_pattern
+            rts
+;; the shape's pattern at move_t
+._move_pattern
             lda level_counter               ; (until the shift table: by shape)
             and #7
             tax
@@ -193,6 +256,28 @@ move_tick
             bne ._move_turn_busy
             stx shape_rot_dir
 ._move_turn_busy
+            rts
+
+;; in play, after move_tick: the board dimmer out of the player's turning
+;; range (the board's colour in play: test_game no longer sets it)
+move_tint
+            lda game_mode
+            bne ._move_tint_done
+            ldy #BOARD_DIM
+            lda board_x
+            clc
+            adc #TURN_RANGE_X
+            cmp #TURN_RANGE_X * 2 + 1
+            bcs ._move_far
+            lda board_y
+            clc
+            adc #TURN_RANGE_Y
+            cmp #TURN_RANGE_Y * 2 + 1
+            bcs ._move_far
+            ldy #WHITE
+._move_far
+            sty board_color
+._move_tint_done
             rts
 
 ; the pattern by shape (level_counter mod 8), until the shift table

@@ -9,6 +9,7 @@
             txa
             pha                             ; the bank to come back to
             jsr move_tick                   ; (_move.asm: no jsr in it)
+            jsr move_tint                   ;   (the board where move_tick left it)
             jsr tank_tick                   ; (_anim_exit.asm: no jsr in it)
             JMP_LBL audio_tick
 
