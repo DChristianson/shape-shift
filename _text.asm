@@ -185,20 +185,21 @@ TEXT_GAP_3 = 175 - 36 - TEXT_GAP_0 - TEXT_GAP_1 - TEXT_GAP_2 - 3 * (1 + TEXT_LIN
             sta txt_line_col + 2
             jmp text_vblank_end
 
-; A = the shift's boss's line (shifts past the last: from the first again)
+; A = the shift's boss's line (its name: the shift table's)
 text_boss_name
             lda level_counter
             lsr
             lsr
             lsr
             lsr
-            cmp #TEXT_BOSSES
-            bcc ._text_boss_index
-            sbc #TEXT_BOSSES
-._text_boss_index
             tay
-            lda TEXT_BOSS,y
+            ldx SHIFT_NAME,y
+            lda TEXT_BOSS,x
             rts
+
+; the shift table's column this bank reads (shape-shooter.asm)
+SHIFT_NAME
+    SHIFT_COLUMN SHIFT_COL_NAME
 
 ; A = x, X = object (0 P0, 1 P1, 2 M0, 3 M1, 4 BL): as the game's resp_obj
     CHROME_RESP text_resp

@@ -6,7 +6,7 @@
 ;   (a row every POUR_SINK_FRAMES), then fresh pixels pour down the sidebar
 ;   from its top into the tank. Where they hit the surface it ripples (two
 ;   lines of waves), and while they hit it the tank fills a line every
-;   POUR_FILL_MASK + 1 frames, to POUR_GAIN_LINES or full (after a boss:
+;   POUR_FILL_MASK + 1 frames, to the shift's gain (SHIFT_GAIN) or full (after a boss:
 ;   a line a frame, to full, for the next shift). It
 ;   ends with NEXT_SHAPE: the next shape loads, and next_board_mode sends a
 ;   load from here to GM_FORM.
@@ -59,12 +59,12 @@ POUR_SINK_FRAMES = 8        ; a row: the target is gone after 5 rows' worth
 POUR_B_AT = POUR_SINK_FRAMES * NUM_COLUMNS ; kernel B from here
 POUR_START = POUR_B_AT      ; the stream's head leaves the top
 POUR_FILL_MASK = 3          ; a line every 4 frames the stream hits
-POUR_STOP = POUR_START + (POUR_GAIN_LINES + 3) * (POUR_FILL_MASK + 1) ; its tail leaves the top
+POUR_STOP = POUR_START + (POUR_GAIN_MAX + 3) * (POUR_FILL_MASK + 1) ; its tail leaves the top
 POUR_FRAMES = POUR_STOP + POUR_B_LINES / POUR_SPEED + 2 ; the tail is past the bottom
 ; the stream is on the surface for about POUR_STOP - POUR_START frames,
 ; less the climb of the surface as it fills: the gain must fit in that
-    IF (POUR_GAIN_LINES + 1) * (POUR_FILL_MASK + 1) + POUR_GAIN_LINES / POUR_SPEED + 2 > POUR_STOP - POUR_START
-        ECHO "POUR_STOP: the stream must last long enough to pour POUR_GAIN_LINES"
+    IF (POUR_GAIN_MAX + 1) * (POUR_FILL_MASK + 1) + POUR_GAIN_MAX / POUR_SPEED + 2 > POUR_STOP - POUR_START
+        ECHO "POUR_STOP: the stream must last long enough to pour POUR_GAIN_MAX"
         ERR
     ENDIF
 
@@ -175,10 +175,16 @@ pour_stream
             cmp #SHIFT_SHAPES               ; frame, for the next shift
             bcs ._pour_fill
             lda frame                       ; else a line every few frames,
-            and #POUR_FILL_MASK             ; to POUR_GAIN_LINES
+            and #POUR_FILL_MASK             ; to the shift's gain
             bne ._pour_dry
+            lda level_counter
+            lsr
+            lsr
+            lsr
+            lsr
+            tax
             lda pour_filled
-            cmp #POUR_GAIN_LINES
+            cmp SHIFT_GAIN,x
             bcs ._pour_dry                  ; poured its gain
 ._pour_fill
             lda tank_dry
@@ -388,5 +394,9 @@ pour_track
     ; the tables the kernels index: each in one page
     IN_ONE_PAGE 32 + 8 + 3
     SHIP_TABLES POUR_SHIP_GFX, POUR_SHIP_COLOR, POUR_RAIL_COLOR
+
+; the shift table's column this bank reads (shape-shooter.asm)
+SHIFT_GAIN
+    SHIFT_COLUMN SHIFT_COL_GAIN
 
     include "_pour_data.asm"

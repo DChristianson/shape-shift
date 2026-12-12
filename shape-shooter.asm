@@ -93,12 +93,82 @@ IMAGE_DRY = $04       ; the image's square above the tank's waterline (teal belo
 SHIFT_SHAPES = 8
 NUM_SHIFTS = 10
 
+; the movement engine's patterns (move_tick, bank 6)
+MOVE_NONE   = 0       ; still
+MOVE_SWAY   = 1       ; side to side
+MOVE_BOB    = 2       ; up and down, twice as fast
+MOVE_EIGHT  = 3       ; both: a figure eight
+MOVE_QSPIN  = 4       ; sway, a quarter turn each time it crosses the middle
+MOVE_FSPIN  = 5       ; bob, then a full turn at the middle, then still
+MOVE_PATROL = 6       ; back and forth, a row a wall, turning at the middle row's
+MOVE_WANDER = 7       ; straight drifts that bounce, x and y at 2:3
+
 ; the power economy: the tank (tank_dry) is the shift's power. Shots and
-; turns drain it, a match's pour puts some back (capped at full), and play
-; ends when it runs dry. In image lines, of IMAGE_LINES:
-TANK_SHOT_LINES = 1   ; a block shot (tank_tick)
-TANK_TURN_LINES = 1   ; a turn the player makes (move_tick)
-POUR_GAIN_LINES = 12  ; a match's pour (pour_stream)
+; turns drain it, a match's pour puts some back (capped at full; a boss's
+; fills it), and play ends when it runs dry. Its costs and gain are the
+; shift table's, in image lines (of IMAGE_LINES); the pour's stream lasts
+; long enough for POUR_GAIN_MAX.
+POUR_GAIN_MAX = 14
+
+; the shift table: a row a shift, everything that sets a shift apart but
+; its shapes (load_shape takes those from its tier). Each bank builds the
+; columns it reads (SHIFT_COLUMN SHIFT_COL_*, a byte a shift), so a shift
+; is tuned here alone.
+;   {1} its shapes' movement, {2} its boss's (MOVE_*)
+;   {3} the tank lines a block shot costs (tank_tick), {4} a turn
+;       (move_tick), {5} a match's pour puts back (pour_stream)
+;   {6} its boss's name (TEXT_BOSS, _text_data.asm)
+; The shapes are still for the first two shifts; from the third they move
+; as the boss two shifts before them did. Every boss moves.
+SHIFT_COL_MOVE = 0
+SHIFT_COL_BOSS_MOVE = 1
+SHIFT_COL_SHOT = 2
+SHIFT_COL_TURN = 3
+SHIFT_COL_GAIN = 4
+SHIFT_COL_NAME = 5
+  MAC SHIFT_ROW
+    IF SHIFT_COL == SHIFT_COL_MOVE
+    byte {1}
+    ENDIF
+    IF SHIFT_COL == SHIFT_COL_BOSS_MOVE
+    byte {2}
+    ENDIF
+    IF SHIFT_COL == SHIFT_COL_SHOT
+    byte {3}
+    ENDIF
+    IF SHIFT_COL == SHIFT_COL_TURN
+    byte {4}
+    ENDIF
+    IF SHIFT_COL == SHIFT_COL_GAIN
+      IF {5} > POUR_GAIN_MAX
+        ECHO "the shift table: a pour's gain is POUR_GAIN_MAX at most"
+        ERR
+      ENDIF
+    byte {5}
+    ENDIF
+    IF SHIFT_COL == SHIFT_COL_NAME
+    byte {6}
+    ENDIF
+  ENDM
+  MAC SHIFT_COLUMN ; {1}: SHIFT_COL_*
+SHIFT_COL SET {1}
+.shift_column
+    ;         shapes       boss         shot turn gain name
+    SHIFT_ROW MOVE_NONE,   MOVE_BOB,    1,   1,   14,  0   ; 0 FHLANGE
+    SHIFT_ROW MOVE_NONE,   MOVE_SWAY,   1,   1,   14,  1   ; 1 KOG
+    SHIFT_ROW MOVE_BOB,    MOVE_EIGHT,  1,   1,   13,  2   ; 2 FHERRULE
+    SHIFT_ROW MOVE_SWAY,   MOVE_QSPIN,  1,   1,   13,  3   ; 3 KLINKER
+    SHIFT_ROW MOVE_EIGHT,  MOVE_FSPIN,  1,   1,   12,  4   ; 4 BAFHLE
+    SHIFT_ROW MOVE_QSPIN,  MOVE_PATROL, 1,   1,   12,  5   ; 5 MANIFHOLD
+    SHIFT_ROW MOVE_FSPIN,  MOVE_WANDER, 1,   1,   12,  6   ; 6 KRUCIBLE
+    SHIFT_ROW MOVE_PATROL, MOVE_QSPIN,  1,   1,   12,  7   ; 7 FHLYWHEEL
+    SHIFT_ROW MOVE_WANDER, MOVE_PATROL, 1,   1,   12,  8   ; 8 KATALYST
+    SHIFT_ROW MOVE_QSPIN,  MOVE_WANDER, 1,   1,   12,  9   ; 9 FHURNACE
+    IF * - .shift_column != NUM_SHIFTS
+        ECHO "the shift table: a row a shift"
+        ERR
+    ENDIF
+  ENDM
 ; A shot or turn that empties the tank sets tank_dry TANK_DRY_WAIT past
 ; IMAGE_LINES (still drawn all dry): play counts it back down a frame at a
 ; time, so the match test (a turn a frame) answers a final shot that wins
