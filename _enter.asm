@@ -317,9 +317,9 @@ FAR_VBLANK_BANK
     byte pour_vblank_BANK           ; GM_FORM
 FAR_FRAMES
     byte ENTER_FRAMES               ; GM_ENTER
-    byte 150                        ; GM_INSTRUCT: 5 s (half speed: _text.asm)
-    byte 120                        ; GM_BOSS: 4 s
-    byte 180                        ; GM_GAMEOVER: 6 s
+    byte INSTRUCT_FRAMES            ; GM_INSTRUCT: 5 s (half speed: _text.asm)
+    byte BOSS_FRAMES                ; GM_BOSS: 4 s
+    byte GAMEOVER_FRAMES            ; GM_GAMEOVER: 6 s
     byte ENTER_ANIM_FRAMES          ; GM_ENTER_COLS
     byte ENTER_ANIM_FRAMES          ; GM_ENTER_ROWS
     byte COLLAPSE_FRAMES            ; GM_WIN_COLLAPSE

@@ -99,8 +99,9 @@ def turn():
 
 
 def refused():
-    """A turn refused, out of range: a dull bonk."""
-    return note(DIV31, 8, [9, 9, 7, 6, 4, 3, 2, 1])
+    """A turn refused, out of range: a dull bonk, falling a step with each
+    step of the red flash's fade (4 frames each)."""
+    return note(DIV31, 8, [9, 6, 3, 1])
 
 
 def match():
@@ -151,7 +152,7 @@ EFFECTS = [
     ('SFX_SHOT', 1, shot()),
     ('SFX_DRIP', 1, drip()),
     ('SFX_TURN', 1, turn()),
-    ('SFX_REFUSED', 1, refused()),
+    ('SFX_REFUSED', 4, refused()),
     ('SFX_MATCH', 1, match()),
     ('SFX_FAIL', 2, fail()),
     ('SFX_ENTER', 1, enter()),

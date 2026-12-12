@@ -17,7 +17,7 @@ SFX_START = 2 ; 42 frames, 42 table frames at 1 a frame
 SFX_SHOT = 3 ; 14 frames, 14 table frames at 1 a frame
 SFX_DRIP = 4 ; 26 frames, 26 table frames at 1 a frame
 SFX_TURN = 5 ; 20 frames, 20 table frames at 1 a frame
-SFX_REFUSED = 6 ; 8 frames, 8 table frames at 1 a frame
+SFX_REFUSED = 6 ; 16 frames, 4 table frames at 4 a frame
 SFX_MATCH = 7 ; 54 frames, 54 table frames at 1 a frame
 SFX_FAIL = 8 ; 60 frames, 30 table frames at 2 a frame
 SFX_ENTER = 9 ; 24 frames, 24 table frames at 1 a frame
@@ -58,7 +58,7 @@ SFX_TURN_DATA
     byte $68, 6, $68, 6, $68, 6, $68, 6, $68, 7, $68, 7, $68, 8, $58, 9
     byte $48, 10, $38, 12, $28, 14, $18, 16
 SFX_REFUSED_DATA
-    byte $96, 8, $96, 8, $76, 8, $66, 8, $46, 8, $36, 8, $26, 8, $16, 8
+    byte $96, 8, $66, 8, $36, 8, $16, 8
 SFX_MATCH_DATA
     byte $94, 29, $94, 29, $94, 29, $94, 29, $94, 29, $94, 23, $94, 23, $94, 23
     byte $94, 23, $94, 23, $94, 19, $94, 19, $94, 19, $94, 19, $94, 19, $a4, 14
@@ -99,6 +99,6 @@ SFX_LO
 SFX_HI
     byte >SFX_STATIC_DATA, >SFX_RUMBLE_DATA, >SFX_START_DATA, >SFX_SHOT_DATA, >SFX_DRIP_DATA, >SFX_TURN_DATA, >SFX_REFUSED_DATA, >SFX_MATCH_DATA, >SFX_FAIL_DATA, >SFX_ENTER_DATA, >SFX_BOSS_DATA, >SFX_GAMEOVER_DATA
 SFX_LEN
-    byte 24, 60, 42, 14, 26, 20, 8, 54, 30, 24, 60, 48
+    byte 24, 60, 42, 14, 26, 20, 4, 54, 30, 24, 60, 48
 SFX_RATE
-    byte 0, 1, 0, 0, 0, 0, 0, 0, 1, 0, 2, 1
+    byte 0, 1, 0, 0, 0, 0, 2, 0, 1, 0, 2, 1

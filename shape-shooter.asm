@@ -255,6 +255,11 @@ GM_FAIL_COLS = 16 ; exit on a fail: to the centre column, then collapse
 GM_POUR    = 17 ; after a win's exit: the target sinks, the tank refills (bank 4)
 GM_FORM    = 18 ; the next target forms under the surface, then it enters (bank 4)
 GM_LAST    = 18
+; the text screens' timers (half speed: _text.asm), for the dispatcher
+; and the audio
+INSTRUCT_FRAMES = 150 ; 5 s
+BOSS_FRAMES = 120     ; 4 s
+GAMEOVER_FRAMES = 180 ; 6 s
 ; a transition's next mode (FAR_NEXT, bank 3) can also be one of these
 NEXT_SHAPE = $80    ; load the next shape (as a win's hold ends), then it enters
 SAME_SHAPE = $81    ; load this shape again (as a fail's), then it enters

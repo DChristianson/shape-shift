@@ -15,8 +15,7 @@
 ; - channel 1, drones: a level the game's state sets this frame (the
 ;   beam's hum from player_fire...), with no clock of its own but frame.
 ;
-; The sounds are scripts/sfx.py's (task 30); their sources, but for the
-; board holds', are task 31.
+; The sounds are scripts/sfx.py's; their sources, AUDIO_BY_MODE.
 ;
 ; Effect frames are two bytes, (volume << 4 | control), frequency, at a
 ; rate of 1, 2, 4 or 8 frames each, up to 127 of them: _sfx.asm, from
@@ -87,34 +86,240 @@ TICK_RETURN_HI
     byte >(tick_return_0 - 1), >(tick_return_1 - 1)
 
 ;-----------------------------------------------------------------------
-; the effects' sources, in priority order: return X = SFX_* + 1 and A = t
-; (its frames since it began), or X = 0 for silence. No jsr in here (the
-; stack: the calling bank's number, then this call).
+; the effects' sources: return X = SFX_* + 1 and A = t (its frames since it
+; began), or X = 0 for silence. A handler a mode (AUDIO_BY_MODE), jumped to
+; through audio_ptr (free until the effect's table is read: the stack has
+; no room for an rts jump). No jsr in here: the stack.
+;
+; t, by where the mode's clock is counted: the game bank counts mode_timer
+; down before the audio runs (a hold, set in vblank: t = MODE_FRAMES - 1 -
+; mode_timer; a transition, set in that overscan: t = its frames -
+; mode_timer); the screens bank after it (t = its frames - mode_timer);
+; the text screens' timer runs at half speed (t = 2 * (frames - timer)).
 audio_sources
             ldx game_mode
-            cpx #GM_FAIL + 1
-            bcs ._src_none
-            cpx #GM_WIN
-            bcc ._src_none                  ; play (task 31: shots, turns...)
-            lda #MODE_FRAMES - 1            ; a hold: its frames in (overscan
-            sec                             ; has counted its timer down
-            sbc mode_timer                  ; once already: 0 on its first)
-            ldx #SFX_MATCH + 1
-            ldy game_mode
-            cpy #GM_WIN
-            beq ._src_done
-            ldx #SFX_FAIL + 1
-._src_done
-            rts
-._src_none
+            lda AUDIO_BY_MODE_LO,x
+            sta audio_ptr
+            lda AUDIO_BY_MODE_HI,x
+            sta audio_ptr + 1
+            jmp (audio_ptr)
+src_none                                    ; (here: the branches reach it)
             ldx #0
             rts
 
+;; play, in priority: a turn, a turn refused, a charge from nothing (the
+;; beam biting: after each block, or a fresh press), drips falling
+src_play
+            lda shape_rot_dir
+            bne ._src_turn
+            lda rail_hue
+            cmp #TURN_NO_HUE
+            bne ._src_shot
+            lda power_level                 ; the red flash fades: its steps
+            beq ._src_shot
+            eor #$ff                        ; (TURN_FLASH_LEVEL - level) * 2
+            sec
+            adc #TURN_FLASH_LEVEL
+            asl
+            ldx #SFX_REFUSED + 1
+            rts
+._src_shot
+            bit player_input
+            bmi ._src_drip                  ; fire up
+            ldx player_fire
+            beq ._src_drip
+            dex                             ; t = charge - 1
+            txa
+            ldx #SFX_SHOT + 1
+            rts
+._src_drip
+            lda drip_state
+            bmi src_none
+            lda frame                       ; a plink each 32 frames
+            and #31
+            ldx #SFX_DRIP + 1
+            rts
+
+;; a quarter turn: shape_rot 1 to SHAPE_ROT_MAX turning clockwise, back
+;; from it the other way
+._src_turn
+            bmi ._src_turn_ccw
+            lda shape_rot
+            sec
+            sbc #1
+            ldx #SFX_TURN + 1
+            rts
+._src_turn_ccw
+            lda #SHAPE_ROT_MAX
+            sec
+            sbc shape_rot
+            ldx #SFX_TURN + 1
+            rts
+
+;; the win's hold: it turns to the preview's way (win_align: test_rot bit
+;; 7 searching, its low bits the turns left; the timer held), then the
+;; match plays as the hold counts down
+src_win
+            lda shape_rot_dir
+            bne ._src_turn
+            lda test_rot
+            and #$83
+            bne src_none                    ; still aligning
+            lda #MODE_FRAMES - 2            ; (its first frame counted is
+            sec                             ; past the hold's last: one more)
+            sbc mode_timer
+            ldx #SFX_MATCH + 1
+            rts
+
+src_fail
+            lda #MODE_FRAMES - 1
+            sec
+            sbc mode_timer
+            ldx #SFX_FAIL + 1
+            rts
+
+;; the load screen: static in each blast (as load_update draws them),
+;; then the rumble as the logo comes through
+src_startup
+            lda mode_timer
+            sec
+            sbc #LOAD_LOGO_FRAMES + 1
+            bcc ._src_logo
+            tay
+            and #LOAD_WINDOW - 1
+            sta audio_ptr                   ; frames left in this window
+            tya
+            lsr
+            lsr
+            lsr
+            lsr
+            lsr
+            tay                             ; the window, 0 the last
+            lda AUDIO_BLAST_LEN,y
+            sec
+            sbc #1
+            sec
+            sbc audio_ptr                   ; t = BLAST_LEN - 1 - left
+            bcc src_none                    ; not in its blast
+            ldx #SFX_STATIC + 1
+            rts
+._src_logo
+            lda #LOAD_LOGO_FRAMES
+            sec
+            sbc mode_timer
+            ldx #SFX_RUMBLE + 1
+            rts
+
+._src_title_off
+            ldx #0
+            rts
+;; the title: the rumble runs on (title_tick counts from the title's
+;; start and stops at 255), or once fire is pressed and the logo unforms,
+;; the start chime (TITLE_UNFORM_FRAMES a step, from TITLE_STEPS - 2)
+src_title
+            lda title_unform
+            bne ._src_start
+            lda title_tick
+            clc
+            adc #LOAD_LOGO_FRAMES - 1
+            bcs ._src_title_off
+            ldx #SFX_RUMBLE + 1
+            rts
+._src_start
+            lda #TITLE_STEPS - 2
+            sec
+            sbc title_step
+            bcc ._src_title_off
+            asl                             ; TITLE_UNFORM_FRAMES 2
+            clc
+            adc title_tick
+            ldx #SFX_START + 1
+            rts
+;; the intro's black hold: the start chime's end
+src_intro
+            lda #MODE_FRAMES + (TITLE_STEPS - 1) * TITLE_UNFORM_FRAMES
+            sec
+            sbc mode_timer
+            ldx #SFX_START + 1
+            rts
+
+;; a board coming in
+src_enter
+            lda #ENTER_FRAMES
+            .byte $2c                       ; (bit: skip the next lda)
+src_enter_anim
+            lda #ENTER_ANIM_FRAMES
+            sec
+            sbc mode_timer
+            ldx #SFX_ENTER + 1
+            rts
+
+;; the text screens (half speed)
+src_boss
+            lda #BOSS_FRAMES
+            sec
+            sbc mode_timer
+            asl
+            ldx #SFX_BOSS + 1
+            rts
+src_gameover
+            lda #GAMEOVER_FRAMES
+            sec
+            sbc mode_timer
+            asl
+            ldx #SFX_GAMEOVER + 1
+            rts
+
+; by mode (GM_*): its source
+  MAC AUDIO_MODES ; {1}: < or >
+    byte {1}(src_play), {1}(src_win), {1}(src_fail)          ; GM_SHAPE, GM_WIN, GM_FAIL
+    byte {1}(src_startup), {1}(src_title), {1}(src_intro)    ; GM_STARTUP, GM_TITLE, GM_INTRO
+    byte {1}(src_enter), {1}(src_none), {1}(src_boss)        ; GM_ENTER, GM_INSTRUCT, GM_BOSS
+    byte {1}(src_gameover)                                   ; GM_GAMEOVER
+    byte {1}(src_enter_anim), {1}(src_enter_anim)            ; GM_ENTER_COLS, GM_ENTER_ROWS
+    byte {1}(src_none), {1}(src_none)                        ; GM_WIN_COLLAPSE, GM_WIN_ERASE
+    byte {1}(src_none), {1}(src_none), {1}(src_none)         ; the fail exits
+    byte {1}(src_none), {1}(src_none)                        ; GM_POUR, GM_FORM
+  ENDM
+AUDIO_BY_MODE_LO
+    AUDIO_MODES <
+AUDIO_BY_MODE_HI
+    AUDIO_MODES >
+    IF AUDIO_BY_MODE_HI - AUDIO_BY_MODE_LO != GM_LAST + 1
+        ECHO "AUDIO_BY_MODE: a source for every mode, GM_SHAPE to GM_LAST"
+        ERR
+    ENDIF
+    IF GM_SHAPE != 0 || GM_WIN != 1 || GM_FAIL != 2 || GM_STARTUP != 3 || GM_TITLE != 4 || GM_INTRO != 5 || GM_ENTER != 6 || GM_BOSS != 8 || GM_GAMEOVER != 9 || GM_ENTER_COLS != 10 || GM_POUR != 17
+        ECHO "AUDIO_BY_MODE: the modes' order changed"
+        ERR
+    ENDIF
+; the load screen's blasts, by window (as BLAST_LEN, _screens.asm)
+AUDIO_BLAST_LEN
+    BLAST_LENS
+
 ; channel 1: A = volume, X = control, Y = frequency for this frame. No jsr
-; in here. (Task 30 adds the title's rumble and the rest.)
+; in here. In play, the beam's hum as it charges, lower as the charge
+; builds; in the pour, the stream's bubbling while it falls
 audio_drone
             lda game_mode
+            beq ._drone_play
+            cmp #GM_POUR
             bne ._drone_off
+            lda #POUR_FRAMES                ; the pour's frames in: the stream
+            sec                             ; falls from POUR_START until its
+            sbc mode_timer                  ; tail is past the bottom
+            cmp #POUR_START
+            bcc ._drone_off
+            cmp #POUR_STOP + POUR_B_LINES / POUR_SPEED
+            bcs ._drone_off
+            lda frame
+            and #3
+            ora #DRONE_POUR_F
+            tay
+            ldx #DRONE_POUR_C
+            lda #DRONE_POUR_V
+            rts
+._drone_play
             lda player_fire                 ; play: the beam hums as it charges,
             beq ._drone_off                 ; lower as the charge builds
             lsr

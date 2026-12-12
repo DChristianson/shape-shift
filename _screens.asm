@@ -135,7 +135,10 @@ TITLE_BOTTOM_LINES = SCREEN_LINES - TITLE_TOP_LINES - TITLE_LINES - 1 - TITLE_GA
 ; vblank, on the title: the form step and the gaps in the logo's mask
 title_update
             ; form, hold, or unform
-            inc title_tick
+            inc title_tick                  ; (stops at 255: the audio's rumble
+            bne ._title_tick_ok             ; runs on it once)
+            dec title_tick
+._title_tick_ok
             lda title_unform
             bne ._title_unforming
             lda title_tick
@@ -564,8 +567,11 @@ load_tmp     = title_mask + 42
 
 ; per window, from the last (the one before the logo): its blast's frames,
 ; and its noise cut (a row is noise when a random byte is >= it)
-BLAST_LEN
+  MAC BLAST_LENS ; (the audio's static follows them: _audio.asm)
     byte 24, 12, 7, 3, 0
+  ENDM
+BLAST_LEN
+    BLAST_LENS
 BLAST_CUT
     byte 24, 96, 150, 200, 255
 
