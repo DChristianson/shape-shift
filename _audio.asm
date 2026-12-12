@@ -15,13 +15,12 @@
 ; - channel 1, drones: a level the game's state sets this frame (the
 ;   beam's hum from player_fire...), with no clock of its own but frame.
 ;
-; Sounds and their sources are tasks 30 (the data) and 31 (the triggers);
-; this is the driver, with a source for each board hold to try it.
+; The sounds are scripts/sfx.py's (task 30); their sources, but for the
+; board holds', are task 31.
 ;
-; Effect frames: SFX_FRAME volume (0-15), control (AUDC, 0-15),
-; frequency (AUDF, 0-31): two bytes, (volume << 4 | control), frequency.
-; An effect: SFX_BEGIN name, rate (frames a table frame lasts: 1, 2, 4,
-; 8), its frames, then SFX_END name. Its table may be up to 127 frames.
+; Effect frames are two bytes, (volume << 4 | control), frequency, at a
+; rate of 1, 2, 4 or 8 frames each, up to 127 of them: _sfx.asm, from
+; scripts/sfx.py.
 
 audio_ptr = hm_vars + 2         ; (2) the effect's table. hm_vars are the
                                 ; kernels' and vblank's scratch: free in
@@ -97,9 +96,9 @@ audio_sources
             bcs ._src_none
             cpx #GM_WIN
             bcc ._src_none                  ; play (task 31: shots, turns...)
-            lda #MODE_FRAMES                ; a hold: its frames in
-            sec
-            sbc mode_timer
+            lda #MODE_FRAMES - 1            ; a hold: its frames in (overscan
+            sec                             ; has counted its timer down
+            sbc mode_timer                  ; once already: 0 on its first)
             ldx #SFX_MATCH + 1
             ldy game_mode
             cpy #GM_WIN
@@ -120,7 +119,7 @@ audio_drone
             beq ._drone_off                 ; lower as the charge builds
             lsr
             lsr
-            eor #$1f                        ; 31 down to 18
+            eor #DRONE_BEAM_F               ; 31 down to 18
             tay
             ldx #DRONE_BEAM_C
             lda #DRONE_BEAM_V
@@ -130,91 +129,8 @@ audio_drone
             tax
             tay
             rts
-DRONE_BEAM_C = 6                ; pure buzzy tone, low
-DRONE_BEAM_V = 3
 
 ;-----------------------------------------------------------------------
-; the effects
-
-  MAC SFX_FRAME ; volume, control, frequency
-    IF {1} > 15 || {2} > 15 || {3} > 31
-        ECHO "SFX_FRAME: volume and control 0-15, frequency 0-31"
-        ERR
-    ENDIF
-    byte ({1} << 4) | {2}, {3}
-  ENDM
-SFX_COUNT SET 0
-  MAC SFX_BEGIN ; name, rate (1, 2, 4 or 8 frames a table frame)
-{1} = SFX_COUNT
-SFX_COUNT SET SFX_COUNT + 1
-{1}_RATE = {2}
-{1}_DATA
-  ENDM
-  MAC SFX_END ; name
-{1}_LEN = (* - {1}_DATA) / 2
-    IF {1}_LEN > 127
-        ECHO "SFX_END: an effect's table is 127 frames at most"
-        ERR
-    ENDIF
-  ENDM
-
-; a match: a rising arpeggio (placeholder for task 30)
-    SFX_BEGIN SFX_MATCH, 2
-    SFX_FRAME 8, 4, 23
-    SFX_FRAME 8, 4, 23
-    SFX_FRAME 7, 4, 18
-    SFX_FRAME 7, 4, 18
-    SFX_FRAME 7, 4, 15
-    SFX_FRAME 7, 4, 15
-    SFX_FRAME 6, 4, 11
-    SFX_FRAME 6, 4, 11
-    SFX_FRAME 5, 4, 11
-    SFX_FRAME 4, 4, 11
-    SFX_FRAME 3, 4, 11
-    SFX_FRAME 2, 4, 11
-    SFX_FRAME 1, 4, 11
-    SFX_END SFX_MATCH
-
-; a fail: a falling buzz (placeholder for task 30)
-    SFX_BEGIN SFX_FAIL, 2
-    SFX_FRAME 8, 7, 12
-    SFX_FRAME 8, 7, 14
-    SFX_FRAME 8, 7, 16
-    SFX_FRAME 7, 7, 19
-    SFX_FRAME 7, 7, 22
-    SFX_FRAME 6, 7, 25
-    SFX_FRAME 5, 7, 28
-    SFX_FRAME 4, 7, 31
-    SFX_FRAME 3, 7, 31
-    SFX_FRAME 2, 7, 31
-    SFX_FRAME 1, 7, 31
-    SFX_END SFX_FAIL
-
-; by effect: its table, its length (table frames) and its rate (as a shift)
-  MAC SFX_SHIFT ; the rate as a shift
-    IF {1} == 1
-    byte 0
-    ENDIF
-    IF {1} == 2
-    byte 1
-    ENDIF
-    IF {1} == 4
-    byte 2
-    ENDIF
-    IF {1} == 8
-    byte 3
-    ENDIF
-  ENDM
-SFX_LO
-    byte <SFX_MATCH_DATA, <SFX_FAIL_DATA
-SFX_HI
-    byte >SFX_MATCH_DATA, >SFX_FAIL_DATA
-SFX_LEN
-    byte SFX_MATCH_LEN, SFX_FAIL_LEN
-SFX_RATE
-    SFX_SHIFT SFX_MATCH_RATE
-    SFX_SHIFT SFX_FAIL_RATE
-    IF SFX_RATE - SFX_LEN != SFX_COUNT
-        ECHO "SFX_LO, SFX_HI, SFX_LEN, SFX_RATE: a byte for every effect"
-        ERR
-    ENDIF
+; the effects and the drones' settings: scripts/sfx.py, which also writes
+; a preview .wav of each (--wav DIR)
+    include "_sfx.asm"
