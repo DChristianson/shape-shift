@@ -38,6 +38,21 @@ def note(ctrl, freq, vols):
     return [(v, ctrl, freq) for v in vols]
 
 
+def echo(frames, delay, repeats, gain=0.5):
+    """frames, then repeats copies, each delay frames after the last and
+    gain as loud. One channel plays one tone a frame: where a copy overlaps
+    the sound before it, the louder frame wins."""
+    out = list(frames) + [(0, 0, 0)] * (delay * repeats)
+    for r in range(1, repeats + 1):
+        g = gain ** r
+        for i, (v, c, f) in enumerate(frames):
+            k = i + delay * r
+            e = round(v * g)
+            if e > out[k][0]:
+                out[k] = (e, c, f)
+    return out
+
+
 def static():
     """Blasts of static over the load screen: noise, its pitch and level
     jumping a frame at a time, with drop-outs."""
@@ -60,8 +75,9 @@ def rumble():
 
 
 def start():
-    """PRESS START taken: a bright step up."""
-    return note(PURE, 29, [10, 10, 9, 9, 8, 8]) + note(PURE, 14, fade(14, 10, 1))
+    """PRESS START taken: a bright step up, echoing twice."""
+    chime = note(PURE, 29, [10, 10, 9, 9, 8, 8]) + note(PURE, 14, fade(8, 10, 2))
+    return echo(chime, len(chime), 2)
 
 
 def shot():
@@ -70,8 +86,8 @@ def shot():
 
 
 def drip():
-    """A drip landing: a short high plink."""
-    return note(PURE, 6, [8, 6, 4]) + note(PURE, 7, [2, 1])
+    """A drip landing: a short high plink, echoing three times."""
+    return echo(note(PURE, 6, [8, 6, 4]) + note(PURE, 7, [2, 1]), 7, 3)
 
 
 def turn():
@@ -88,9 +104,11 @@ def refused():
 
 
 def match():
-    """A match: C, E, G, C up an octave, the last ringing out."""
-    return (note(PURE, 29, [9] * 5) + note(PURE, 23, [9] * 5) +
-            note(PURE, 19, [9] * 5) + note(PURE, 14, fade(24, 10, 1)))
+    """A match: C, E, G, C up an octave, then the whole of it echoing
+    back, quieter."""
+    arp = (note(PURE, 29, [9] * 5) + note(PURE, 23, [9] * 5) +
+           note(PURE, 19, [9] * 5) + note(PURE, 14, fade(12, 10, 2)))
+    return echo(arp, len(arp), 1)
 
 
 def fail():

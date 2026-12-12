@@ -13,12 +13,12 @@ DRONE_POUR_V = 3
 
 SFX_STATIC = 0 ; 24 frames, 24 table frames at 1 a frame
 SFX_RUMBLE = 1 ; 120 frames, 60 table frames at 2 a frame
-SFX_START = 2 ; 20 frames, 20 table frames at 1 a frame
+SFX_START = 2 ; 42 frames, 42 table frames at 1 a frame
 SFX_SHOT = 3 ; 14 frames, 14 table frames at 1 a frame
-SFX_DRIP = 4 ; 5 frames, 5 table frames at 1 a frame
+SFX_DRIP = 4 ; 26 frames, 26 table frames at 1 a frame
 SFX_TURN = 5 ; 20 frames, 20 table frames at 1 a frame
 SFX_REFUSED = 6 ; 8 frames, 8 table frames at 1 a frame
-SFX_MATCH = 7 ; 39 frames, 39 table frames at 1 a frame
+SFX_MATCH = 7 ; 54 frames, 54 table frames at 1 a frame
 SFX_FAIL = 8 ; 60 frames, 30 table frames at 2 a frame
 SFX_ENTER = 9 ; 24 frames, 24 table frames at 1 a frame
 SFX_BOSS = 10 ; 240 frames, 60 table frames at 4 a frame
@@ -40,13 +40,19 @@ SFX_RUMBLE_DATA
     byte $2f, 24, $2f, 24, $1f, 25, $1f, 25
 SFX_START_DATA
     byte $a4, 29, $a4, 29, $94, 29, $94, 29, $84, 29, $84, 29, $a4, 14, $94, 14
-    byte $94, 14, $84, 14, $74, 14, $74, 14, $64, 14, $54, 14, $44, 14, $44, 14
-    byte $34, 14, $24, 14, $24, 14, $14, 14
+    byte $84, 14, $74, 14, $54, 14, $44, 14, $34, 14, $24, 14, $54, 29, $54, 29
+    byte $44, 29, $44, 29, $44, 29, $44, 29, $54, 14, $44, 14, $44, 14, $44, 14
+    byte $24, 14, $24, 14, $24, 14, $14, 14, $24, 29, $24, 29, $24, 29, $24, 29
+    byte $24, 29, $24, 29, $24, 14, $24, 14, $24, 14, $24, 14, $14, 14, $14, 14
+    byte $14, 14, $00, 0
 SFX_SHOT_DATA
     byte $b8, 2, $a8, 3, $98, 4, $98, 5, $88, 6, $78, 7, $68, 8, $68, 9
     byte $58, 10, $48, 11, $38, 12, $38, 13, $28, 14, $18, 15
 SFX_DRIP_DATA
-    byte $84, 6, $64, 6, $44, 6, $24, 7, $14, 7
+    byte $84, 6, $64, 6, $44, 6, $24, 7, $14, 7, $00, 0, $00, 0, $44, 6
+    byte $34, 6, $24, 6, $14, 7, $00, 0, $00, 0, $00, 0, $24, 6, $24, 6
+    byte $14, 6, $00, 0, $00, 0, $00, 0, $00, 0, $14, 6, $14, 6, $00, 0
+    byte $00, 0, $00, 0
 SFX_TURN_DATA
     byte $28, 16, $38, 14, $48, 12, $48, 10, $58, 9, $68, 8, $68, 7, $68, 7
     byte $68, 6, $68, 6, $68, 6, $68, 6, $68, 7, $68, 7, $68, 8, $58, 9
@@ -56,9 +62,11 @@ SFX_REFUSED_DATA
 SFX_MATCH_DATA
     byte $94, 29, $94, 29, $94, 29, $94, 29, $94, 29, $94, 23, $94, 23, $94, 23
     byte $94, 23, $94, 23, $94, 19, $94, 19, $94, 19, $94, 19, $94, 19, $a4, 14
-    byte $a4, 14, $94, 14, $94, 14, $84, 14, $84, 14, $84, 14, $74, 14, $74, 14
-    byte $64, 14, $64, 14, $64, 14, $54, 14, $54, 14, $54, 14, $44, 14, $44, 14
-    byte $34, 14, $34, 14, $34, 14, $24, 14, $24, 14, $14, 14, $14, 14
+    byte $94, 14, $94, 14, $84, 14, $74, 14, $64, 14, $64, 14, $54, 14, $44, 14
+    byte $34, 14, $34, 14, $24, 14, $44, 29, $44, 29, $44, 29, $44, 29, $44, 29
+    byte $44, 23, $44, 23, $44, 23, $44, 23, $44, 23, $44, 19, $44, 19, $44, 19
+    byte $44, 19, $44, 19, $54, 14, $44, 14, $44, 14, $44, 14, $44, 14, $34, 14
+    byte $34, 14, $24, 14, $24, 14, $24, 14, $24, 14, $14, 14
 SFX_FAIL_DATA
     byte $a1, 8, $a1, 9, $91, 9, $91, 10, $91, 10, $81, 12, $81, 11, $81, 13
     byte $81, 12, $71, 14, $71, 14, $71, 15, $61, 15, $61, 17, $61, 16, $51, 18
@@ -91,6 +99,6 @@ SFX_LO
 SFX_HI
     byte >SFX_STATIC_DATA, >SFX_RUMBLE_DATA, >SFX_START_DATA, >SFX_SHOT_DATA, >SFX_DRIP_DATA, >SFX_TURN_DATA, >SFX_REFUSED_DATA, >SFX_MATCH_DATA, >SFX_FAIL_DATA, >SFX_ENTER_DATA, >SFX_BOSS_DATA, >SFX_GAMEOVER_DATA
 SFX_LEN
-    byte 24, 60, 20, 14, 5, 20, 8, 39, 30, 24, 60, 48
+    byte 24, 60, 42, 14, 26, 20, 8, 54, 30, 24, 60, 48
 SFX_RATE
     byte 0, 1, 0, 0, 0, 0, 0, 0, 1, 0, 2, 1
