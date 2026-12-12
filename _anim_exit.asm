@@ -478,7 +478,8 @@ exit_close_cols
 ;-----------------------------------------------------------------------
 ; the tank (tank_dry: its lines dry, 0 full to IMAGE_LINES empty), once a
 ; frame in overscan, from logic_tick (no jsr in it: the stack).
-; Drain: each block shot in play dries TANK_SHOT_LINES more. A shot is a
+; Drain: each block shot in play dries the shift's shot cost more
+; (SHIFT_SHOT_LINES, the shift table's). A shot is a
 ; play frame that ends with fire held and player_fire 0: firing counts it
 ; up every frame (jx_game_fire), and only the shot puts it back to 0 with
 ; fire held, unless the board is turning, when test_game leaves this
@@ -487,7 +488,7 @@ exit_close_cols
 ; play on its frame (test_game: the board already matched, or failed, while
 ; fire was held): a hold's first frame (test_rot $80 from test_game, and
 ; its timer one down) with fire held was a shot's too.
-; Refill: after a match, the pour (GM_POUR, bank 4) puts POUR_GAIN_LINES
+; Refill: after a match, the pour (GM_POUR, bank 4) puts the shift's gain
 ; back as its stream hits the water.
 ; Empty: in play, once the tank is dry (and TANK_DRY_WAIT frames on) and
 ; the match test has every turn's answer without a match (a final shot
@@ -524,9 +525,15 @@ tank_tick
             cmp TANK_SLOT,x
             beq ._tank_empty                ; untested: turning
 ._tank_drain
+            lda level_counter               ; the shift's shot cost
+            lsr
+            lsr
+            lsr
+            lsr
+            tay
             lda tank_dry
             clc
-            adc #TANK_SHOT_LINES
+            adc SHIFT_SHOT_LINES,y
             cmp #IMAGE_LINES
             bcc ._tank_save
             lda #IMAGE_LINES + TANK_DRY_WAIT ; dry: the test's answer first

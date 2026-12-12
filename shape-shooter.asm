@@ -84,12 +84,115 @@ IMAGE_CELL_LINES = 6 ; lines per image row
 IMAGE_LINES = 6 * IMAGE_CELL_LINES ; the image: the top border, then the 5 rows
 IMAGE_DRY = $04       ; the image's square above the tank's waterline (teal below)
 
+; the shifts: level_counter is the shift (high nibble, 0 to NUM_SHIFTS - 1)
+; and the position in it (low nibble): SHIFT_SHAPES shapes from 0, then
+; the shift's boss at SHIFT_SHAPES. A win moves on a position; the boss's
+; to the next shift's first (after the last shift: the first again).
+; load_shape (bank 2) picks each one's shape, next_board_mode (bank 6)
+; announces the shift and the boss, move_tick (bank 6) moves them.
+SHIFT_SHAPES = 8
+NUM_SHIFTS = 10
+
+; the movement engine's patterns (move_tick, bank 6)
+MOVE_NONE   = 0       ; still
+MOVE_SWAY   = 1       ; side to side
+MOVE_BOB    = 2       ; up and down, twice as fast
+MOVE_EIGHT  = 3       ; both: a figure eight
+MOVE_QSPIN  = 4       ; sway, a quarter turn each time it crosses the middle
+MOVE_FSPIN  = 5       ; bob, then a full turn at the middle, then still
+MOVE_PATROL = 6       ; back and forth, a row a wall, turning at the middle row's
+MOVE_WANDER = 7       ; straight drifts that bounce, x and y at 2:3
+
 ; the power economy: the tank (tank_dry) is the shift's power. Shots and
-; turns drain it, a match's pour puts some back (capped at full), and play
-; ends when it runs dry. In image lines, of IMAGE_LINES:
-TANK_SHOT_LINES = 1   ; a block shot (tank_tick)
-TANK_TURN_LINES = 1   ; a turn the player makes (move_tick)
-POUR_GAIN_LINES = 12  ; a match's pour (pour_stream)
+; turns drain it at the shift table's costs, in image lines (of
+; IMAGE_LINES), and play ends when it runs dry. A match's pour puts back
+; what the next board needs: its blocks to shoot (SHAPE_SHOTS, from
+; scripts/shape_shots.py) and POUR_TURNS turns, at the shift's costs,
+; capped at full; a boss's fills it, so every shift starts full. The
+; pour's stream lasts long enough for POUR_GAIN_MAX (a gain past it is cut
+; to it).
+POUR_TURNS = 4
+POUR_GAIN_MAX = 18
+
+; the shapes of shift X: SHIFT_SHAPES in a row from SHIFT_FIRST, two shifts
+; a tier (the even shift the easier half), then SHIFT_BOSS: one of the next
+; tier's other 4, a step harder (the last tier's shifts: its own last two,
+; until harder ones are made, task 27). load_shape (bank 2) and the pour
+; (bank 4, for the next board's need) each build them.
+  MAC SHIFT_FIRST_TABLE
+.shift SET 0
+    REPEAT NUM_SHIFTS
+    byte TIER_0_START + (.shift / 2) * (TIER_1_START - TIER_0_START) + (.shift & 1) * SHIFT_SHAPES
+.shift SET .shift + 1
+    REPEND
+  ENDM
+  MAC SHIFT_BOSS_TABLE
+.shift SET 0
+    REPEAT NUM_SHIFTS
+      IF .shift / 2 + 1 < NUM_TIERS
+    byte TIER_0_START + (.shift / 2 + 1) * (TIER_1_START - TIER_0_START) + 2 * SHIFT_SHAPES + (.shift & 1)
+      ELSE
+    byte TIER_0_START + (.shift / 2) * (TIER_1_START - TIER_0_START) + 2 * SHIFT_SHAPES + 2 + (.shift & 1)
+      ENDIF
+.shift SET .shift + 1
+    REPEND
+    IF TIER_1_START - TIER_0_START < 2 * SHIFT_SHAPES + 4 || (NUM_SHIFTS + 1) / 2 > NUM_TIERS
+        ECHO "SHIFT_FIRST, SHIFT_BOSS: a tier is two shifts' shapes and 4 bosses"
+        ERR
+    ENDIF
+  ENDM
+
+; the shift table: a row a shift, everything that sets a shift apart but
+; its shapes (load_shape takes those from its tier). Each bank builds the
+; columns it reads (SHIFT_COLUMN SHIFT_COL_*, a byte a shift), so a shift
+; is tuned here alone.
+;   {1} its shapes' movement, {2} its boss's (MOVE_*)
+;   {3} the tank lines a block shot costs (tank_tick), {4} a turn
+;       (move_tick); the pour's refill is the next board's, at these
+;   {5} its boss's name (TEXT_BOSS, _text_data.asm)
+; The shapes are still for the first two shifts; from the third they move
+; as the boss two shifts before them did. Every boss moves.
+SHIFT_COL_MOVE = 0
+SHIFT_COL_BOSS_MOVE = 1
+SHIFT_COL_SHOT = 2
+SHIFT_COL_TURN = 3
+SHIFT_COL_NAME = 4
+  MAC SHIFT_ROW
+    IF SHIFT_COL == SHIFT_COL_MOVE
+    byte {1}
+    ENDIF
+    IF SHIFT_COL == SHIFT_COL_BOSS_MOVE
+    byte {2}
+    ENDIF
+    IF SHIFT_COL == SHIFT_COL_SHOT
+    byte {3}
+    ENDIF
+    IF SHIFT_COL == SHIFT_COL_TURN
+    byte {4}
+    ENDIF
+    IF SHIFT_COL == SHIFT_COL_NAME
+    byte {5}
+    ENDIF
+  ENDM
+  MAC SHIFT_COLUMN ; {1}: SHIFT_COL_*
+SHIFT_COL SET {1}
+.shift_column
+    ;         shapes       boss         shot turn name
+    SHIFT_ROW MOVE_NONE,   MOVE_BOB,    1,   1,   0    ; 0 FHLANGE
+    SHIFT_ROW MOVE_NONE,   MOVE_SWAY,   1,   1,   1    ; 1 KOG
+    SHIFT_ROW MOVE_BOB,    MOVE_EIGHT,  1,   1,   2    ; 2 FHERRULE
+    SHIFT_ROW MOVE_SWAY,   MOVE_QSPIN,  1,   1,   3    ; 3 KLINKER
+    SHIFT_ROW MOVE_EIGHT,  MOVE_FSPIN,  1,   1,   4    ; 4 BAFHLE
+    SHIFT_ROW MOVE_QSPIN,  MOVE_PATROL, 1,   1,   5    ; 5 MANIFHOLD
+    SHIFT_ROW MOVE_FSPIN,  MOVE_WANDER, 1,   1,   6    ; 6 KRUCIBLE
+    SHIFT_ROW MOVE_PATROL, MOVE_QSPIN,  1,   1,   7    ; 7 FHLYWHEEL
+    SHIFT_ROW MOVE_WANDER, MOVE_PATROL, 1,   1,   8    ; 8 KATALYST
+    SHIFT_ROW MOVE_QSPIN,  MOVE_WANDER, 1,   1,   9    ; 9 FHURNACE
+    IF * - .shift_column != NUM_SHIFTS
+        ECHO "the shift table: a row a shift"
+        ERR
+    ENDIF
+  ENDM
 ; A shot or turn that empties the tank sets tank_dry TANK_DRY_WAIT past
 ; IMAGE_LINES (still drawn all dry): play counts it back down a frame at a
 ; time, so the match test (a turn a frame) answers a final shot that wins
@@ -1481,17 +1584,9 @@ mode_timeout
             JMP_LBL far_timeout             ; a transition: its tables say what's next
 ._timeout_hold
             JMP_LBL hold_timeout            ; the logic bank: an exit first, or timeout_load
-; X = GM_WIN: the next shape, else this one again; then its board enters
+; level_counter's shape (a win's next: the dispatcher's NEXT_SHAPE has
+; moved it on); then its board enters
     DEF_LBL timeout_load
-            ldy level_counter
-            cpx #GM_WIN
-            bne ._timeout_save
-            iny
-            cpy #NUM_SHAPES
-            bcc ._timeout_save
-            ldy #0                          ; past the last shape: start over
-._timeout_save
-            sty level_counter
             JMP_LBL load_shape              ; designs bank: target_shape
     DEF_LBL load_shape_return
             jsr refill_grid

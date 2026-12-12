@@ -6,7 +6,8 @@
 ;   (a row every POUR_SINK_FRAMES), then fresh pixels pour down the sidebar
 ;   from its top into the tank. Where they hit the surface it ripples (two
 ;   lines of waves), and while they hit it the tank fills a line every
-;   POUR_FILL_MASK + 1 frames, to POUR_GAIN_LINES or full. It
+;   POUR_FILL_MASK + 1 frames, to the next board's need (pour_gain) or full (after a boss:
+;   a line a frame, to full, for the next shift). It
 ;   ends with NEXT_SHAPE: the next shape loads, and next_board_mode sends a
 ;   load from here to GM_FORM.
 ; GM_FORM: the new target forms under the surface, a cell at a time, then
@@ -43,6 +44,7 @@ pour_crest   = hm_vars + 1  ; and the waves' lines are Y < this (above it)
 pour_wptr    = hm_vars + 2  ; (2) the waves' two bytes, less pour_water
 pour_kernel_b = hm_vars + 4 ; nonzero: kernel B
 pour_filled  = beam_hmbl    ; the lines this pour has filled (0 while it sinks)
+pour_gain    = melt_y       ; and will: the next board's need (set while it sinks)
 ; (kernel A's chrome takes hm_vars and hm_vars + 1 once kernel B's are
 ; known not to be wanted)
 
@@ -58,12 +60,12 @@ POUR_SINK_FRAMES = 8        ; a row: the target is gone after 5 rows' worth
 POUR_B_AT = POUR_SINK_FRAMES * NUM_COLUMNS ; kernel B from here
 POUR_START = POUR_B_AT      ; the stream's head leaves the top
 POUR_FILL_MASK = 3          ; a line every 4 frames the stream hits
-POUR_STOP = POUR_START + (POUR_GAIN_LINES + 3) * (POUR_FILL_MASK + 1) ; its tail leaves the top
+POUR_STOP = POUR_START + (POUR_GAIN_MAX + 3) * (POUR_FILL_MASK + 1) ; its tail leaves the top
 POUR_FRAMES = POUR_STOP + POUR_B_LINES / POUR_SPEED + 2 ; the tail is past the bottom
 ; the stream is on the surface for about POUR_STOP - POUR_START frames,
 ; less the climb of the surface as it fills: the gain must fit in that
-    IF (POUR_GAIN_LINES + 1) * (POUR_FILL_MASK + 1) + POUR_GAIN_LINES / POUR_SPEED + 2 > POUR_STOP - POUR_START
-        ECHO "POUR_STOP: the stream must last long enough to pour POUR_GAIN_LINES"
+    IF (POUR_GAIN_MAX + 1) * (POUR_FILL_MASK + 1) + POUR_GAIN_MAX / POUR_SPEED + 2 > POUR_STOP - POUR_START
+        ECHO "POUR_STOP: the stream must last long enough to pour POUR_GAIN_MAX"
         ERR
     ENDIF
 
@@ -103,6 +105,55 @@ POUR_DROP_COLOR = ENERGY_HUE | $0e ; fresh pixels: lighter than the tank's
 ._pour_sink
             ldx #0
             stx pour_filled
+;; the gain: the next board's blocks to shoot (SHAPE_SHOTS) at the shift's
+;; shot cost, and POUR_TURNS turns at its turn cost. The next board: the
+;; next position's shape (SHIFT_FIRST_4), or at SHIFT_SHAPES the boss's
+;; (after the boss the gain is unused: it fills the tank)
+            lda level_counter
+            lsr
+            lsr
+            lsr
+            lsr
+            tax                             ; the shift
+            lda level_counter
+            and #$0f
+            clc
+            adc #1                          ; the next position
+            cmp #SHIFT_SHAPES
+            bcs ._pour_gain_boss
+            adc SHIFT_FIRST_4,x             ; carry clear
+            tay
+            bcc ._pour_gain_shape           ; always
+._pour_gain_boss
+            ldy SHIFT_BOSS_4,x
+._pour_gain_shape
+            lda SHAPE_SHOTS,y
+            sta pour_gain                   ; the blocks
+            lda #0
+            ldy SHIFT_SHOT_LINES_4,x
+            beq ._pour_gain_turns
+._pour_gain_shots
+            clc
+            adc pour_gain
+            dey
+            bne ._pour_gain_shots
+._pour_gain_turns
+            ldy SHIFT_TURN_LINES_4,x
+            beq ._pour_gain_cap
+._pour_gain_turn
+            clc
+            adc #POUR_TURNS
+            dey
+            bne ._pour_gain_turn
+._pour_gain_cap
+            cmp #POUR_GAIN_MAX + 1
+            bcc ._pour_gain_save
+            lda #POUR_GAIN_MAX
+._pour_gain_save
+            sta pour_gain
+            lda #POUR_FRAMES                ; the frames in, again
+            sec
+            sbc mode_timer
             ldx tank_dry
             cpx #IMAGE_LINES
             bcc ._pour_sink_dry
@@ -169,12 +220,17 @@ pour_stream
             cmp pour_head
             bcc ._pour_dry                  ; the head is above the waves
             beq ._pour_dry                  ; (just above them)
-            lda frame                       ; the stream hits the water: it fills,
-            and #POUR_FILL_MASK             ; a line every few frames
+            lda level_counter               ; the stream hits the water: it fills,
+            and #$0f                        ; after a boss to the top, a line a
+            cmp #SHIFT_SHAPES               ; frame, for the next shift
+            bcs ._pour_fill
+            lda frame                       ; else a line every few frames,
+            and #POUR_FILL_MASK             ; to the next board's need
             bne ._pour_dry
             lda pour_filled
-            cmp #POUR_GAIN_LINES
+            cmp pour_gain
             bcs ._pour_dry                  ; poured its gain
+._pour_fill
             lda tank_dry
             beq ._pour_dry                  ; full
             dec tank_dry
@@ -382,5 +438,22 @@ pour_track
     ; the tables the kernels index: each in one page
     IN_ONE_PAGE 32 + 8 + 3
     SHIP_TABLES POUR_SHIP_GFX, POUR_SHIP_COLOR, POUR_RAIL_COLOR
+
+; the shift table's column this bank reads (shape-shooter.asm)
+; the shift table's columns this bank reads (shape-shooter.asm), and the
+; shapes' blocks to shoot, for the next board's need
+SHIFT_SHOT_LINES_4
+    SHIFT_COLUMN SHIFT_COL_SHOT
+SHIFT_TURN_LINES_4
+    SHIFT_COLUMN SHIFT_COL_TURN
+SHIFT_FIRST_4
+    SHIFT_FIRST_TABLE
+SHIFT_BOSS_4
+    SHIFT_BOSS_TABLE
+    include "_shape_shots.asm"
+    IF SHAPE_SHOTS_MAX + POUR_TURNS > POUR_GAIN_MAX
+        ECHO "POUR_GAIN_MAX: less than the hardest board's need at a line a shot and turn"
+        ERR
+    ENDIF
 
     include "_pour_data.asm"

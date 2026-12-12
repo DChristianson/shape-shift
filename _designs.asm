@@ -1,10 +1,28 @@
 ; bank 2: board designs. The target shapes (_shapes.asm, from
 ; scripts/shapes.py), and load_shape, which the game bank jumps to for a new
-; shape: it sets target_shape to shape level_counter and jumps back to
+; shape: it sets target_shape to level_counter's shape and jumps back to
 ; load_shape_return.
+;
+; A shift's shapes and its boss: SHIFT_FIRST_TABLE and SHIFT_BOSS_TABLE
+; (shape-shooter.asm).
 
     DEF_LBL load_shape
-            ldy level_counter
+            lda level_counter
+            lsr
+            lsr
+            lsr
+            lsr
+            tax                             ; the shift
+            lda level_counter
+            and #$0f                        ; the position
+            cmp #SHIFT_SHAPES
+            bcs ._load_boss
+            adc SHIFT_FIRST,x               ; carry clear
+            tay
+            bcc ._load_shape                ; always
+._load_boss
+            ldy SHIFT_BOSS,x
+._load_shape
     IF SHAPES_PACKED
             ; 25 bits into grid_copy (free here: only scratch inside
             ; rotate_grid and test_grid_match), most significant first
@@ -48,5 +66,11 @@
             sta target_shape+4
     ENDIF
             JMP_LBL load_shape_return
+
+; by shift: its first shape, and its boss
+SHIFT_FIRST
+    SHIFT_FIRST_TABLE
+SHIFT_BOSS
+    SHIFT_BOSS_TABLE
 
     include "_shapes.asm"

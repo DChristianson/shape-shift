@@ -12,21 +12,14 @@
 ; spins as the sway crosses the middle, the full spin while the bob waits
 ; at it, the patrol's on its middle row at its walls. The player's
 ; (turn_req, from bank 0's stick handler): taken only within TURN_RANGE_X
-; and TURN_RANGE_Y of the middle, for TANK_TURN_LINES of the tank, with a
+; and TURN_RANGE_Y of the middle, for the shift's turn cost, with a
 ; white flash of the power rail; refused outside, with a red one. A press
 ; mid turn is dropped. Out of range the board is drawn dimmer (BOARD_DIM).
 ;
 ; The curves: _move_data.asm (scripts/move.py).
 ; No jsr in here: logic_tick's caller has the stack (move_tick is jsr'd).
 
-MOVE_NONE   = 0             ; still
-MOVE_SWAY   = 1             ; side to side
-MOVE_BOB    = 2             ; up and down, twice as fast
-MOVE_EIGHT  = 3             ; both: a figure eight
-MOVE_QSPIN  = 4             ; sway, a quarter turn each time it crosses the middle
-MOVE_FSPIN  = 5             ; bob, then a full turn at the middle, then still
-MOVE_PATROL = 6             ; back and forth, a row a wall, turning at the middle row's
-MOVE_WANDER = 7             ; straight drifts that bounce, x and y at 2:3
+; (the patterns, MOVE_*: shape-shooter.asm, with the shift table)
 
 ; the sway's quarter turns: each as it crosses the middle (the sway holds
 ; while the board turns)
@@ -99,9 +92,15 @@ move_tick
             cmp #WHITE
             bne ._move_flash                ; out of range
             stx shape_rot_dir
+            lda level_counter               ; the shift's turn cost
+            lsr
+            lsr
+            lsr
+            lsr
+            tay
             lda tank_dry
             clc
-            adc #TANK_TURN_LINES
+            adc SHIFT_TURN_LINES,y
             cmp #IMAGE_LINES
             bcc ._move_turn_tank
             lda #IMAGE_LINES + TANK_DRY_WAIT ; dry (tank_tick)
@@ -130,10 +129,19 @@ move_tick
             rts
 ;; the shape's pattern at move_t
 ._move_pattern
-            lda level_counter               ; (until the shift table: by shape)
-            and #7
+            lda level_counter               ; the shift's pattern: its boss's,
+            lsr                             ; or its shapes'
+            lsr
+            lsr
+            lsr
             tax
-            lda MOVE_BY_LEVEL,x
+            lda level_counter
+            and #$0f
+            cmp #SHIFT_SHAPES
+            lda SHIFT_MOVE,x
+            bcc ._move_regular
+            lda SHIFT_BOSS_MOVE,x
+._move_regular
             ldy move_t
             inc move_t
             cmp #MOVE_SWAY
@@ -279,10 +287,14 @@ move_tint
 ._move_tint_done
             rts
 
-; the pattern by shape (level_counter mod 8), until the shift table
-; (tasks 25 and 26) says which shapes move and how
-MOVE_BY_LEVEL
-    byte MOVE_NONE, MOVE_SWAY, MOVE_BOB, MOVE_EIGHT
-    byte MOVE_QSPIN, MOVE_FSPIN, MOVE_PATROL, MOVE_WANDER
+; the shift table's columns this bank reads (shape-shooter.asm)
+SHIFT_MOVE
+    SHIFT_COLUMN SHIFT_COL_MOVE
+SHIFT_BOSS_MOVE
+    SHIFT_COLUMN SHIFT_COL_BOSS_MOVE
+SHIFT_SHOT_LINES
+    SHIFT_COLUMN SHIFT_COL_SHOT
+SHIFT_TURN_LINES
+    SHIFT_COLUMN SHIFT_COL_TURN
 
     include "_move_data.asm"
