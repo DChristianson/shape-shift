@@ -1,6 +1,7 @@
 """What the two audio channels play, frame by frame.
 
     python3 audio_trace.py ROM SYM [--frames N] [--win-every N] [--fail-at F ...]
+        [--force FRAME:MODE:TIMER ...]
 
 Plays start, then random stick and fire (as trace.py), forcing a win every
 --win-every frames and a fail (a target block cleared) at each --fail-at.
@@ -18,6 +19,7 @@ ap.add_argument('rom'); ap.add_argument('sym')
 ap.add_argument('--frames', type=int, default=3000)
 ap.add_argument('--win-every', type=int, default=700)
 ap.add_argument('--fail-at', type=int, action='append', default=[])
+ap.add_argument('--force', action='append', default=[])
 a = ap.parse_args()
 sym = {}
 for l in open(a.sym):
@@ -37,7 +39,13 @@ def inputs():
         k = rng.randint(1, 40); st = rng.choice([0xFF, 0xFF, 0x7F, 0xBF, 0xEF, 0xDF]); f = rng.random() < 0.45
         for _ in range(k): yield st, f
 prev = None; runs = []; sounding = [0, 0]
+forces = {}
+for x in a.force:
+    fr, mo, ti = [int(v, 0) for v in x.split(':')]
+    forces[fr] = (mo, ti)
 for i, (s, f) in zip(range(a.frames), inputs()):
+    if i in forces:
+        m.ram[sym['game_mode'] - 0x80], m.ram[sym['mode_timer'] - 0x80] = forces[i]
     if R('game_mode') == 0 and i % a.win_every == a.win_every - 50:
         for k in range(5): m.ram[sym['grid'] - 0x80 + k] = R('target_shape', k)
     if R('game_mode') == 0 and i in a.fail_at:

@@ -65,6 +65,16 @@ TEXT_GAP_3 = 175 - 36 - TEXT_GAP_0 - TEXT_GAP_1 - TEXT_GAP_2 - 3 * (1 + TEXT_LIN
             sta COLUBK
             sta COLUPF                      ; black: no left copy on the first line
     CHROME_TREAD txt_tread
+            lda game_mode                   ; a shift's title: the tank without
+            cmp #GM_INSTRUCT                ; a target (the last dissolved, the
+            bne ._text_target               ; next forms after the pour, which
+            lda #0                          ; loads it again)
+            ldx #NUM_COLUMNS - 1
+._text_no_target
+            sta target_shape,x
+            dex
+            bpl ._text_no_target
+._text_target
             lda #TEXT_X
             ldx #0
             jsr text_resp
