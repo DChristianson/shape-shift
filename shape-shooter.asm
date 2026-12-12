@@ -292,8 +292,11 @@ board_ctrlpf  ds 1 ; the board's CTRLPF (the ball's width): vblank and the
 stream_hmbl   ds 1 ; HMBL for the stream's first row: a drip's DRIP_ALIGN, else 0
 board_x       ds 1 ; the board's offset: pixels right (BOARD_X_MIN to BOARD_X_MAX)
 board_y       ds 1 ;   and lines down (BOARD_Y_MIN to BOARD_Y_MAX)
-ram_free_4    ds 4 ; free (the score band's digits, gone): kept so the bytes
-                   ; after it stay where they are
+move_t        ds 1 ; the frames into play, for the movement engine (bank 6)
+move_tmp      ds 1 ;   and its scratch
+turn_req      ds 1 ; a turn the player pressed (1 cw, -1 ccw), for bank 6 to
+                   ; take or refuse (_move.asm); 0 none
+rail_hue      ds 1 ; the power rail's hue: ENERGY_HUE, or a flash's (bank 6)
 tank_dry      ds 1 ; the power left, as the target image draws it: its lines dry
                    ; from the top (0 full: teal to the top, IMAGE_LINES empty).
                    ; A line on a row's last can't change colour: it shows the one above's
@@ -1089,8 +1092,8 @@ _track_rail_loop                            ;       lines 3-5: the top rail
             lda #0                          ; 2 58
             sta PF0                         ; 3 61  the power lines' left PF0 (right PF0 ends at 54)
             lda power_level                 ; 3 64
-            ora #ENERGY_HUE                 ; 2 66
-            sta COLUPF                      ; 3 69  past the ties' last pixel (67)
+            ora rail_hue                    ; 3 67  ENERGY_HUE, or a turn's flash
+            sta COLUPF                      ; 3 70  past the ties' last pixel (67)
 _track_power_loop                           ;       lines 7-8: the power rail
             sta WSYNC
             lda SHIP_GFX,y                  ; 4  4
@@ -1344,11 +1347,9 @@ test_game
             sta shape_rot_dir               ; drop a turn pressed this frame
             tya                             ; (in Y, not on the stack: the stack stays 4 bytes)
             jsr set_mode                    ; X = mode
-            byte #$2c
-.test_game_continue
-            ldx #GM_SHAPE
-            jmp set_board_color
-._test_game_done
+            jmp set_board_color             ; green, red
+.test_game_continue                         ; (the board's colour in play: bank 6's
+._test_game_done                            ; move_tint)
             rts
 
 ; target_match: a MATCH_* in every slot, and each slot's bits
@@ -1413,7 +1414,7 @@ jx_game_move
             bcc ._jx_game_skip_down
             lda #-1
 .jx_game_rot_board
-            sta shape_rot_dir
+            sta turn_req                    ; bank 6 takes it, or refuses it
             jmp jx_on_move_return
 ._jx_game_skip_down
             jmp jx_on_move_return
@@ -1561,6 +1562,7 @@ POWER_GE_SELF
     include "_logic.asm"
     include "_anim_enter.asm"
     include "_anim_exit.asm"
+    include "_move.asm"
     END_BANK
 
 ;-----------------------------------------------------------------------
