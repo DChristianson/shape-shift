@@ -379,7 +379,7 @@ TXT_ROW_I       SET TXT_ROW_I + 1
 TEXT_GAP
     byte TEXT_GAP_1, TEXT_GAP_2, TEXT_GAP_3
 
-    CHROME_TAIL text_chrome, text_resp, txt_tread, TEXT_SHIP_GFX, TEXT_SHIP_COLOR, TEXT_RAIL_COLOR, target_shape
+    CHROME_TAIL text_chrome, text_resp, tank_chrome
 
     ; the tables the kernels index: each in one page
     IN_ONE_PAGE 32 + 8 + 3

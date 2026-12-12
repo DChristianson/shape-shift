@@ -189,7 +189,7 @@ enter_kernel
             cpy enter_end                   ; 3 66 (+3 from a segment's first line)
             bcc ._enter_seg_start           ; 3 69 (72: its WSYNC by 75)
 
-    CHROME_TAIL enter_chrome, enter_resp, enter_tread, ENTER_SHIP_GFX, ENTER_SHIP_COLOR, ENTER_RAIL_COLOR, target_shape
+    CHROME_TAIL enter_chrome, enter_resp, tank_chrome
 
     ; the tables the kernels index stay put (a read across a page takes a
     ; cycle more): the chrome's code above can change
