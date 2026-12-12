@@ -104,11 +104,43 @@ MOVE_PATROL = 6       ; back and forth, a row a wall, turning at the middle row'
 MOVE_WANDER = 7       ; straight drifts that bounce, x and y at 2:3
 
 ; the power economy: the tank (tank_dry) is the shift's power. Shots and
-; turns drain it, a match's pour puts some back (capped at full; a boss's
-; fills it), and play ends when it runs dry. Its costs and gain are the
-; shift table's, in image lines (of IMAGE_LINES); the pour's stream lasts
-; long enough for POUR_GAIN_MAX.
-POUR_GAIN_MAX = 14
+; turns drain it at the shift table's costs, in image lines (of
+; IMAGE_LINES), and play ends when it runs dry. A match's pour puts back
+; what the next board needs: its blocks to shoot (SHAPE_SHOTS, from
+; scripts/shape_shots.py) and POUR_TURNS turns, at the shift's costs,
+; capped at full; a boss's fills it, so every shift starts full. The
+; pour's stream lasts long enough for POUR_GAIN_MAX (a gain past it is cut
+; to it).
+POUR_TURNS = 4
+POUR_GAIN_MAX = 18
+
+; the shapes of shift X: SHIFT_SHAPES in a row from SHIFT_FIRST, two shifts
+; a tier (the even shift the easier half), then SHIFT_BOSS: one of the next
+; tier's other 4, a step harder (the last tier's shifts: its own last two,
+; until harder ones are made, task 27). load_shape (bank 2) and the pour
+; (bank 4, for the next board's need) each build them.
+  MAC SHIFT_FIRST_TABLE
+.shift SET 0
+    REPEAT NUM_SHIFTS
+    byte TIER_0_START + (.shift / 2) * (TIER_1_START - TIER_0_START) + (.shift & 1) * SHIFT_SHAPES
+.shift SET .shift + 1
+    REPEND
+  ENDM
+  MAC SHIFT_BOSS_TABLE
+.shift SET 0
+    REPEAT NUM_SHIFTS
+      IF .shift / 2 + 1 < NUM_TIERS
+    byte TIER_0_START + (.shift / 2 + 1) * (TIER_1_START - TIER_0_START) + 2 * SHIFT_SHAPES + (.shift & 1)
+      ELSE
+    byte TIER_0_START + (.shift / 2) * (TIER_1_START - TIER_0_START) + 2 * SHIFT_SHAPES + 2 + (.shift & 1)
+      ENDIF
+.shift SET .shift + 1
+    REPEND
+    IF TIER_1_START - TIER_0_START < 2 * SHIFT_SHAPES + 4 || (NUM_SHIFTS + 1) / 2 > NUM_TIERS
+        ECHO "SHIFT_FIRST, SHIFT_BOSS: a tier is two shifts' shapes and 4 bosses"
+        ERR
+    ENDIF
+  ENDM
 
 ; the shift table: a row a shift, everything that sets a shift apart but
 ; its shapes (load_shape takes those from its tier). Each bank builds the
@@ -116,16 +148,15 @@ POUR_GAIN_MAX = 14
 ; is tuned here alone.
 ;   {1} its shapes' movement, {2} its boss's (MOVE_*)
 ;   {3} the tank lines a block shot costs (tank_tick), {4} a turn
-;       (move_tick), {5} a match's pour puts back (pour_stream)
-;   {6} its boss's name (TEXT_BOSS, _text_data.asm)
+;       (move_tick); the pour's refill is the next board's, at these
+;   {5} its boss's name (TEXT_BOSS, _text_data.asm)
 ; The shapes are still for the first two shifts; from the third they move
 ; as the boss two shifts before them did. Every boss moves.
 SHIFT_COL_MOVE = 0
 SHIFT_COL_BOSS_MOVE = 1
 SHIFT_COL_SHOT = 2
 SHIFT_COL_TURN = 3
-SHIFT_COL_GAIN = 4
-SHIFT_COL_NAME = 5
+SHIFT_COL_NAME = 4
   MAC SHIFT_ROW
     IF SHIFT_COL == SHIFT_COL_MOVE
     byte {1}
@@ -139,31 +170,24 @@ SHIFT_COL_NAME = 5
     IF SHIFT_COL == SHIFT_COL_TURN
     byte {4}
     ENDIF
-    IF SHIFT_COL == SHIFT_COL_GAIN
-      IF {5} > POUR_GAIN_MAX
-        ECHO "the shift table: a pour's gain is POUR_GAIN_MAX at most"
-        ERR
-      ENDIF
-    byte {5}
-    ENDIF
     IF SHIFT_COL == SHIFT_COL_NAME
-    byte {6}
+    byte {5}
     ENDIF
   ENDM
   MAC SHIFT_COLUMN ; {1}: SHIFT_COL_*
 SHIFT_COL SET {1}
 .shift_column
-    ;         shapes       boss         shot turn gain name
-    SHIFT_ROW MOVE_NONE,   MOVE_BOB,    1,   1,   14,  0   ; 0 FHLANGE
-    SHIFT_ROW MOVE_NONE,   MOVE_SWAY,   1,   1,   14,  1   ; 1 KOG
-    SHIFT_ROW MOVE_BOB,    MOVE_EIGHT,  1,   1,   13,  2   ; 2 FHERRULE
-    SHIFT_ROW MOVE_SWAY,   MOVE_QSPIN,  1,   1,   13,  3   ; 3 KLINKER
-    SHIFT_ROW MOVE_EIGHT,  MOVE_FSPIN,  1,   1,   12,  4   ; 4 BAFHLE
-    SHIFT_ROW MOVE_QSPIN,  MOVE_PATROL, 1,   1,   12,  5   ; 5 MANIFHOLD
-    SHIFT_ROW MOVE_FSPIN,  MOVE_WANDER, 1,   1,   12,  6   ; 6 KRUCIBLE
-    SHIFT_ROW MOVE_PATROL, MOVE_QSPIN,  1,   1,   12,  7   ; 7 FHLYWHEEL
-    SHIFT_ROW MOVE_WANDER, MOVE_PATROL, 1,   1,   12,  8   ; 8 KATALYST
-    SHIFT_ROW MOVE_QSPIN,  MOVE_WANDER, 1,   1,   12,  9   ; 9 FHURNACE
+    ;         shapes       boss         shot turn name
+    SHIFT_ROW MOVE_NONE,   MOVE_BOB,    1,   1,   0    ; 0 FHLANGE
+    SHIFT_ROW MOVE_NONE,   MOVE_SWAY,   1,   1,   1    ; 1 KOG
+    SHIFT_ROW MOVE_BOB,    MOVE_EIGHT,  1,   1,   2    ; 2 FHERRULE
+    SHIFT_ROW MOVE_SWAY,   MOVE_QSPIN,  1,   1,   3    ; 3 KLINKER
+    SHIFT_ROW MOVE_EIGHT,  MOVE_FSPIN,  1,   1,   4    ; 4 BAFHLE
+    SHIFT_ROW MOVE_QSPIN,  MOVE_PATROL, 1,   1,   5    ; 5 MANIFHOLD
+    SHIFT_ROW MOVE_FSPIN,  MOVE_WANDER, 1,   1,   6    ; 6 KRUCIBLE
+    SHIFT_ROW MOVE_PATROL, MOVE_QSPIN,  1,   1,   7    ; 7 FHLYWHEEL
+    SHIFT_ROW MOVE_WANDER, MOVE_PATROL, 1,   1,   8    ; 8 KATALYST
+    SHIFT_ROW MOVE_QSPIN,  MOVE_WANDER, 1,   1,   9    ; 9 FHURNACE
     IF * - .shift_column != NUM_SHIFTS
         ECHO "the shift table: a row a shift"
         ERR

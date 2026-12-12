@@ -3,11 +3,8 @@
 ; shape: it sets target_shape to level_counter's shape and jumps back to
 ; load_shape_return.
 ;
-; A shift's shapes: two shifts a tier, the first SHIFT_SHAPES of the tier's
-; for the even shift and the next SHIFT_SHAPES for the odd, in the tier's
-; order (easier first). Its boss: one of the next tier's other 4, so a step
-; harder. The last tier's two shifts have no next tier: their bosses are
-; that tier's last two, until harder ones are made (task 27).
+; A shift's shapes and its boss: SHIFT_FIRST_TABLE and SHIFT_BOSS_TABLE
+; (shape-shooter.asm).
 
     DEF_LBL load_shape
             lda level_counter
@@ -72,24 +69,8 @@
 
 ; by shift: its first shape, and its boss
 SHIFT_FIRST
-.shift SET 0
-    REPEAT NUM_SHIFTS
-    byte TIER_0_START + (.shift / 2) * (TIER_1_START - TIER_0_START) + (.shift & 1) * SHIFT_SHAPES
-.shift SET .shift + 1
-    REPEND
+    SHIFT_FIRST_TABLE
 SHIFT_BOSS
-.shift SET 0
-    REPEAT NUM_SHIFTS
-      IF .shift / 2 + 1 < NUM_TIERS
-    byte TIER_0_START + (.shift / 2 + 1) * (TIER_1_START - TIER_0_START) + 2 * SHIFT_SHAPES + (.shift & 1)
-      ELSE
-    byte TIER_0_START + (.shift / 2) * (TIER_1_START - TIER_0_START) + 2 * SHIFT_SHAPES + 2 + (.shift & 1)
-      ENDIF
-.shift SET .shift + 1
-    REPEND
-    IF TIER_1_START - TIER_0_START < 2 * SHIFT_SHAPES + 4 || (NUM_SHIFTS + 1) / 2 > NUM_TIERS
-        ECHO "SHIFT_FIRST, SHIFT_BOSS: a tier is two shifts' shapes and 4 bosses"
-        ERR
-    ENDIF
+    SHIFT_BOSS_TABLE
 
     include "_shapes.asm"

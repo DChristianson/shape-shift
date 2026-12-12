@@ -6,7 +6,7 @@
 ;   (a row every POUR_SINK_FRAMES), then fresh pixels pour down the sidebar
 ;   from its top into the tank. Where they hit the surface it ripples (two
 ;   lines of waves), and while they hit it the tank fills a line every
-;   POUR_FILL_MASK + 1 frames, to the shift's gain (SHIFT_GAIN) or full (after a boss:
+;   POUR_FILL_MASK + 1 frames, to the next board's need (pour_gain) or full (after a boss:
 ;   a line a frame, to full, for the next shift). It
 ;   ends with NEXT_SHAPE: the next shape loads, and next_board_mode sends a
 ;   load from here to GM_FORM.
@@ -44,6 +44,7 @@ pour_crest   = hm_vars + 1  ; and the waves' lines are Y < this (above it)
 pour_wptr    = hm_vars + 2  ; (2) the waves' two bytes, less pour_water
 pour_kernel_b = hm_vars + 4 ; nonzero: kernel B
 pour_filled  = beam_hmbl    ; the lines this pour has filled (0 while it sinks)
+pour_gain    = melt_y       ; and will: the next board's need (set while it sinks)
 ; (kernel A's chrome takes hm_vars and hm_vars + 1 once kernel B's are
 ; known not to be wanted)
 
@@ -104,6 +105,55 @@ POUR_DROP_COLOR = ENERGY_HUE | $0e ; fresh pixels: lighter than the tank's
 ._pour_sink
             ldx #0
             stx pour_filled
+;; the gain: the next board's blocks to shoot (SHAPE_SHOTS) at the shift's
+;; shot cost, and POUR_TURNS turns at its turn cost. The next board: the
+;; next position's shape (SHIFT_FIRST_4), or at SHIFT_SHAPES the boss's
+;; (after the boss the gain is unused: it fills the tank)
+            lda level_counter
+            lsr
+            lsr
+            lsr
+            lsr
+            tax                             ; the shift
+            lda level_counter
+            and #$0f
+            clc
+            adc #1                          ; the next position
+            cmp #SHIFT_SHAPES
+            bcs ._pour_gain_boss
+            adc SHIFT_FIRST_4,x             ; carry clear
+            tay
+            bcc ._pour_gain_shape           ; always
+._pour_gain_boss
+            ldy SHIFT_BOSS_4,x
+._pour_gain_shape
+            lda SHAPE_SHOTS,y
+            sta pour_gain                   ; the blocks
+            lda #0
+            ldy SHIFT_SHOT_LINES_4,x
+            beq ._pour_gain_turns
+._pour_gain_shots
+            clc
+            adc pour_gain
+            dey
+            bne ._pour_gain_shots
+._pour_gain_turns
+            ldy SHIFT_TURN_LINES_4,x
+            beq ._pour_gain_cap
+._pour_gain_turn
+            clc
+            adc #POUR_TURNS
+            dey
+            bne ._pour_gain_turn
+._pour_gain_cap
+            cmp #POUR_GAIN_MAX + 1
+            bcc ._pour_gain_save
+            lda #POUR_GAIN_MAX
+._pour_gain_save
+            sta pour_gain
+            lda #POUR_FRAMES                ; the frames in, again
+            sec
+            sbc mode_timer
             ldx tank_dry
             cpx #IMAGE_LINES
             bcc ._pour_sink_dry
@@ -175,16 +225,10 @@ pour_stream
             cmp #SHIFT_SHAPES               ; frame, for the next shift
             bcs ._pour_fill
             lda frame                       ; else a line every few frames,
-            and #POUR_FILL_MASK             ; to the shift's gain
+            and #POUR_FILL_MASK             ; to the next board's need
             bne ._pour_dry
-            lda level_counter
-            lsr
-            lsr
-            lsr
-            lsr
-            tax
             lda pour_filled
-            cmp SHIFT_GAIN,x
+            cmp pour_gain
             bcs ._pour_dry                  ; poured its gain
 ._pour_fill
             lda tank_dry
@@ -396,7 +440,20 @@ pour_track
     SHIP_TABLES POUR_SHIP_GFX, POUR_SHIP_COLOR, POUR_RAIL_COLOR
 
 ; the shift table's column this bank reads (shape-shooter.asm)
-SHIFT_GAIN
-    SHIFT_COLUMN SHIFT_COL_GAIN
+; the shift table's columns this bank reads (shape-shooter.asm), and the
+; shapes' blocks to shoot, for the next board's need
+SHIFT_SHOT_LINES_4
+    SHIFT_COLUMN SHIFT_COL_SHOT
+SHIFT_TURN_LINES_4
+    SHIFT_COLUMN SHIFT_COL_TURN
+SHIFT_FIRST_4
+    SHIFT_FIRST_TABLE
+SHIFT_BOSS_4
+    SHIFT_BOSS_TABLE
+    include "_shape_shots.asm"
+    IF SHAPE_SHOTS_MAX + POUR_TURNS > POUR_GAIN_MAX
+        ECHO "POUR_GAIN_MAX: less than the hardest board's need at a line a shot and turn"
+        ERR
+    ENDIF
 
     include "_pour_data.asm"
