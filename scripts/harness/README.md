@@ -34,6 +34,7 @@ These drive their own input, for the game's rules (each has its usage at its top
 | `costs.py ROM SYM` | The beam's charge steps, a release and recharge, a refused and a taken turn. |
 | `lines.py ROM SYM` | The tank's first line, where its sprite and the ship are placed, and the board's lowest line at rest and at each turning step. |
 | `tank_png.py ROM SYM OUT.png DRY ...` | The tank at each `tank_dry` (4 units a line), side by side. |
+| `audio_trace.py ROM SYM [--frames N] [--win-every N] [--fail-at F]` | What each audio channel plays, as runs of (volume, control, frequency) by frame and mode. |
 
 Every frame should be 262 lines. For a change that shouldn't alter the
 picture, compare `pixtrace.py` output against the build before it.
