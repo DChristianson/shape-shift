@@ -476,76 +476,61 @@ exit_close_cols
             rts
 
 ;-----------------------------------------------------------------------
-; the tank (tank_dry: its lines dry, 0 full to IMAGE_LINES empty), once a
-; frame in overscan, from logic_tick (no jsr in it: the stack).
-; Drain: each block shot in play dries the shift's shot cost more
-; (SHIFT_SHOT_LINES, the shift table's). A shot is a
-; play frame that ends with fire held and player_fire 0: firing counts it
-; up every frame (jx_game_fire), and only the shot puts it back to 0 with
-; fire held, unless the board is turning, when test_game leaves this
-; frame's target_match slot MATCH_UNTESTED (a turn that ends on the frame
-; fire is first held would otherwise count as a shot). A shot can also end
-; play on its frame (test_game: the board already matched, or failed, while
-; fire was held): a hold's first frame (test_rot $80 from test_game, and
-; its timer one down) with fire held was a shot's too.
-; Refill: after a match, the pour (GM_POUR, bank 4) puts the shift's gain
-; back as its stream hits the water.
-; Empty: in play, once the tank is dry (and TANK_DRY_WAIT frames on) and
-; the match test has every turn's answer without a match (a final shot
-; that matches still wins), the board
-; fails as a wrong shot does: the fail's hold and exit, then game over
-; (next_board_mode) in place of the same shape.
+; the tank (tank_dry, in TANK_UNITS a line: 0 full to TANK_EMPTY empty,
+; past it dry), once a frame in overscan, from logic_tick (no jsr in it:
+; the stack). In play only:
+; Drain: the beam drains as it charges. A block's full charge is
+; BLOCK_FIRE_THRESHOLD frames (player_fire counts them, jx_game_fire), and
+; at TANK_UNITS steps of it (TANK_DRAIN_AT: its first frame, then every
+; quarter) the tank pays a unit per line of the shift's shot cost
+; (SHIFT_SHOT_LINES): a full charge, the cost in lines. Letting go halves
+; the charge (jx_game_no_fire), so charging again pays again; a charge
+; held at full, waiting for a block, pays nothing more. Not while the
+; board turns (the charge holds).
+; Refill: after a match, the pour (GM_POUR, bank 4) puts back the next
+; board's need as its stream hits the water.
+; Empty: the tank plays on at TANK_EMPTY (a charge that has paid lands); a
+; cost it can't pay (here, or a turn's in move_tick) leaves it dry, at
+; TANK_DRY + TANK_DRY_WAIT. Once the wait is out (TANK_DRY), with the match
+; test's every turn answered and none a match (a final shot that matches
+; still wins), the board fails as a wrong shot does: the fail's hold and
+; exit, then game over (next_board_mode) in place of the same shape.
 tank_tick
             lda game_mode
-            beq ._tank_play
-            cmp #GM_FAIL + 1
-            bcc ._tank_hold                 ; GM_WIN, GM_FAIL
-._tank_done
-            rts
-._tank_hold
-            lda mode_timer
-            cmp #MODE_FRAMES - 1
-            bne ._tank_done                 ; not its first frame
-            lda test_rot
-            cmp #$80
-            bne ._tank_done                 ; (win_align has had a frame)
+            bne ._tank_out
             bit player_input
-            bpl ._tank_drain                ; fire held (player_fire is 0)
-            rts
-._tank_play
+            bmi ._tank_empty                ; fire up
+            lda shape_rot
+            ora shape_rot_dir
+            bne ._tank_empty                ; turning: the charge holds
             lda player_fire
-            bne ._tank_empty
-            bit player_input
-            bmi ._tank_empty                ; fire not held
-            lda frame
-            and #3
-            tax
-            lda target_match
-            and TANK_SLOT,x
-            cmp TANK_SLOT,x
-            beq ._tank_empty                ; untested: turning
+            ldx #TANK_UNITS - 1
+._tank_step
+            cmp TANK_DRAIN_AT,x
+            beq ._tank_drain
+            dex
+            bpl ._tank_step
+            bmi ._tank_empty                ; always
 ._tank_drain
-            lda level_counter               ; the shift's shot cost
-            lsr
+            lda level_counter               ; the shift's shot cost: a unit
+            lsr                             ; a line, a step
             lsr
             lsr
             lsr
             tay
-            lda tank_dry
+            lda SHIFT_SHOT_LINES,y
             clc
-            adc SHIFT_SHOT_LINES,y
-            cmp #IMAGE_LINES
+            adc tank_dry
+            cmp #TANK_DRY
             bcc ._tank_save
-            lda #IMAGE_LINES + TANK_DRY_WAIT ; dry: the test's answer first
+            lda #TANK_DRY + TANK_DRY_WAIT   ; can't pay: dry, the test's answer first
 ._tank_save
             sta tank_dry
-            lda game_mode
-            bne ._tank_out                  ; a hold's
-;; play: dry, once the wait is out, with every turn tested and none a
-;; match, fails the board
+;; dry, once the wait is out, with every turn tested and none a match,
+;; fails the board
 ._tank_empty
             lda tank_dry
-            cmp #IMAGE_LINES
+            cmp #TANK_DRY
             bcc ._tank_out
             beq ._tank_dry
             dec tank_dry                    ; the wait (TANK_DRY_WAIT)
@@ -568,16 +553,25 @@ tank_tick
             sta mode_timer
             lda #RED
             sta board_color
-            lda #0
-            sta test_rot                    ; (not a shot's hold: no drain)
 ._tank_out
             rts
 
-; target_match's slot k (frame & 3): bits 2k+1..2k, MATCH_UNTESTED all set
-TANK_SLOT
-    byte $03, $0c, $30, $c0
+; a charge's steps, where the beam pays: its first frame, then each
+; TANK_UNITS'th of BLOCK_FIRE_THRESHOLD (never the threshold itself, where
+; a charge waits)
+TANK_DRAIN_STEP = BLOCK_FIRE_THRESHOLD / TANK_UNITS
+TANK_DRAIN_AT
+.step SET 0
+    REPEAT TANK_UNITS
+    byte 1 + .step * TANK_DRAIN_STEP
+.step SET .step + 1
+    REPEND
+    IF TANK_DRAIN_STEP * TANK_UNITS != BLOCK_FIRE_THRESHOLD
+        ECHO "TANK_DRAIN_AT: BLOCK_FIRE_THRESHOLD in TANK_UNITS steps"
+        ERR
+    ENDIF
     IF MATCH_UNTESTED != 3
-        ECHO "TANK_SLOT: MATCH_UNTESTED is a slot's bits all set"
+        ECHO "tank_tick: MATCH_UNTESTED is a slot's bits all set"
         ERR
     ENDIF
     IF MATCH_YES != 0

@@ -113,6 +113,17 @@ MOVE_WANDER = 7       ; straight drifts that bounce, x and y at 2:3
 ; to it).
 POUR_TURNS = 4
 POUR_GAIN_MAX = 18
+; tank_dry counts quarter lines (TANK_UNITS a line: a binary fixed point,
+; the line in its high bits), so a cost can be a part of a line: the beam
+; drains a shot's cost a quarter at a time as it charges (tank_tick), and
+; a refused turn costs TURN_REFUSED_UNITS (move_tick). The kernels draw
+; whole lines: tank_lines, tank_dry / TANK_UNITS (logic_tick). The tank is
+; empty at TANK_EMPTY and still plays; a cost it can't pay leaves it past
+; TANK_DRY, dry (tank_tick)
+TANK_UNITS = 4
+TANK_EMPTY = IMAGE_LINES * TANK_UNITS
+TANK_DRY = TANK_EMPTY + 1
+TURN_REFUSED_UNITS = 1
 
 ; the shapes of shift X: SHIFT_SHAPES in a row from SHIFT_FIRST, two shifts
 ; a tier (the even shift the easier half), then SHIFT_BOSS: one of the next
@@ -147,8 +158,9 @@ POUR_GAIN_MAX = 18
 ; columns it reads (SHIFT_COLUMN SHIFT_COL_*, a byte a shift), so a shift
 ; is tuned here alone.
 ;   {1} its shapes' movement, {2} its boss's (MOVE_*)
-;   {3} the tank lines a block shot costs (tank_tick), {4} a turn
-;       (move_tick); the pour's refill is the next board's, at these
+;   {3} the tank lines a block's full charge costs (tank_tick drains it
+;       a quarter at a time as the beam charges), {4} a turn (move_tick);
+;       the pour's refill is the next board's, at these
 ;   {5} its boss's name (TEXT_BOSS, _text_data.asm)
 ; The shapes are still for the first two shifts; from the third they move
 ; as the boss two shifts before them did. Every boss moves.
@@ -193,10 +205,10 @@ SHIFT_COL SET {1}
         ERR
     ENDIF
   ENDM
-; A shot or turn that empties the tank sets tank_dry TANK_DRY_WAIT past
-; IMAGE_LINES (still drawn all dry): play counts it back down a frame at a
-; time, so the match test (a turn a frame) answers a final shot that wins
-; before the board fails for want of power (tank_tick)
+; A cost the tank can't pay sets tank_dry TANK_DRY_WAIT past TANK_DRY
+; (drawn all dry): play counts it back down a frame at a time, so the
+; match test (a turn a frame) answers a final shot that wins before the
+; board fails for want of power (tank_tick)
 TANK_DRY_WAIT = 5
 MAX_PLAYER_X = SIDEBAR_X - 10 ; the ship stops short of the sidebar
 AUDIO_VOLUME = 8
@@ -408,7 +420,8 @@ stream_hmbl   ds 1 ; HMBL for the stream's first row: a drip's DRIP_ALIGN, else 
 board_x       ds 1 ; the board's offset: pixels right (BOARD_X_MIN to BOARD_X_MAX)
 board_y       ds 1 ;   and lines down (BOARD_Y_MIN to BOARD_Y_MAX)
 move_t        ds 1 ; the frames into play, for the movement engine (bank 6)
-move_tmp      ds 1 ;   and its scratch
+move_tmp      ds 1 ;   and its scratch; after it, in overscan, logic_tick
+tank_lines    = move_tmp ; leaves the tank's dry lines here for the kernels
 turn_req      ds 1 ; a turn the player pressed (1 cw, -1 ccw), for bank 6 to
                    ; take or refuse (_move.asm); 0 none
 rail_hue      ds 1 ; the power rail's hue: ENERGY_HUE, or a flash's (bank 6)
@@ -1061,7 +1074,7 @@ draw_return
             sta CTRLPF                      ; 3 26  (the beam's dots: 1 clock)
             lda #7                          ; 2 28  the target image: quad width, teal
             sta NUSIZ1                      ; 3 31
-            lda tank_dry                    ; 3 34  the tank: lines dry from the top
+            lda tank_lines                  ; 3 34  the tank: lines dry from the top
             sta hm_vars                     ; 3 37  (hm_vars: the kernels are done with them)
             lda #0                          ; 2 39  the top border row
             sta image_grp1                  ; 3 42
@@ -1169,6 +1182,13 @@ draw_return
             sta PF2                         ; 3 27
             lda #IMAGE_BORDER               ; 2 29  the image's bottom border
             sta GRP1                        ; 3 32
+            lda tank_lines                  ; 3 35  the tank's bottom: teal while
+            cmp #IMAGE_LINES                ; 2 37  any power is left, grey once
+            lda #ENERGY_COLOR               ; 2 39  it is empty
+            bcc ._track_bottom_wet          ; 2 41
+            lda #IMAGE_DRY                  ; 2 43
+._track_bottom_wet
+            sta COLUP1                      ; 3 46  (P1 from pixel 128: cycle 65)
 _track_rail_loop                            ;       lines 3-5: the top rail
             sta WSYNC
             lda SHIP_GFX,y                  ; 4  4
