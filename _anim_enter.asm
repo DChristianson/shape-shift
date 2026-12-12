@@ -5,9 +5,11 @@
 ; (game_mode: the mode whose end loaded it) or a transition's NEXT_ENTRANCE
 ; (game_mode: that transition). The game's first board shows the shift's
 ; instructions first; a dry tank's (after the fail it forced) is game
-; over; after that the entrances take turns by shape:
-; level_counter mod 3 picks spin & burst, column drop or row slide (no RAM:
-; a shape tried again enters the same way). A table, not a division: this
+; over. Once a new target has formed (GM_FORM), a shift's first shows the
+; shift's instructions and its boss the boss's announcement, then it
+; enters. The entrances take turns: position plus shift, mod 3, picks spin
+; & burst, column drop or row slide (no RAM: a shape tried again enters
+; the same way). A table, not a division: this
 ; runs in the overscan that loads the shape, which has little time left
     DEF_LBL next_board_mode
             ldx #GM_FORM                    ; a load at the pour's end: it forms
@@ -21,14 +23,36 @@
             lda tank_dry                    ; the shift is lost
             cmp #IMAGE_LINES
             bcs ._next_board_start
-            ldy level_counter               ; below NUM_SHAPES (timeout_load)
+            lda game_mode                   ; the new target has formed: a
+            cmp #GM_FORM                    ; shift's first is announced (its
+            bne ._next_board_enter          ; instructions), and its boss
+            lda level_counter
+            and #$0f
+            ldx #GM_INSTRUCT
+            cmp #0
+            beq ._next_board_start
+            ldx #GM_BOSS
+            cmp #SHIFT_SHAPES
+            beq ._next_board_start
+._next_board_enter
+            lda level_counter               ; the entrance: by position plus
+            lsr                             ; shift, mod 3
+            lsr
+            lsr
+            lsr
+            sta hm_vars
+            lda level_counter
+            and #$0f
+            clc
+            adc hm_vars
+            tay
             ldx ENTER_BY_LEVEL,y
 ._next_board_start
             JMP_LBL start_mode
 
 ENTER_BY_LEVEL
 .level SET 0
-    REPEAT NUM_SHAPES
+    REPEAT 16 + NUM_SHIFTS
       IF .level % 3 == 0
     byte GM_ENTER
       ENDIF

@@ -398,10 +398,25 @@ FAR_NEXT
 ._far_next_special
             cmp #NEXT_ENTRANCE
             beq ._far_next_entrance
-            ldx #GM_WIN                     ; NEXT_SHAPE: as a win's hold ends
             cmp #NEXT_SHAPE
-            beq ._far_next_load
-            ldx #GM_FAIL                    ; SAME_SHAPE: as a fail's
+            bne ._far_next_load             ; SAME_SHAPE: this one again
+            ldy level_counter               ; NEXT_SHAPE: the next position
+            iny
+            tya
+            and #$0f
+            cmp #SHIFT_SHAPES + 1
+            bcc ._far_next_level            ; (the boss is SHIFT_SHAPES)
+            tya                             ; past the boss: the next shift
+            and #$f0
+            clc
+            adc #$10
+            cmp #NUM_SHIFTS << 4
+            bcc ._far_next_shift
+            lda #0                          ; past the last shift: the first
+._far_next_shift
+            tay
+._far_next_level
+            sty level_counter
 ._far_next_load
             JMP_LBL timeout_load
 ._far_next_entrance

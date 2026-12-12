@@ -130,10 +130,19 @@ move_tick
             rts
 ;; the shape's pattern at move_t
 ._move_pattern
-            lda level_counter               ; (until the shift table: by shape)
-            and #7
+            lda level_counter               ; the shift's pattern: its boss's,
+            lsr                             ; or its shapes'
+            lsr
+            lsr
+            lsr
             tax
-            lda MOVE_BY_LEVEL,x
+            lda level_counter
+            and #$0f
+            cmp #SHIFT_SHAPES
+            lda SHIFT_MOVE,x
+            bcc ._move_regular
+            lda SHIFT_BOSS_MOVE,x
+._move_regular
             ldy move_t
             inc move_t
             cmp #MOVE_SWAY
@@ -279,10 +288,19 @@ move_tint
 ._move_tint_done
             rts
 
-; the pattern by shape (level_counter mod 8), until the shift table
-; (tasks 25 and 26) says which shapes move and how
-MOVE_BY_LEVEL
-    byte MOVE_NONE, MOVE_SWAY, MOVE_BOB, MOVE_EIGHT
-    byte MOVE_QSPIN, MOVE_FSPIN, MOVE_PATROL, MOVE_WANDER
+; by shift, the pattern of its shapes and of its boss. The shapes are
+; still for the first two shifts; every boss moves. (Placeholders: the
+; shift table, task 26, sets them.)
+SHIFT_MOVE
+    byte MOVE_NONE, MOVE_NONE, MOVE_SWAY, MOVE_BOB, MOVE_SWAY
+    byte MOVE_EIGHT, MOVE_BOB, MOVE_WANDER, MOVE_EIGHT, MOVE_PATROL
+SHIFT_BOSS_MOVE
+    byte MOVE_SWAY, MOVE_BOB, MOVE_EIGHT, MOVE_QSPIN, MOVE_FSPIN
+    byte MOVE_PATROL, MOVE_WANDER, MOVE_QSPIN, MOVE_PATROL, MOVE_WANDER
+SHIFT_MOVE_END
+    IF SHIFT_BOSS_MOVE - SHIFT_MOVE != NUM_SHIFTS || SHIFT_MOVE_END - SHIFT_BOSS_MOVE != NUM_SHIFTS
+        ECHO "SHIFT_MOVE, SHIFT_BOSS_MOVE: a pattern a shift"
+        ERR
+    ENDIF
 
     include "_move_data.asm"

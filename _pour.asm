@@ -6,7 +6,8 @@
 ;   (a row every POUR_SINK_FRAMES), then fresh pixels pour down the sidebar
 ;   from its top into the tank. Where they hit the surface it ripples (two
 ;   lines of waves), and while they hit it the tank fills a line every
-;   POUR_FILL_MASK + 1 frames, to POUR_GAIN_LINES or full. It
+;   POUR_FILL_MASK + 1 frames, to POUR_GAIN_LINES or full (after a boss:
+;   a line a frame, to full, for the next shift). It
 ;   ends with NEXT_SHAPE: the next shape loads, and next_board_mode sends a
 ;   load from here to GM_FORM.
 ; GM_FORM: the new target forms under the surface, a cell at a time, then
@@ -169,12 +170,17 @@ pour_stream
             cmp pour_head
             bcc ._pour_dry                  ; the head is above the waves
             beq ._pour_dry                  ; (just above them)
-            lda frame                       ; the stream hits the water: it fills,
-            and #POUR_FILL_MASK             ; a line every few frames
+            lda level_counter               ; the stream hits the water: it fills,
+            and #$0f                        ; after a boss to the top, a line a
+            cmp #SHIFT_SHAPES               ; frame, for the next shift
+            bcs ._pour_fill
+            lda frame                       ; else a line every few frames,
+            and #POUR_FILL_MASK             ; to POUR_GAIN_LINES
             bne ._pour_dry
             lda pour_filled
             cmp #POUR_GAIN_LINES
             bcs ._pour_dry                  ; poured its gain
+._pour_fill
             lda tank_dry
             beq ._pour_dry                  ; full
             dec tank_dry

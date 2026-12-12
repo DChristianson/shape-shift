@@ -1,10 +1,31 @@
 ; bank 2: board designs. The target shapes (_shapes.asm, from
 ; scripts/shapes.py), and load_shape, which the game bank jumps to for a new
-; shape: it sets target_shape to shape level_counter and jumps back to
+; shape: it sets target_shape to level_counter's shape and jumps back to
 ; load_shape_return.
+;
+; A shift's shapes: two shifts a tier, the first SHIFT_SHAPES of the tier's
+; for the even shift and the next SHIFT_SHAPES for the odd, in the tier's
+; order (easier first). Its boss: one of the next tier's other 4, so a step
+; harder. The last tier's two shifts have no next tier: their bosses are
+; that tier's last two, until harder ones are made (task 27).
 
     DEF_LBL load_shape
-            ldy level_counter
+            lda level_counter
+            lsr
+            lsr
+            lsr
+            lsr
+            tax                             ; the shift
+            lda level_counter
+            and #$0f                        ; the position
+            cmp #SHIFT_SHAPES
+            bcs ._load_boss
+            adc SHIFT_FIRST,x               ; carry clear
+            tay
+            bcc ._load_shape                ; always
+._load_boss
+            ldy SHIFT_BOSS,x
+._load_shape
     IF SHAPES_PACKED
             ; 25 bits into grid_copy (free here: only scratch inside
             ; rotate_grid and test_grid_match), most significant first
@@ -48,5 +69,27 @@
             sta target_shape+4
     ENDIF
             JMP_LBL load_shape_return
+
+; by shift: its first shape, and its boss
+SHIFT_FIRST
+.shift SET 0
+    REPEAT NUM_SHIFTS
+    byte TIER_0_START + (.shift / 2) * (TIER_1_START - TIER_0_START) + (.shift & 1) * SHIFT_SHAPES
+.shift SET .shift + 1
+    REPEND
+SHIFT_BOSS
+.shift SET 0
+    REPEAT NUM_SHIFTS
+      IF .shift / 2 + 1 < NUM_TIERS
+    byte TIER_0_START + (.shift / 2 + 1) * (TIER_1_START - TIER_0_START) + 2 * SHIFT_SHAPES + (.shift & 1)
+      ELSE
+    byte TIER_0_START + (.shift / 2) * (TIER_1_START - TIER_0_START) + 2 * SHIFT_SHAPES + 2 + (.shift & 1)
+      ENDIF
+.shift SET .shift + 1
+    REPEND
+    IF TIER_1_START - TIER_0_START < 2 * SHIFT_SHAPES + 4 || (NUM_SHIFTS + 1) / 2 > NUM_TIERS
+        ECHO "SHIFT_FIRST, SHIFT_BOSS: a tier is two shifts' shapes and 4 bosses"
+        ERR
+    ENDIF
 
     include "_shapes.asm"

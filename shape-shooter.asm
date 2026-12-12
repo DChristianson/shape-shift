@@ -84,6 +84,15 @@ IMAGE_CELL_LINES = 6 ; lines per image row
 IMAGE_LINES = 6 * IMAGE_CELL_LINES ; the image: the top border, then the 5 rows
 IMAGE_DRY = $04       ; the image's square above the tank's waterline (teal below)
 
+; the shifts: level_counter is the shift (high nibble, 0 to NUM_SHIFTS - 1)
+; and the position in it (low nibble): SHIFT_SHAPES shapes from 0, then
+; the shift's boss at SHIFT_SHAPES. A win moves on a position; the boss's
+; to the next shift's first (after the last shift: the first again).
+; load_shape (bank 2) picks each one's shape, next_board_mode (bank 6)
+; announces the shift and the boss, move_tick (bank 6) moves them.
+SHIFT_SHAPES = 8
+NUM_SHIFTS = 10
+
 ; the power economy: the tank (tank_dry) is the shift's power. Shots and
 ; turns drain it, a match's pour puts some back (capped at full), and play
 ; ends when it runs dry. In image lines, of IMAGE_LINES:
@@ -1481,17 +1490,9 @@ mode_timeout
             JMP_LBL far_timeout             ; a transition: its tables say what's next
 ._timeout_hold
             JMP_LBL hold_timeout            ; the logic bank: an exit first, or timeout_load
-; X = GM_WIN: the next shape, else this one again; then its board enters
+; level_counter's shape (a win's next: the dispatcher's NEXT_SHAPE has
+; moved it on); then its board enters
     DEF_LBL timeout_load
-            ldy level_counter
-            cpx #GM_WIN
-            bne ._timeout_save
-            iny
-            cpy #NUM_SHAPES
-            bcc ._timeout_save
-            ldy #0                          ; past the last shape: start over
-._timeout_save
-            sty level_counter
             JMP_LBL load_shape              ; designs bank: target_shape
     DEF_LBL load_shape_return
             jsr refill_grid
