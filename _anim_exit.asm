@@ -22,7 +22,6 @@ EXIT_ERASE_SPAN = 80    ; the erase's frames: the blocks share them
 EXIT_STEP = 10          ; rows and cols: frames between moves
 EXIT_BLINK = 16         ; the last cell's blink, then it's gone
 DROP_STEP_MASK = 1      ; a falling cell moves a row every 2 frames
-TANK_BLOCK_LINES = 3    ; the tank's lines a shot block drains
 
 ; X = GM_WIN, GM_FAIL or GM_INTRO: its hold ran out (the game bank's
 ; mode_timeout, in overscan). Start an exit (X = it; JMP_LBL start_mode),
@@ -479,7 +478,7 @@ exit_close_cols
 ;-----------------------------------------------------------------------
 ; the tank (tank_dry: its lines dry, 0 full to IMAGE_LINES empty), once a
 ; frame in overscan, from logic_tick (no jsr in it: the stack).
-; Drain: each block shot in play dries TANK_BLOCK_LINES more. A shot is a
+; Drain: each block shot in play dries TANK_SHOT_LINES more. A shot is a
 ; play frame that ends with fire held and player_fire 0: firing counts it
 ; up every frame (jx_game_fire), and only the shot puts it back to 0 with
 ; fire held, unless the board is turning, when test_game leaves this
@@ -488,8 +487,13 @@ exit_close_cols
 ; play on its frame (test_game: the board already matched, or failed, while
 ; fire was held): a hold's first frame (test_rot $80 from test_game, and
 ; its timer one down) with fire held was a shot's too.
-; Refill: after a match, the pour (GM_POUR, bank 4) fills it, a line each
-; frame its stream hits the water.
+; Refill: after a match, the pour (GM_POUR, bank 4) puts POUR_GAIN_LINES
+; back as its stream hits the water.
+; Empty: in play, once the tank is dry (and TANK_DRY_WAIT frames on) and
+; the match test has every turn's answer without a match (a final shot
+; that matches still wins), the board
+; fails as a wrong shot does: the fail's hold and exit, then game over
+; (next_board_mode) in place of the same shape.
 tank_tick
             lda game_mode
             beq ._tank_play
@@ -509,25 +513,57 @@ tank_tick
             rts
 ._tank_play
             lda player_fire
-            bne ._tank_done
+            bne ._tank_empty
             bit player_input
-            bmi ._tank_done                 ; fire not held
+            bmi ._tank_empty                ; fire not held
             lda frame
             and #3
             tax
             lda target_match
             and TANK_SLOT,x
             cmp TANK_SLOT,x
-            beq ._tank_done                 ; untested: turning
+            beq ._tank_empty                ; untested: turning
 ._tank_drain
             lda tank_dry
             clc
-            adc #TANK_BLOCK_LINES
+            adc #TANK_SHOT_LINES
             cmp #IMAGE_LINES
             bcc ._tank_save
-            lda #IMAGE_LINES
+            lda #IMAGE_LINES + TANK_DRY_WAIT ; dry: the test's answer first
 ._tank_save
             sta tank_dry
+            lda game_mode
+            bne ._tank_out                  ; a hold's
+;; play: dry, once the wait is out, with every turn tested and none a
+;; match, fails the board
+._tank_empty
+            lda tank_dry
+            cmp #IMAGE_LINES
+            bcc ._tank_out
+            beq ._tank_dry
+            dec tank_dry                    ; the wait (TANK_DRY_WAIT)
+            rts
+._tank_dry
+            lda target_match
+            lsr
+            and target_match
+            and #$55
+            bne ._tank_out                  ; a turn untested (MATCH_UNTESTED: 3)
+            lda target_match
+            lsr
+            ora target_match
+            and #$55
+            cmp #$55
+            bne ._tank_out                  ; a turn matches (MATCH_YES: 0): the win comes
+            lda #GM_FAIL                    ; as test_game's fail (set_mode,
+            sta game_mode                   ; set_board_color)
+            lda #MODE_FRAMES
+            sta mode_timer
+            lda #RED
+            sta board_color
+            lda #0
+            sta test_rot                    ; (not a shot's hold: no drain)
+._tank_out
             rts
 
 ; target_match's slot k (frame & 3): bits 2k+1..2k, MATCH_UNTESTED all set
@@ -535,6 +571,10 @@ TANK_SLOT
     byte $03, $0c, $30, $c0
     IF MATCH_UNTESTED != 3
         ECHO "TANK_SLOT: MATCH_UNTESTED is a slot's bits all set"
+        ERR
+    ENDIF
+    IF MATCH_YES != 0
+        ECHO "tank_tick: MATCH_YES is a slot's bits all clear"
         ERR
     ENDIF
 

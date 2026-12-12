@@ -41,7 +41,6 @@ FSPIN_END = FSPIN_AT + 4
 ; kernels' window), for this much of the tank
 TURN_RANGE_X = 12           ; pixels either side
 TURN_RANGE_Y = 3            ; lines either side
-TANK_TURN_LINES = 2
 TURN_FLASH_LEVEL = $0e      ; the rail's flash: full, at this luminance
 TURN_OK_HUE = $00           ;   white, a turn taken
 TURN_NO_HUE = RED & $f0     ;   red, refused
@@ -105,7 +104,7 @@ move_tick
             adc #TANK_TURN_LINES
             cmp #IMAGE_LINES
             bcc ._move_turn_tank
-            lda #IMAGE_LINES
+            lda #IMAGE_LINES + TANK_DRY_WAIT ; dry (tank_tick)
 ._move_turn_tank
             sta tank_dry
             ldy #TURN_OK_HUE

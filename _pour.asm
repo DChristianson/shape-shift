@@ -5,7 +5,8 @@
 ; GM_POUR: the matched target sinks into the liquid and out of the image
 ;   (a row every POUR_SINK_FRAMES), then fresh pixels pour down the sidebar
 ;   from its top into the tank. Where they hit the surface it ripples (two
-;   lines of waves), and each frame they hit it the tank fills a line. It
+;   lines of waves), and while they hit it the tank fills a line every
+;   POUR_FILL_MASK + 1 frames, to POUR_GAIN_LINES or full. It
 ;   ends with NEXT_SHAPE: the next shape loads, and next_board_mode sends a
 ;   load from here to GM_FORM.
 ; GM_FORM: the new target forms under the surface, a cell at a time, then
@@ -41,6 +42,7 @@ pour_water   = hm_vars      ; kernel B: lines Y < this are under water
 pour_crest   = hm_vars + 1  ; and the waves' lines are Y < this (above it)
 pour_wptr    = hm_vars + 2  ; (2) the waves' two bytes, less pour_water
 pour_kernel_b = hm_vars + 4 ; nonzero: kernel B
+pour_filled  = beam_hmbl    ; the lines this pour has filled (0 while it sinks)
 ; (kernel A's chrome takes hm_vars and hm_vars + 1 once kernel B's are
 ; known not to be wanted)
 
@@ -55,13 +57,13 @@ POUR_SPEED = 3              ; lines a frame, the stream's head and tail
 POUR_SINK_FRAMES = 8        ; a row: the target is gone after 5 rows' worth
 POUR_B_AT = POUR_SINK_FRAMES * NUM_COLUMNS ; kernel B from here
 POUR_START = POUR_B_AT      ; the stream's head leaves the top
-POUR_STOP = 92              ; its tail leaves the top
+POUR_FILL_MASK = 3          ; a line every 4 frames the stream hits
+POUR_STOP = POUR_START + (POUR_GAIN_LINES + 3) * (POUR_FILL_MASK + 1) ; its tail leaves the top
 POUR_FRAMES = POUR_STOP + POUR_B_LINES / POUR_SPEED + 2 ; the tail is past the bottom
-; an empty tank: the head reaches its waves (Y 3) by POUR_START + 60, and
-; it fills a line a frame; the tail must not leave the full tank's waves
-; (Y IMAGE_LINES + 2) before then
-    IF POUR_START + (POUR_B_LINES - 2) / POUR_SPEED + 1 + IMAGE_LINES > POUR_STOP + (POUR_B_LINES + 1 - (IMAGE_LINES + 3)) / POUR_SPEED
-        ECHO "POUR_STOP: an empty tank must fill before the stream ends"
+; the stream is on the surface for about POUR_STOP - POUR_START frames,
+; less the climb of the surface as it fills: the gain must fit in that
+    IF (POUR_GAIN_LINES + 1) * (POUR_FILL_MASK + 1) + POUR_GAIN_LINES / POUR_SPEED + 2 > POUR_STOP - POUR_START
+        ECHO "POUR_STOP: the stream must last long enough to pour POUR_GAIN_LINES"
         ERR
     ENDIF
 
@@ -99,6 +101,14 @@ POUR_DROP_COLOR = ENERGY_HUE | $0e ; fresh pixels: lighter than the tank's
 ;; GM_POUR's start: the target sinks a row at a time: row x shows
 ;; target_shape's row x + k (rows above 4: empty)
 ._pour_sink
+            ldx #0
+            stx pour_filled
+            ldx tank_dry
+            cpx #IMAGE_LINES
+            bcc ._pour_sink_dry
+            ldx #IMAGE_LINES                ; (past it: a dry tank's wait)
+            stx tank_dry
+._pour_sink_dry
             lsr
             lsr
             lsr                             ; / POUR_SINK_FRAMES: below 5
@@ -159,9 +169,16 @@ pour_stream
             cmp pour_head
             bcc ._pour_dry                  ; the head is above the waves
             beq ._pour_dry                  ; (just above them)
-            lda tank_dry                    ; the stream hits the water: it fills
-            beq ._pour_dry
+            lda frame                       ; the stream hits the water: it fills,
+            and #POUR_FILL_MASK             ; a line every few frames
+            bne ._pour_dry
+            lda pour_filled
+            cmp #POUR_GAIN_LINES
+            bcs ._pour_dry                  ; poured its gain
+            lda tank_dry
+            beq ._pour_dry                  ; full
             dec tank_dry
+            inc pour_filled
             jsr pour_surface
 ._pour_dry
 ;; the waves while the stream hits them: POUR_WAVES' phase, else none

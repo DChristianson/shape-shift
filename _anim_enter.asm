@@ -4,7 +4,8 @@
 ; how the new board enters, from the game bank's load_shape_return
 ; (game_mode: the mode whose end loaded it) or a transition's NEXT_ENTRANCE
 ; (game_mode: that transition). The game's first board shows the shift's
-; instructions first; after that the entrances take turns by shape:
+; instructions first; a dry tank's (after the fail it forced) is game
+; over; after that the entrances take turns by shape:
 ; level_counter mod 3 picks spin & burst, column drop or row slide (no RAM:
 ; a shape tried again enters the same way). A table, not a division: this
 ; runs in the overscan that loads the shape, which has little time left
@@ -16,6 +17,10 @@
             ldx #GM_INSTRUCT
             cmp #GM_INTRO
             beq ._next_board_start
+            ldx #GM_GAMEOVER                ; the tank ran dry (tank_tick):
+            lda tank_dry                    ; the shift is lost
+            cmp #IMAGE_LINES
+            bcs ._next_board_start
             ldy level_counter               ; below NUM_SHAPES (timeout_load)
             ldx ENTER_BY_LEVEL,y
 ._next_board_start

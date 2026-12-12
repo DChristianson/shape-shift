@@ -83,6 +83,18 @@ IMAGE_BORDER = $fe ; the image's border cells: its 7 columns
 IMAGE_CELL_LINES = 6 ; lines per image row
 IMAGE_LINES = 6 * IMAGE_CELL_LINES ; the image: the top border, then the 5 rows
 IMAGE_DRY = $04       ; the image's square above the tank's waterline (teal below)
+
+; the power economy: the tank (tank_dry) is the shift's power. Shots and
+; turns drain it, a match's pour puts some back (capped at full), and play
+; ends when it runs dry. In image lines, of IMAGE_LINES:
+TANK_SHOT_LINES = 1   ; a block shot (tank_tick)
+TANK_TURN_LINES = 1   ; a turn the player makes (move_tick)
+POUR_GAIN_LINES = 12  ; a match's pour (pour_stream)
+; A shot or turn that empties the tank sets tank_dry TANK_DRY_WAIT past
+; IMAGE_LINES (still drawn all dry): play counts it back down a frame at a
+; time, so the match test (a turn a frame) answers a final shot that wins
+; before the board fails for want of power (tank_tick)
+TANK_DRY_WAIT = 5
 MAX_PLAYER_X = SIDEBAR_X - 10 ; the ship stops short of the sidebar
 AUDIO_VOLUME = 8
 SHAPE_ROT_MAX = 5 << 2
