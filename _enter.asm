@@ -272,7 +272,7 @@ enter_vblank_end
 ; far_footer (or, for a board transition, anim_vblank: see GM_FAR); its
 ; frames; its board colour; and the mode after it: a transition, a board
 ; mode, a screen mode (the screens bank's frame loop takes over), or
-; NEXT_SHAPE, SAME_SHAPE, NEXT_ENTRANCE. A line per transition in each.
+; NEXT_LEVEL, SAME_SHAPE, NEXT_ENTRANCE. A line per transition in each.
 FAR_VBLANK_LO
     byte <(enter_vblank - 1)        ; GM_ENTER
     byte <(text_vblank - 1)         ; GM_INSTRUCT
@@ -287,6 +287,7 @@ FAR_VBLANK_LO
     byte <(anim_vblank - 1)         ; GM_FAIL_COLS
     byte <(pour_vblank - 1)         ; GM_POUR
     byte <(pour_vblank - 1)         ; GM_FORM
+    byte <(pour_vblank - 1)         ; GM_SINK
 FAR_VBLANK_HI
     byte >(enter_vblank - 1)        ; GM_ENTER
     byte >(text_vblank - 1)         ; GM_INSTRUCT
@@ -301,6 +302,7 @@ FAR_VBLANK_HI
     byte >(anim_vblank - 1)         ; GM_FAIL_COLS
     byte >(pour_vblank - 1)         ; GM_POUR
     byte >(pour_vblank - 1)         ; GM_FORM
+    byte >(pour_vblank - 1)         ; GM_SINK
 FAR_VBLANK_BANK
     byte enter_vblank_BANK          ; GM_ENTER
     byte text_vblank_BANK           ; GM_INSTRUCT
@@ -315,6 +317,7 @@ FAR_VBLANK_BANK
     byte anim_vblank_BANK           ; GM_FAIL_COLS
     byte pour_vblank_BANK           ; GM_POUR
     byte pour_vblank_BANK           ; GM_FORM
+    byte pour_vblank_BANK           ; GM_SINK
 FAR_FRAMES
     byte ENTER_FRAMES               ; GM_ENTER
     byte INSTRUCT_FRAMES            ; GM_INSTRUCT: 5 s (half speed: _text.asm)
@@ -327,8 +330,9 @@ FAR_FRAMES
     byte EXIT_DROP_FRAMES           ; GM_FAIL_SHAKE
     byte EXIT_ROWS_FRAMES           ; GM_FAIL_ROWS
     byte EXIT_COLS_FRAMES           ; GM_FAIL_COLS
-    byte POUR_FRAMES                ; GM_POUR
+    byte POUR_FRAMES - POUR_B_AT    ; GM_POUR (its stream: GM_SINK had the start)
     byte FORM_FRAMES                ; GM_FORM
+    byte POUR_B_AT                  ; GM_SINK
 FAR_COLOR
     byte WHITE                      ; GM_ENTER
     byte WHITE                      ; GM_INSTRUCT
@@ -343,20 +347,22 @@ FAR_COLOR
     byte RED                        ; GM_FAIL_COLS
     byte WHITE                      ; GM_POUR
     byte WHITE                      ; GM_FORM
+    byte WHITE                      ; GM_SINK
 FAR_NEXT
     byte GM_SHAPE                   ; GM_ENTER
-    byte NEXT_ENTRANCE              ; GM_INSTRUCT
+    byte GM_POUR                    ; GM_INSTRUCT: then the pour fills the tank
     byte NEXT_ENTRANCE              ; GM_BOSS
     byte GM_TITLE                   ; GM_GAMEOVER
     byte GM_SHAPE                   ; GM_ENTER_COLS
     byte GM_SHAPE                   ; GM_ENTER_ROWS
-    byte GM_POUR                    ; GM_WIN_COLLAPSE
-    byte GM_POUR                    ; GM_WIN_ERASE
+    byte GM_SINK                    ; GM_WIN_COLLAPSE
+    byte GM_SINK                    ; GM_WIN_ERASE
     byte SAME_SHAPE                 ; GM_FAIL_SHAKE
     byte SAME_SHAPE                 ; GM_FAIL_ROWS
     byte SAME_SHAPE                 ; GM_FAIL_COLS
-    byte NEXT_SHAPE                 ; GM_POUR: then GM_FORM (next_board_mode)
+    byte SAME_SHAPE                 ; GM_POUR: load the level's, then GM_FORM (next_board_mode)
     byte NEXT_ENTRANCE              ; GM_FORM
+    byte NEXT_LEVEL                 ; GM_SINK: the next level, its title or pour
     IF FAR_NEXT - FAR_COLOR != GM_LAST - GM_FAR + 1
         ECHO "the dispatcher's tables: a line per transition, GM_FAR to GM_LAST"
         ERR
@@ -398,9 +404,9 @@ FAR_NEXT
 ._far_next_special
             cmp #NEXT_ENTRANCE
             beq ._far_next_entrance
-            cmp #NEXT_SHAPE
-            bne ._far_next_load             ; SAME_SHAPE: this one again
-            ldy level_counter               ; NEXT_SHAPE: the next position
+            cmp #NEXT_LEVEL
+            bne ._far_next_load             ; SAME_SHAPE: the level's shape
+            ldy level_counter               ; NEXT_LEVEL: the next position
             iny
             tya
             and #$0f
@@ -417,6 +423,13 @@ FAR_NEXT
             tay
 ._far_next_level
             sty level_counter
+            ldx #GM_POUR                    ; the pour fills the tank for it, but
+            tya                             ; a shift's first shows the shift's
+            and #$0f                        ; title before
+            bne ._far_next_pour
+            ldx #GM_INSTRUCT
+._far_next_pour
+            jmp far_start
 ._far_next_load
             JMP_LBL timeout_load
 ._far_next_entrance

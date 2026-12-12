@@ -55,6 +55,7 @@ ANIM_STEP_LO
     byte <(anim_fail_cols - 1)      ; GM_FAIL_COLS
     byte <(anim_none - 1)           ; GM_POUR
     byte <(anim_none - 1)           ; GM_FORM
+    byte <(anim_none - 1)           ; GM_SINK
 ANIM_STEP_HI
     byte >(anim_none - 1)           ; GM_ENTER
     byte >(anim_none - 1)           ; GM_INSTRUCT
@@ -69,6 +70,7 @@ ANIM_STEP_HI
     byte >(anim_fail_cols - 1)      ; GM_FAIL_COLS
     byte >(anim_none - 1)           ; GM_POUR
     byte >(anim_none - 1)           ; GM_FORM
+    byte >(anim_none - 1)           ; GM_SINK
     IF ANIM_STEP_HI - ANIM_STEP_LO != GM_LAST - GM_FAR + 1
         ECHO "ANIM_STEP: a line per transition, GM_FAR to GM_LAST"
         ERR

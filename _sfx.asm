@@ -23,7 +23,17 @@ SFX_FAIL = 8 ; 60 frames, 30 table frames at 2 a frame
 SFX_ENTER = 9 ; 24 frames, 24 table frames at 1 a frame
 SFX_BOSS = 10 ; 240 frames, 60 table frames at 4 a frame
 SFX_GAMEOVER = 11 ; 96 frames, 48 table frames at 2 a frame
-SFX_COUNT = 12
+SFX_SINK = 12 ; 40 frames, 40 table frames at 1 a frame
+SFX_FORM = 13 ; 64 frames, 64 table frames at 1 a frame
+SFX_SHIFT = 14 ; 84 frames, 42 table frames at 2 a frame
+SFX_ERASE = 15 ; 96 frames, 96 table frames at 1 a frame
+SFX_COLLAPSE = 16 ; 36 frames, 36 table frames at 1 a frame
+SFX_EXIT_DROP = 17 ; 110 frames, 55 table frames at 2 a frame
+SFX_EXIT_ROWS = 18 ; 90 frames, 45 table frames at 2 a frame
+SFX_EXIT_COLS = 19 ; 90 frames, 45 table frames at 2 a frame
+SFX_ENTER_DROP = 20 ; 48 frames, 48 table frames at 1 a frame
+SFX_ENTER_SLIDE = 21 ; 48 frames, 48 table frames at 1 a frame
+SFX_COUNT = 22
 
 SFX_STATIC_DATA
     byte $68, 6, $58, 1, $58, 3, $08, 6, $68, 1, $58, 1, $98, 0, $78, 0
@@ -92,13 +102,90 @@ SFX_GAMEOVER_DATA
     byte $9c, 26, $9c, 26, $8c, 26, $8c, 26, $8c, 26, $7c, 26, $7c, 26, $7c, 26
     byte $6c, 26, $6c, 26, $6c, 26, $5c, 26, $5c, 26, $4c, 26, $4c, 26, $4c, 26
     byte $3c, 26, $3c, 26, $3c, 26, $2c, 26, $2c, 26, $2c, 26, $1c, 26, $1c, 26
+SFX_SINK_DATA
+    byte $71, 10, $61, 10, $21, 10, $21, 11, $61, 11, $61, 11, $21, 12, $21, 12
+    byte $51, 13, $51, 13, $21, 13, $21, 14, $41, 14, $41, 15, $11, 15, $11, 15
+    byte $41, 16, $41, 16, $11, 16, $11, 17, $31, 17, $31, 18, $11, 18, $11, 18
+    byte $21, 19, $21, 19, $11, 20, $01, 20, $21, 20, $11, 21, $01, 21, $01, 21
+    byte $11, 22, $11, 22, $01, 23, $01, 23, $01, 23, $01, 24, $01, 24, $01, 25
+SFX_FORM_DATA
+    byte $54, 24, $14, 24, $54, 24, $14, 24, $54, 23, $14, 23, $54, 22, $14, 22
+    byte $54, 21, $14, 21, $54, 21, $14, 21, $54, 20, $14, 20, $54, 19, $14, 19
+    byte $54, 18, $14, 18, $54, 18, $14, 18, $54, 17, $14, 17, $54, 16, $14, 16
+    byte $54, 15, $14, 15, $54, 15, $14, 15, $54, 14, $14, 14, $54, 13, $14, 13
+    byte $54, 12, $14, 12, $54, 12, $14, 12, $54, 11, $14, 11, $54, 10, $14, 10
+    byte $54, 9, $14, 9, $54, 9, $14, 9, $54, 8, $14, 8, $54, 7, $14, 7
+    byte $54, 6, $14, 6, $64, 11, $64, 14, $64, 11, $54, 14, $54, 11, $54, 14
+    byte $44, 11, $44, 14, $34, 11, $34, 14, $34, 11, $24, 14, $24, 11, $14, 14
+SFX_SHIFT_DATA
+    byte $9c, 19, $9c, 19, $8c, 19, $8c, 19, $7c, 19, $7c, 19, $9c, 15, $9c, 15
+    byte $8c, 15, $8c, 15, $7c, 15, $7c, 15, $9c, 12, $9c, 12, $8c, 12, $8c, 12
+    byte $7c, 12, $7c, 12, $ac, 9, $ac, 9, $9c, 9, $9c, 9, $8c, 9, $8c, 9
+    byte $8c, 9, $7c, 9, $7c, 9, $6c, 9, $6c, 9, $6c, 9, $5c, 9, $5c, 9
+    byte $5c, 9, $4c, 9, $4c, 9, $3c, 9, $3c, 9, $3c, 9, $2c, 9, $2c, 9
+    byte $1c, 9, $1c, 9
+SFX_ERASE_DATA
+    byte $84, 8, $44, 8, $00, 0, $00, 0, $84, 13, $44, 13, $00, 0, $00, 0
+    byte $84, 7, $44, 7, $00, 0, $00, 0, $84, 10, $44, 10, $00, 0, $00, 0
+    byte $74, 12, $44, 12, $00, 0, $00, 0, $74, 6, $34, 6, $00, 0, $00, 0
+    byte $74, 5, $34, 5, $00, 0, $00, 0, $64, 12, $34, 12, $00, 0, $00, 0
+    byte $64, 9, $34, 9, $00, 0, $00, 0, $64, 13, $34, 13, $00, 0, $00, 0
+    byte $64, 8, $24, 8, $00, 0, $00, 0, $54, 8, $24, 8, $00, 0, $00, 0
+    byte $54, 12, $24, 12, $00, 0, $00, 0, $54, 13, $24, 13, $00, 0, $00, 0
+    byte $44, 13, $24, 13, $00, 0, $00, 0, $44, 12, $14, 12, $00, 0, $00, 0
+    byte $44, 11, $14, 11, $00, 0, $00, 0, $44, 7, $14, 7, $00, 0, $00, 0
+    byte $34, 8, $14, 8, $00, 0, $00, 0, $34, 7, $14, 7, $00, 0, $00, 0
+    byte $00, 0, $00, 0, $00, 0, $00, 0, $00, 0, $00, 0, $00, 0, $00, 0
+    byte $00, 0, $00, 0, $00, 0, $00, 0, $00, 0, $00, 0, $00, 0, $00, 0
+SFX_COLLAPSE_DATA
+    byte $38, 20, $38, 20, $38, 19, $48, 19, $48, 18, $48, 17, $48, 17, $48, 16
+    byte $58, 16, $58, 15, $58, 14, $58, 14, $58, 13, $68, 12, $68, 12, $68, 11
+    byte $68, 11, $78, 10, $78, 9, $78, 9, $78, 8, $78, 7, $88, 7, $88, 6
+    byte $88, 6, $88, 5, $88, 4, $98, 4, $98, 3, $98, 2, $a4, 8, $84, 8
+    byte $64, 8, $44, 8, $24, 8, $14, 8
+SFX_EXIT_DROP_DATA
+    byte $81, 24, $81, 20, $81, 24, $71, 20, $71, 24, $71, 20, $61, 24, $61, 20
+    byte $61, 24, $51, 20, $51, 24, $51, 20, $64, 8, $54, 11, $44, 14, $34, 17
+    byte $24, 20, $64, 8, $54, 11, $44, 14, $34, 17, $24, 20, $64, 8, $54, 11
+    byte $44, 14, $34, 17, $24, 20, $64, 8, $54, 11, $44, 14, $34, 17, $24, 20
+    byte $64, 8, $54, 11, $44, 14, $34, 17, $24, 20, $64, 8, $54, 11, $44, 14
+    byte $34, 17, $24, 20, $64, 8, $54, 11, $44, 14, $34, 17, $24, 20, $64, 8
+    byte $54, 11, $44, 14, $34, 17, $24, 20, $64, 8, $54, 11, $44, 14
+SFX_EXIT_ROWS_DATA
+    byte $81, 24, $81, 20, $81, 24, $71, 20, $71, 24, $71, 20, $61, 24, $61, 20
+    byte $61, 24, $51, 20, $51, 24, $51, 20, $96, 10, $66, 10, $36, 10, $00, 0
+    byte $00, 0, $96, 10, $66, 10, $36, 10, $00, 0, $00, 0, $9c, 6, $7c, 6
+    byte $4c, 6, $2c, 6, $00, 0, $54, 10, $24, 10, $00, 0, $00, 0, $54, 10
+    byte $24, 10, $00, 0, $00, 0, $54, 5, $00, 0, $54, 5, $00, 0, $54, 5
+    byte $00, 0, $54, 5, $00, 0, $00, 0, $00, 0
+SFX_EXIT_COLS_DATA
+    byte $81, 24, $81, 20, $81, 24, $71, 20, $71, 24, $71, 20, $61, 24, $61, 20
+    byte $61, 24, $51, 20, $51, 24, $51, 20, $96, 10, $66, 10, $36, 10, $00, 0
+    byte $00, 0, $96, 10, $66, 10, $36, 10, $00, 0, $00, 0, $96, 7, $66, 7
+    byte $36, 7, $00, 0, $00, 0, $96, 7, $66, 7, $36, 7, $00, 0, $00, 0
+    byte $54, 5, $00, 0, $54, 5, $00, 0, $54, 5, $00, 0, $54, 5, $00, 0
+    byte $00, 0, $00, 0, $00, 0, $00, 0, $00, 0
+SFX_ENTER_DROP_DATA
+    byte $54, 6, $54, 7, $54, 8, $54, 9, $54, 10, $54, 11, $54, 12, $54, 13
+    byte $54, 14, $54, 15, $96, 12, $66, 12, $36, 12, $00, 0, $00, 0, $00, 0
+    byte $00, 0, $00, 0, $00, 0, $66, 12, $46, 12, $26, 12, $00, 0, $00, 0
+    byte $00, 0, $36, 12, $16, 12, $00, 0, $00, 0, $00, 0, $00, 0, $00, 0
+    byte $5c, 9, $2c, 9, $00, 0, $00, 0, $00, 0, $00, 0, $00, 0, $00, 0
+    byte $00, 0, $00, 0, $00, 0, $00, 0, $5c, 9, $2c, 9, $00, 0, $00, 0
+SFX_ENTER_SLIDE_DATA
+    byte $68, 4, $68, 4, $68, 4, $58, 5, $58, 5, $58, 5, $58, 6, $58, 6
+    byte $58, 6, $48, 7, $48, 7, $48, 8, $48, 8, $48, 8, $38, 9, $38, 9
+    byte $38, 9, $38, 10, $38, 10, $38, 10, $28, 11, $28, 11, $28, 12, $64, 8
+    byte $34, 8, $00, 0, $00, 0, $00, 0, $00, 0, $00, 0, $00, 0, $00, 0
+    byte $5c, 9, $2c, 9, $00, 0, $00, 0, $00, 0, $00, 0, $00, 0, $00, 0
+    byte $00, 0, $00, 0, $00, 0, $00, 0, $5c, 9, $2c, 9, $00, 0, $00, 0
 
 ; by effect: its table, its length (table frames), its rate (a shift)
 SFX_LO
-    byte <SFX_STATIC_DATA, <SFX_RUMBLE_DATA, <SFX_START_DATA, <SFX_SHOT_DATA, <SFX_DRIP_DATA, <SFX_TURN_DATA, <SFX_REFUSED_DATA, <SFX_MATCH_DATA, <SFX_FAIL_DATA, <SFX_ENTER_DATA, <SFX_BOSS_DATA, <SFX_GAMEOVER_DATA
+    byte <SFX_STATIC_DATA, <SFX_RUMBLE_DATA, <SFX_START_DATA, <SFX_SHOT_DATA, <SFX_DRIP_DATA, <SFX_TURN_DATA, <SFX_REFUSED_DATA, <SFX_MATCH_DATA, <SFX_FAIL_DATA, <SFX_ENTER_DATA, <SFX_BOSS_DATA, <SFX_GAMEOVER_DATA, <SFX_SINK_DATA, <SFX_FORM_DATA, <SFX_SHIFT_DATA, <SFX_ERASE_DATA, <SFX_COLLAPSE_DATA, <SFX_EXIT_DROP_DATA, <SFX_EXIT_ROWS_DATA, <SFX_EXIT_COLS_DATA, <SFX_ENTER_DROP_DATA, <SFX_ENTER_SLIDE_DATA
 SFX_HI
-    byte >SFX_STATIC_DATA, >SFX_RUMBLE_DATA, >SFX_START_DATA, >SFX_SHOT_DATA, >SFX_DRIP_DATA, >SFX_TURN_DATA, >SFX_REFUSED_DATA, >SFX_MATCH_DATA, >SFX_FAIL_DATA, >SFX_ENTER_DATA, >SFX_BOSS_DATA, >SFX_GAMEOVER_DATA
+    byte >SFX_STATIC_DATA, >SFX_RUMBLE_DATA, >SFX_START_DATA, >SFX_SHOT_DATA, >SFX_DRIP_DATA, >SFX_TURN_DATA, >SFX_REFUSED_DATA, >SFX_MATCH_DATA, >SFX_FAIL_DATA, >SFX_ENTER_DATA, >SFX_BOSS_DATA, >SFX_GAMEOVER_DATA, >SFX_SINK_DATA, >SFX_FORM_DATA, >SFX_SHIFT_DATA, >SFX_ERASE_DATA, >SFX_COLLAPSE_DATA, >SFX_EXIT_DROP_DATA, >SFX_EXIT_ROWS_DATA, >SFX_EXIT_COLS_DATA, >SFX_ENTER_DROP_DATA, >SFX_ENTER_SLIDE_DATA
 SFX_LEN
-    byte 24, 60, 42, 14, 26, 20, 4, 54, 30, 24, 60, 48
+    byte 24, 60, 42, 14, 26, 20, 4, 54, 30, 24, 60, 48, 40, 64, 42, 96, 36, 55, 45, 45, 48, 48
 SFX_RATE
-    byte 0, 1, 0, 0, 0, 0, 2, 0, 1, 0, 2, 1
+    byte 0, 1, 0, 0, 0, 0, 2, 0, 1, 0, 2, 1, 0, 0, 1, 0, 0, 1, 1, 1, 0, 0

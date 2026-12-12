@@ -818,6 +818,8 @@ screen_timeout
             sta board_x,x                   ; board_x, board_y, (free), tank_dry
             dex
             bpl ._timeout_clear
+            lda #TANK_START_DRY             ; the tank near empty: the first
+            sta tank_dry                    ; shift's title, then its pour
             JMP_LBL game_start              ; loads the shape, finishes this overscan
 
     include "_load.asm"

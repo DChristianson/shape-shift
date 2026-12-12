@@ -113,6 +113,8 @@ MOVE_WANDER = 7       ; straight drifts that bounce, x and y at 2:3
 ; to it).
 POUR_TURNS = 4
 POUR_GAIN_MAX = 18
+TANK_START_DRY = TANK_EMPTY - 4 * TANK_UNITS ; a new game's tank, near empty: the
+                      ; first shift's pour fills it
 ; tank_dry counts quarter lines (TANK_UNITS a line: a binary fixed point,
 ; the line in its high bits), so a cost can be a part of a line: the beam
 ; drains a shot's cost a quarter at a time as it charges (tank_tick), and
@@ -254,14 +256,17 @@ GM_FAIL_ROWS = 15 ; exit on a fail: to the centre row, then a line
 GM_FAIL_COLS = 16 ; exit on a fail: to the centre column, then collapse
 GM_POUR    = 17 ; after a win's exit: the target sinks, the tank refills (bank 4)
 GM_FORM    = 18 ; the next target forms under the surface, then it enters (bank 4)
-GM_LAST    = 18
+GM_SINK    = 19 ; after a win's exit: the target dissolves into the tank (bank 4),
+               ; then the next level; a shift's first shows its title, then
+               ; the pour fills the tank
+GM_LAST    = 19
 ; the text screens' timers (half speed: _text.asm), for the dispatcher
 ; and the audio
 INSTRUCT_FRAMES = 150 ; 5 s
 BOSS_FRAMES = 120     ; 4 s
 GAMEOVER_FRAMES = 180 ; 6 s
 ; a transition's next mode (FAR_NEXT, bank 3) can also be one of these
-NEXT_SHAPE = $80    ; load the next shape (as a win's hold ends), then it enters
+NEXT_LEVEL = $80    ; on a position (or a shift): its title (a shift's first), or the pour
 SAME_SHAPE = $81    ; load this shape again (as a fail's), then it enters
 NEXT_ENTRANCE = $82 ; this board enters: next_board_mode (bank 6) picks how
 ; Board transitions: a transition whose FAR_VBLANK is anim_vblank (bank 6)

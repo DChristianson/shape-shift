@@ -144,6 +144,120 @@ def game_over():
     return held(12, 8) + held(16, 8) + held(19, 8) + note(PURE3, 26, fade(24, 9, 1))
 
 
+def at(length, events, fill=(0, 0, 0)):
+    """length frames of fill, with each (frame, frames) event laid in."""
+    out = [fill] * length
+    for start, frames in events:
+        for i, fr in enumerate(frames):
+            if 0 <= start + i < length:
+                out[start + i] = fr
+    return out
+
+
+def rattle(n):
+    """The fail exits' shake: a low rattle, n frames."""
+    return [((8 if i % 2 == 0 else 4) - i * 4 // max(1, n), POLY4, 20 if (i // 2) % 2 else 24)
+            for i in range(n)]
+
+
+def clunk(vols=(9, 6, 3), freq=10):
+    return note(DIV31, freq, vols)
+
+
+def sink():
+    """The old target dissolving into the tank: bubbles, deeper as it
+    goes, its 40 frames."""
+    out = []
+    for i in range(40):
+        v = (7 if i % 4 < 2 else 3) * (40 - i) // 40
+        out.append((v, POLY4, 10 + i * 15 // 39))
+    return out
+
+
+def form():
+    """The next target forming under the surface: a tick a cell (25 of
+    them, 2 frames apart) rising, then a shimmer as it settles."""
+    out = []
+    for c in range(25):
+        f = 24 - c * 18 // 24
+        out += [(5, PURE, f), (1, PURE, f)]
+    for i in range(14):
+        out.append((max(1, 6 - i * 5 // 13), PURE, 14 if i % 2 else 11))
+    return out
+
+
+def shift_title():
+    """A shift's title: a rising fanfare, C, E, G, then a high C held."""
+    return (note(PURE3, 19, fade(6, 9, 7)) + note(PURE3, 15, fade(6, 9, 7)) +
+            note(PURE3, 12, fade(6, 9, 7)) + note(PURE3, 9, fade(24, 10, 1)))
+
+
+def erase():
+    """The win's random erase: sparkles as the blocks flash out, thinning
+    over its 80 frames."""
+    r = random.Random(3)
+    out = []
+    for i in range(96):
+        if i < 80 and i % 4 == 0:
+            out.append((max(2, 8 - i // 14), PURE, r.randint(5, 13)))
+        elif i < 80 and i % 4 == 1:
+            out.append((max(1, 4 - i // 20), PURE, out[-1][2]))
+        else:
+            out.append((0, 0, 0))
+    return out
+
+
+def collapse():
+    """The win's collapse: a rush inward, rising, then the flash."""
+    rush = [(v, NOISE, 20 - i * 18 // 29) for i, v in enumerate(fade(30, 3, 9))]
+    return rush + note(PURE, 8, [10, 8, 6, 4, 2, 1])
+
+
+def exit_drop():
+    """The fail's shake, then blocks dropping out: a falling whistle for
+    each, every 10 frames (rate 2: 5 table frames)."""
+    out = [(v, c, f) for i, (v, c, f) in enumerate(rattle(24)) if i % 2 == 0]
+    while len(out) < 55:
+        out += [(v, PURE, f) for v, f in zip([6, 5, 4, 3, 2], [8, 11, 14, 17, 20])]
+    return out[:55]
+
+
+def exit_rows():
+    """The fail's shake, then the rows closing in (two clunks), the line
+    (a zap), it shrinking (two ticks), and the last cell's blink (rate 2)."""
+    shake = [(v, c, f) for i, (v, c, f) in enumerate(rattle(24)) if i % 2 == 0]
+    tick = note(PURE, 10, [5, 2])
+    blink = [(5, PURE, 5), (0, 0, 0)] * 4
+    return at(45, [(0, shake), (12, clunk()), (17, clunk()),
+                   (22, note(PURE3, 6, [9, 7, 4, 2])), (27, tick), (31, tick), (35, blink)])
+
+
+def exit_cols():
+    """The fail's shake, then the columns closing in (two clunks), the
+    column's rows (two more, higher), and the last cell's blink (rate 2)."""
+    shake = [(v, c, f) for i, (v, c, f) in enumerate(rattle(24)) if i % 2 == 0]
+    blink = [(5, PURE, 5), (0, 0, 0)] * 4
+    return at(45, [(0, shake), (12, clunk()), (17, clunk()),
+                   (22, clunk(freq=7)), (27, clunk(freq=7)), (32, blink)])
+
+
+def enter_drop():
+    """The column drop: a falling whistle, a thud as it lands, two
+    bounces, then a click as each pair of lines joins."""
+    whistle = [(5, PURE, f) for f in range(6, 16)]
+    click = note(PURE3, 9, [5, 2])
+    return at(48, [(0, whistle), (10, clunk((9, 6, 3), 12)), (19, clunk((6, 4, 2), 12)),
+                   (25, clunk((3, 1), 12)), (32, click), (44, click)])
+
+
+def enter_slide():
+    """The row slide: a swoosh easing in, a click as it stops, then a click
+    as each pair of lines joins."""
+    swoosh = [(v, NOISE, 4 + i * 8 // 22) for i, v in enumerate(fade(23, 6, 2))]
+    click = note(PURE3, 9, [5, 2])
+    return at(48, [(0, swoosh), (23, note(PURE, 8, [6, 3])), (32, click), (44, click)])
+
+
 # name, rate (frames a table frame), frames, what it is for
 EFFECTS = [
     ('SFX_STATIC', 1, static()),
@@ -158,6 +272,16 @@ EFFECTS = [
     ('SFX_ENTER', 1, enter()),
     ('SFX_BOSS', 4, boss()),
     ('SFX_GAMEOVER', 2, game_over()),
+    ('SFX_SINK', 1, sink()),
+    ('SFX_FORM', 1, form()),
+    ('SFX_SHIFT', 2, shift_title()),
+    ('SFX_ERASE', 1, erase()),
+    ('SFX_COLLAPSE', 1, collapse()),
+    ('SFX_EXIT_DROP', 2, exit_drop()),
+    ('SFX_EXIT_ROWS', 2, exit_rows()),
+    ('SFX_EXIT_COLS', 2, exit_cols()),
+    ('SFX_ENTER_DROP', 1, enter_drop()),
+    ('SFX_ENTER_SLIDE', 1, enter_slide()),
 ]
 
 # channel 1's drones: (control, frequency, volume) and how the driver moves

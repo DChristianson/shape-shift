@@ -93,22 +93,31 @@ POUR_DROP_COLOR = ENERGY_HUE | $0e ; fresh pixels: lighter than the tank's
             lda game_mode
             cmp #GM_FORM
             beq ._pour_form
-            lda #POUR_FRAMES
-            sec
-            sbc mode_timer                  ; the frames in
+            cmp #GM_SINK
+            beq ._pour_sink
+            lda #POUR_FRAMES                ; GM_POUR: the frames in, from its
+            sec                             ; stream's start (POUR_B_AT: its
+            sbc mode_timer                  ; timer leaves out GM_SINK's)
             cmp #POUR_B_AT
-            bcc ._pour_sink
+            beq ._pour_start
             jmp pour_stream
 
-;; GM_POUR's start: the target sinks a row at a time: row x shows
-;; target_shape's row x + k (rows above 4: empty)
-._pour_sink
+;; GM_POUR's first frame: what it will pour (pour_gain), from empty
+;; (pour_filled), into a tank no drier than empty
+._pour_start
             ldx #0
             stx pour_filled
-;; the gain: the next board's blocks to shoot (SHAPE_SHOTS) at the shift's
-;; shot cost, and POUR_TURNS turns at its turn cost. The next board: the
-;; next position's shape (SHIFT_FIRST_4), or at SHIFT_SHAPES the boss's
-;; (after the boss the gain is unused: it fills the tank)
+            ldx tank_dry
+            cpx #TANK_EMPTY
+            bcc ._pour_start_dry
+            ldx #TANK_EMPTY                 ; (past it: a dry tank's wait)
+            stx tank_dry
+._pour_start_dry
+;; the gain: the board's blocks to shoot (SHAPE_SHOTS) at the shift's
+;; shot cost, and POUR_TURNS turns at its turn cost. The board: the
+;; level's (GM_SINK's end moved it on), its position's shape
+;; (SHIFT_FIRST_4), or at SHIFT_SHAPES the boss's (a shift's first, at 0,
+;; fills the tank instead)
             lda level_counter
             lsr
             lsr
@@ -116,9 +125,7 @@ POUR_DROP_COLOR = ENERGY_HUE | $0e ; fresh pixels: lighter than the tank's
             lsr
             tax                             ; the shift
             lda level_counter
-            and #$0f
-            clc
-            adc #1                          ; the next position
+            and #$0f                        ; the position
             cmp #SHIFT_SHAPES
             bcs ._pour_gain_boss
             adc SHIFT_FIRST_4,x             ; carry clear
@@ -151,15 +158,15 @@ POUR_DROP_COLOR = ENERGY_HUE | $0e ; fresh pixels: lighter than the tank's
             lda #POUR_GAIN_MAX
 ._pour_gain_save
             sta pour_gain
-            lda #POUR_FRAMES                ; the frames in, again
+            lda #POUR_B_AT
+            jmp pour_stream
+
+;; GM_SINK: the target sinks a row at a time: row x shows target_shape's
+;; row x + k (rows above 4: empty)
+._pour_sink
+            lda #POUR_B_AT
             sec
-            sbc mode_timer
-            ldx tank_dry
-            cpx #TANK_EMPTY
-            bcc ._pour_sink_dry
-            ldx #TANK_EMPTY                 ; (past it: a dry tank's wait)
-            stx tank_dry
-._pour_sink_dry
+            sbc mode_timer                  ; the frames in
             lsr
             lsr
             lsr                             ; / POUR_SINK_FRAMES: below 5
@@ -221,9 +228,8 @@ pour_stream
             bcc ._pour_dry                  ; the head is above the waves
             beq ._pour_dry                  ; (just above them)
             lda level_counter               ; the stream hits the water: it fills,
-            and #$0f                        ; after a boss to the top, a line a
-            cmp #SHIFT_SHAPES               ; frame, for the next shift
-            bcs ._pour_fill
+            and #$0f                        ; for a shift's first to the top, a
+            beq ._pour_fill                 ; line a frame
             lda frame                       ; else a line every few frames,
             and #POUR_FILL_MASK             ; to the next board's need
             bne ._pour_dry
@@ -363,6 +369,7 @@ pour_vblank_end
 
 ; kernel A, from the first line after vblank (36), cycle 36: the board's
 ; lines, empty but for the sidebar, to line 175; then the chrome
+    IN_ONE_PAGE 64                  ; (pour_kernel_a to its end: under 64 bytes)
 pour_kernel_a
             lda #SIDEBAR_COLOR              ; 38
             sta COLUPF                      ; 41  line 36: the sidebar alone
@@ -377,6 +384,11 @@ pour_kernel_a
             dey                             ; 2 42
             bne ._pour_a_line               ; 3 45
             jmp pour_chrome
+pour_kernel_a_end
+    IF pour_kernel_a_end - pour_kernel_a > 64
+        ECHO "pour_kernel_a: more than its IN_ONE_PAGE's 64 bytes"
+        ERR
+    ENDIF
     IF (._pour_a_line & $ff00) != ((. - 1) & $ff00)
         ECHO "pour_kernel_a: its loop crosses a page"
         ERR
