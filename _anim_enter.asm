@@ -20,8 +20,8 @@
             cmp #GM_INTRO
             beq ._next_board_start
             ldx #GM_GAMEOVER                ; the tank ran dry (tank_tick):
-            lda tank_dry                    ; the shift is lost
-            cmp #IMAGE_LINES
+            lda tank_dry                    ; the shift is lost (empty, after
+            cmp #TANK_EMPTY                 ; a fail: nothing left to shoot)
             bcs ._next_board_start
             lda game_mode                   ; the new target has formed: a
             cmp #GM_FORM                    ; shift's first is announced (its

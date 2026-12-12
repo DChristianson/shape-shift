@@ -22,5 +22,18 @@ frames. Two builds run on it see the same inputs.
 | `sweep.py ROM SYM` | Line counts over board offsets: turns, fire, melt, beam and drips at each setting. |
 | `sweep_rot.py ROM SYM [PNG_DIR]` | Line counts with each rotation step held, at the offset corners. |
 
+These drive their own input, for the game's rules (each has its usage at its top):
+
+| Script | What it checks |
+|---|---|
+| `trace.py ROM SYM [--frames N] [--force F:MODE:TIMER] [--label WAIT ...]` | Random play with a win every 700 frames; a line per frame of the movement, turn and tank state. On stderr the lowest stack pointer and each wait loop's least timer left, by mode. |
+| `trace_turns.py TRACE.out ...` | From `trace.py`'s output: line counts, turns taken and refused, the board holding still and in the rotated window while it turns, the tint, the turn cost. |
+| `pixhash.py ROM SYM FRAMES "" "" DIR` | A pixel hash a frame, through start and some play; `diff` two builds'. |
+| `shift_walk.py ROM SYM START END` | Wins board after board from level START: each shape, the instructions and boss screens, each pour against the next board's need, a full tank at each shift. |
+| `power_cases.py ROM SYM gain\|dry\|winfirst` | The pour's gain at several tank levels; a dry tank to game over and the title; a win on a dry tank. |
+| `costs.py ROM SYM` | The beam's charge steps, a release and recharge, a refused and a taken turn. |
+| `lines.py ROM SYM` | The tank's first line, where its sprite and the ship are placed, and the board's lowest line at rest and at each turning step. |
+| `tank_png.py ROM SYM OUT.png DRY ...` | The tank at each `tank_dry` (4 units a line), side by side. |
+
 Every frame should be 262 lines. For a change that shouldn't alter the
 picture, compare `pixtrace.py` output against the build before it.

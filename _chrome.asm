@@ -95,7 +95,7 @@
             sta HMCLR                       ; 3 35
             lda #1                          ; 2 37
             sta CTRLPF                      ; 3 40  past the left copy: no score mode
-            lda tank_dry                    ; 3 43  the tank: lines dry from the top
+            lda tank_lines                  ; 3 43  the tank: lines dry from the top
             sta hm_vars                     ; 3 46
 
 ;; the target image, 36 lines, as the game draws it (without the beam's
@@ -162,6 +162,13 @@
             sta PF2                         ; 3 24
             lda #IMAGE_BORDER               ; 2 26  the image's bottom border
             sta GRP1                        ; 3 29
+            lda tank_lines                  ; 3 32  its colour: teal while any
+            cmp #IMAGE_LINES                ; 2 34  power is left, grey once the
+            lda #ENERGY_COLOR               ; 2 36  tank is empty
+            bcc .bottom_wet                 ; 2 38
+            lda #IMAGE_DRY                  ; 2 40
+.bottom_wet
+            sta COLUP1                      ; 3 43
 .rail_loop                           ;       lines 3-5: the top rail
             sta WSYNC
             lda {2},y            ; 4  4

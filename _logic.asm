@@ -11,6 +11,14 @@
             jsr move_tick                   ; (_move.asm: no jsr in it)
             jsr move_tint                   ;   (the board where move_tick left it)
             jsr tank_tick                   ; (_anim_exit.asm: no jsr in it)
+            lda tank_dry                    ; the dry lines, for the kernels
+            lsr                             ; (TANK_UNITS a line)
+            lsr
+            sta tank_lines
+    IF TANK_UNITS != 4
+        ECHO "logic_tick: tank_lines is tank_dry / 4"
+        ERR
+    ENDIF
             JMP_LBL audio_tick
 
 ;-----------------------------------------------------------------------

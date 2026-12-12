@@ -155,9 +155,9 @@ POUR_DROP_COLOR = ENERGY_HUE | $0e ; fresh pixels: lighter than the tank's
             sec
             sbc mode_timer
             ldx tank_dry
-            cpx #IMAGE_LINES
+            cpx #TANK_EMPTY
             bcc ._pour_sink_dry
-            ldx #IMAGE_LINES                ; (past it: a dry tank's wait)
+            ldx #TANK_EMPTY                 ; (past it: a dry tank's wait)
             stx tank_dry
 ._pour_sink_dry
             lsr
@@ -233,7 +233,12 @@ pour_stream
 ._pour_fill
             lda tank_dry
             beq ._pour_dry                  ; full
-            dec tank_dry
+            sec
+            sbc #TANK_UNITS                 ; a line
+            bcs ._pour_fill_save
+            lda #0
+._pour_fill_save
+            sta tank_dry
             inc pour_filled
             jsr pour_surface
 ._pour_dry
@@ -299,9 +304,13 @@ pour_hmove
 
 ; pour_water and pour_crest from tank_dry; A = pour_crest
 pour_surface
+            lda tank_dry
+            lsr                             ; the dry lines (TANK_UNITS 4)
+            lsr
+            sta pour_water
             lda #IMAGE_LINES + 1
             sec
-            sbc tank_dry
+            sbc pour_water
             sta pour_water
             adc #1                          ; carry set: + 2
             sta pour_crest

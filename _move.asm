@@ -87,10 +87,13 @@ move_tick
             lda shape_rot
             ora shape_rot_dir
             bne ._move_rail                 ; mid turn
-            ldy #TURN_NO_HUE
             lda board_color
             cmp #WHITE
-            bne ._move_flash                ; out of range
+            beq ._move_turn_ok
+            lda #TURN_REFUSED_UNITS         ; out of range: refused, for a little
+            ldy #TURN_NO_HUE
+            bne ._move_turn_pay             ; always
+._move_turn_ok
             stx shape_rot_dir
             lda level_counter               ; the shift's turn cost
             lsr
@@ -98,15 +101,18 @@ move_tick
             lsr
             lsr
             tay
-            lda tank_dry
+            lda SHIFT_TURN_LINES,y
+            asl                             ; in units (TANK_UNITS 4)
+            asl
+            ldy #TURN_OK_HUE
+._move_turn_pay
             clc
-            adc SHIFT_TURN_LINES,y
-            cmp #IMAGE_LINES
+            adc tank_dry
+            cmp #TANK_DRY
             bcc ._move_turn_tank
-            lda #IMAGE_LINES + TANK_DRY_WAIT ; dry (tank_tick)
+            lda #TANK_DRY + TANK_DRY_WAIT   ; can't pay: dry (tank_tick)
 ._move_turn_tank
             sta tank_dry
-            ldy #TURN_OK_HUE
 ._move_flash
             sty rail_hue                    ; the whole rail lit, to fade as
             lda #TURN_FLASH_LEVEL           ; the beam's does
