@@ -102,6 +102,8 @@ MOVE_QSPIN  = 4       ; sway, a quarter turn each time it crosses the middle
 MOVE_FSPIN  = 5       ; bob, then a full turn at the middle, then still
 MOVE_PATROL = 6       ; back and forth, a row a wall, turning at the middle row's
 MOVE_WANDER = 7       ; straight drifts that bounce, x and y at 2:3
+MOVE_CYCLE_A = 8      ; the final bosses': a pattern a time from MOVE_CYCLES,
+MOVE_CYCLE_B = 9      ;   the next each time one comes round (move_tick)
 
 ; the power economy: the tank (tank_dry) is the shift's power. Shots and
 ; turns drain it at the shift table's costs, in image lines (of
@@ -112,7 +114,7 @@ MOVE_WANDER = 7       ; straight drifts that bounce, x and y at 2:3
 ; pour's stream lasts long enough for POUR_GAIN_MAX (a gain past it is cut
 ; to it).
 POUR_TURNS = 4
-POUR_GAIN_MAX = 18
+POUR_GAIN_MAX = 20
 TANK_START_DRY = TANK_EMPTY - 4 * TANK_UNITS ; a new game's tank, near empty: the
                       ; first shift's pour fills it
 ; tank_dry counts quarter lines (TANK_UNITS a line: a binary fixed point,
@@ -129,8 +131,9 @@ TURN_REFUSED_UNITS = 1
 
 ; the shapes of shift X: SHIFT_SHAPES in a row from SHIFT_FIRST, two shifts
 ; a tier (the even shift the easier half), then SHIFT_BOSS: one of the next
-; tier's other 4, a step harder (the last tier's shifts: its own last two,
-; until harder ones are made, task 27). load_shape (bank 2) and the pour
+; tier's other 4, a step harder; the last tier's two shifts have no next
+; tier: theirs are the final bosses (scripts/final_bosses.py: shape
+; NUM_SHAPES and up, harder than the library). load_shape (bank 2) and the pour
 ; (bank 4, for the next board's need) each build them.
   MAC SHIFT_FIRST_TABLE
 .shift SET 0
@@ -145,7 +148,7 @@ TURN_REFUSED_UNITS = 1
       IF .shift / 2 + 1 < NUM_TIERS
     byte TIER_0_START + (.shift / 2 + 1) * (TIER_1_START - TIER_0_START) + 2 * SHIFT_SHAPES + (.shift & 1)
       ELSE
-    byte TIER_0_START + (.shift / 2) * (TIER_1_START - TIER_0_START) + 2 * SHIFT_SHAPES + 2 + (.shift & 1)
+    byte NUM_SHAPES + .shift - 2 * (NUM_TIERS - 1) ; a final boss
       ENDIF
 .shift SET .shift + 1
     REPEND
@@ -200,8 +203,8 @@ SHIFT_COL SET {1}
     SHIFT_ROW MOVE_QSPIN,  MOVE_PATROL, 1,   1,   5    ; 5 MANIFHOLD
     SHIFT_ROW MOVE_FSPIN,  MOVE_WANDER, 1,   1,   6    ; 6 KRUCIBLE
     SHIFT_ROW MOVE_PATROL, MOVE_QSPIN,  1,   1,   7    ; 7 FHLYWHEEL
-    SHIFT_ROW MOVE_WANDER, MOVE_PATROL, 1,   1,   8    ; 8 KATALYST
-    SHIFT_ROW MOVE_QSPIN,  MOVE_WANDER, 1,   1,   9    ; 9 FHURNACE
+    SHIFT_ROW MOVE_WANDER, MOVE_CYCLE_A, 1,  1,   8    ; 8 KATALYST
+    SHIFT_ROW MOVE_QSPIN,  MOVE_CYCLE_B, 1,  1,   9    ; 9 FHURNACE
     IF * - .shift_column != NUM_SHIFTS
         ECHO "the shift table: a row a shift"
         ERR
@@ -259,12 +262,15 @@ GM_FORM    = 18 ; the next target forms under the surface, then it enters (bank 
 GM_SINK    = 19 ; after a win's exit: the target dissolves into the tank (bank 4),
                ; then the next level; a shift's first shows its title, then
                ; the pour fills the tank
-GM_LAST    = 19
+GM_VICTORY = 20 ; the last shift's boss beaten: the win screen (bank 5, text),
+               ; then the title
+GM_LAST    = 20
 ; the text screens' timers (half speed: _text.asm), for the dispatcher
 ; and the audio
 INSTRUCT_FRAMES = 150 ; 5 s
 BOSS_FRAMES = 120     ; 4 s
 GAMEOVER_FRAMES = 180 ; 6 s
+VICTORY_FRAMES = 240  ; 8 s
 ; a transition's next mode (FAR_NEXT, bank 3) can also be one of these
 NEXT_LEVEL = $80    ; on a position (or a shift): its title (a shift's first), or the pour
 SAME_SHAPE = $81    ; load this shape again (as a fail's), then it enters
@@ -451,7 +457,8 @@ CODE_RAM = .
     ORG CODE_RAM
 
 grid_draw_line ds __grid_draw_line_code_size
-anim_state    ds 3 ; a board transition's own (the one running); the screens bank's
+anim_state    ds 3 ; a board transition's own (the one running); in play,
+move_cycle    = anim_state ; the final bosses' pattern count (move_tick); the screens bank's
                    ; and text screens' borrowed RAM never includes these
     IF . > $FC
         ECHO "RAM runs into the stack ($FC-$FF: 4 bytes, two jsr levels)"

@@ -47,6 +47,15 @@ move_tick
             stx turn_req                    ; (a press the frame play ended)
             ldy #ENERGY_HUE
             sty rail_hue
+            cmp #GM_ENTER                   ; a board entering: the final bosses'
+            beq ._move_cycle_reset          ; patterns start from their first
+            cmp #GM_ENTER_COLS              ; (anim_state is the exits' own:
+            beq ._move_cycle_reset          ; the entrances leave it alone)
+            cmp #GM_ENTER_ROWS
+            bne ._move_cycle_kept
+._move_cycle_reset
+            stx move_cycle                  ; (X = 0)
+._move_cycle_kept
             cmp #GM_FAIL + 1
             bcs ._move_done                 ; a transition has the offset
 ;; the win and fail holds: x 2 pixels a frame, y a line, back to 0
@@ -148,8 +157,23 @@ move_tick
             bcc ._move_regular
             lda SHIFT_BOSS_MOVE,x
 ._move_regular
+            cmp #MOVE_CYCLE_A               ; a final boss: its cycle's pattern,
+            bcc ._move_pattern_go           ; the next each time move_t comes
+            sbc #MOVE_CYCLE_A               ; round (every pattern starts and
+            asl                             ; ends at the board's place)
+            asl                             ; (carry set: the cycle * 4)
+            sta move_tmp
+            lda move_cycle
+            and #3
+            ora move_tmp
+            tax
+            lda MOVE_CYCLES,x
+._move_pattern_go
             ldy move_t
             inc move_t
+            bne ._move_t_round
+            inc move_cycle
+._move_t_round
             cmp #MOVE_SWAY
             beq ._move_sway
             cmp #MOVE_BOB
@@ -292,6 +316,11 @@ move_tint
             sty board_color
 ._move_tint_done
             rts
+
+; the final bosses' cycles (MOVE_CYCLE_A, _B), four patterns each
+MOVE_CYCLES
+    byte MOVE_PATROL, MOVE_EIGHT, MOVE_QSPIN, MOVE_SWAY      ; A: KATALYST
+    byte MOVE_WANDER, MOVE_FSPIN, MOVE_BOB, MOVE_EIGHT       ; B: FHURNACE
 
 ; the shift table's columns this bank reads (shape-shooter.asm)
 SHIFT_MOVE

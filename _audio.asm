@@ -281,6 +281,7 @@ src_text
     byte {1}(src_timed), {1}(src_timed)                      ; GM_WIN_COLLAPSE, GM_WIN_ERASE
     byte {1}(src_timed), {1}(src_timed), {1}(src_timed)      ; the fail exits
     byte {1}(src_none), {1}(src_timed), {1}(src_timed)       ; GM_POUR (its drone), GM_FORM, GM_SINK
+    byte {1}(src_text)                                       ; GM_VICTORY
   ENDM
 AUDIO_BY_MODE_LO
     AUDIO_MODES <
@@ -293,6 +294,7 @@ AUDIO_START
     byte COLLAPSE_FRAMES, EXIT_ERASE_FRAMES
     byte EXIT_DROP_FRAMES, EXIT_ROWS_FRAMES, EXIT_COLS_FRAMES
     byte 0, FORM_FRAMES, POUR_B_AT
+    byte VICTORY_FRAMES
 AUDIO_SFX
     byte 0, 0, 0, 0, 0, 0
     byte SFX_ENTER + 1, SFX_SHIFT + 1, SFX_BOSS + 1, SFX_GAMEOVER + 1
@@ -300,12 +302,13 @@ AUDIO_SFX
     byte SFX_COLLAPSE + 1, SFX_ERASE + 1
     byte SFX_EXIT_DROP + 1, SFX_EXIT_ROWS + 1, SFX_EXIT_COLS + 1
     byte 0, SFX_FORM + 1, SFX_SINK + 1
+    byte SFX_VICTORY + 1
 AUDIO_SFX_END
     IF AUDIO_BY_MODE_HI - AUDIO_BY_MODE_LO != GM_LAST + 1 || AUDIO_SFX - AUDIO_START != GM_LAST + 1 || AUDIO_SFX_END - AUDIO_SFX != GM_LAST + 1
         ECHO "AUDIO_BY_MODE, AUDIO_START, AUDIO_SFX: a byte for every mode, GM_SHAPE to GM_LAST"
         ERR
     ENDIF
-    IF GM_SHAPE != 0 || GM_WIN != 1 || GM_FAIL != 2 || GM_STARTUP != 3 || GM_TITLE != 4 || GM_INTRO != 5 || GM_ENTER != 6 || GM_INSTRUCT != 7 || GM_BOSS != 8 || GM_GAMEOVER != 9 || GM_ENTER_COLS != 10 || GM_WIN_COLLAPSE != 12 || GM_FAIL_SHAKE != 14 || GM_POUR != 17 || GM_SINK != 19
+    IF GM_SHAPE != 0 || GM_WIN != 1 || GM_FAIL != 2 || GM_STARTUP != 3 || GM_TITLE != 4 || GM_INTRO != 5 || GM_ENTER != 6 || GM_INSTRUCT != 7 || GM_BOSS != 8 || GM_GAMEOVER != 9 || GM_ENTER_COLS != 10 || GM_WIN_COLLAPSE != 12 || GM_FAIL_SHAKE != 14 || GM_POUR != 17 || GM_SINK != 19 || GM_VICTORY != 20
         ECHO "AUDIO_BY_MODE: the modes' order changed"
         ERR
     ENDIF
