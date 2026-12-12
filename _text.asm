@@ -65,10 +65,13 @@ TEXT_GAP_3 = 175 - 36 - TEXT_GAP_0 - TEXT_GAP_1 - TEXT_GAP_2 - 3 * (1 + TEXT_LIN
             sta COLUBK
             sta COLUPF                      ; black: no left copy on the first line
     CHROME_TREAD txt_tread
-            lda game_mode                   ; a shift's title: the tank without
-            cmp #GM_INSTRUCT                ; a target (the last dissolved, the
-            bne ._text_target               ; next forms after the pour, which
-            lda #0                          ; loads it again)
+            lda game_mode                   ; a shift's title, the win: the tank
+            cmp #GM_VICTORY                 ; without a target (the last
+            beq ._text_no_target_go         ; dissolved; the next forms after the
+            cmp #GM_INSTRUCT                ; pour, which loads it again)
+            bne ._text_target
+._text_no_target_go
+            lda #0
             ldx #NUM_COLUMNS - 1
 ._text_no_target
             sta target_shape,x
@@ -111,6 +114,10 @@ TEXT_GAP_3 = 175 - 36 - TEXT_GAP_0 - TEXT_GAP_1 - TEXT_GAP_2 - 3 * (1 + TEXT_LIN
             adc txt_tmp                     ; (carry clear: shift < 16)
             tax
             lda game_mode
+            cmp #GM_VICTORY
+            bne ._text_not_victory
+            jmp ._text_victory              ; (out of a branch's reach)
+._text_not_victory
             cmp #GM_BOSS
             beq ._text_boss
             bcs ._text_gameover
@@ -193,6 +200,30 @@ TEXT_GAP_3 = 175 - 36 - TEXT_GAP_0 - TEXT_GAP_1 - TEXT_GAP_2 - 3 * (1 + TEXT_LIN
             lda #WHITE
             sta txt_line_col + 1
             sta txt_line_col + 2
+            jmp text_vblank_end
+
+;; GM_VICTORY: ALL SHIFTS / FHORMED / WELL DONE
+._text_victory
+            lda #TEXT_ALL_SHIFTS
+            sta txt_line_ofs
+            sta txt_line_dig
+            lda #TEXT_FHORMED
+            sta txt_line_ofs + 1
+            sta txt_line_dig + 1
+            lda #TEXT_WELL_DONE
+            sta txt_line_ofs + 2
+            sta txt_line_dig + 2
+            lda #WHITE
+            sta txt_line_col
+            sta txt_line_col + 2
+            lda frame                       ; FHORMED in the energy's teal,
+            and #$10                        ; flashing white
+            beq ._text_victory_teal
+            lda #WHITE
+            .byte $2c
+._text_victory_teal
+            lda #ENERGY_COLOR
+            sta txt_line_col + 1
             jmp text_vblank_end
 
 ; A = the shift's boss's line (its name: the shift table's)

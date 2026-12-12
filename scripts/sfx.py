@@ -258,6 +258,17 @@ def enter_slide():
     return at(48, [(0, swoosh), (23, note(PURE, 8, [6, 3])), (32, click), (44, click)])
 
 
+
+def victory():
+    """The win screen: a fanfare up the scale, a trill, and the top note
+    ringing out, echoing once."""
+    run = (note(PURE, 29, [10] * 3) + note(PURE, 23, [10] * 3) +
+           note(PURE, 19, [10] * 3) + note(PURE, 14, [11] * 5))
+    trill = [(9, PURE, 14 if i % 2 else 11) for i in range(8)]
+    tune = run + trill + note(PURE, 14, fade(16, 10, 1))
+    return echo(tune, len(tune), 1)
+
+
 # name, rate (frames a table frame), frames, what it is for
 EFFECTS = [
     ('SFX_STATIC', 1, static()),
@@ -282,6 +293,7 @@ EFFECTS = [
     ('SFX_EXIT_COLS', 2, exit_cols()),
     ('SFX_ENTER_DROP', 1, enter_drop()),
     ('SFX_ENTER_SLIDE', 1, enter_slide()),
+    ('SFX_VICTORY', 2, victory()),
 ]
 
 # channel 1's drones: (control, frequency, volume) and how the driver moves

@@ -22,6 +22,8 @@
             bcc ._load_shape                ; always
 ._load_boss
             ldy SHIFT_BOSS,x
+            cpy #NUM_SHAPES
+            bcs ._load_final                ; a final boss (_final_bosses.asm)
 ._load_shape
     IF SHAPES_PACKED
             ; 25 bits into grid_copy (free here: only scratch inside
@@ -66,6 +68,23 @@
             sta target_shape+4
     ENDIF
             JMP_LBL load_shape_return
+._load_final
+            tya
+            sbc #NUM_SHAPES                 ; carry set
+            tay
+            lda FINAL_0,y
+            sta target_shape+0
+            lda FINAL_1,y
+            sta target_shape+1
+            lda FINAL_2,y
+            sta target_shape+2
+            lda FINAL_3,y
+            sta target_shape+3
+            lda FINAL_4,y
+            sta target_shape+4
+            JMP_LBL load_shape_return
+
+    include "_final_bosses.asm"
 
 ; by shift: its first shape, and its boss
 SHIFT_FIRST

@@ -288,6 +288,7 @@ FAR_VBLANK_LO
     byte <(pour_vblank - 1)         ; GM_POUR
     byte <(pour_vblank - 1)         ; GM_FORM
     byte <(pour_vblank - 1)         ; GM_SINK
+    byte <(text_vblank - 1)         ; GM_VICTORY
 FAR_VBLANK_HI
     byte >(enter_vblank - 1)        ; GM_ENTER
     byte >(text_vblank - 1)         ; GM_INSTRUCT
@@ -303,6 +304,7 @@ FAR_VBLANK_HI
     byte >(pour_vblank - 1)         ; GM_POUR
     byte >(pour_vblank - 1)         ; GM_FORM
     byte >(pour_vblank - 1)         ; GM_SINK
+    byte >(text_vblank - 1)         ; GM_VICTORY
 FAR_VBLANK_BANK
     byte enter_vblank_BANK          ; GM_ENTER
     byte text_vblank_BANK           ; GM_INSTRUCT
@@ -318,6 +320,7 @@ FAR_VBLANK_BANK
     byte pour_vblank_BANK           ; GM_POUR
     byte pour_vblank_BANK           ; GM_FORM
     byte pour_vblank_BANK           ; GM_SINK
+    byte text_vblank_BANK           ; GM_VICTORY
 FAR_FRAMES
     byte ENTER_FRAMES               ; GM_ENTER
     byte INSTRUCT_FRAMES            ; GM_INSTRUCT: 5 s (half speed: _text.asm)
@@ -333,6 +336,7 @@ FAR_FRAMES
     byte POUR_FRAMES - POUR_B_AT    ; GM_POUR (its stream: GM_SINK had the start)
     byte FORM_FRAMES                ; GM_FORM
     byte POUR_B_AT                  ; GM_SINK
+    byte VICTORY_FRAMES             ; GM_VICTORY: 8 s (half speed)
 FAR_COLOR
     byte WHITE                      ; GM_ENTER
     byte WHITE                      ; GM_INSTRUCT
@@ -348,6 +352,7 @@ FAR_COLOR
     byte WHITE                      ; GM_POUR
     byte WHITE                      ; GM_FORM
     byte WHITE                      ; GM_SINK
+    byte WHITE                      ; GM_VICTORY
 FAR_NEXT
     byte GM_SHAPE                   ; GM_ENTER
     byte GM_POUR                    ; GM_INSTRUCT: then the pour fills the tank
@@ -363,6 +368,7 @@ FAR_NEXT
     byte SAME_SHAPE                 ; GM_POUR: load the level's, then GM_FORM (next_board_mode)
     byte NEXT_ENTRANCE              ; GM_FORM
     byte NEXT_LEVEL                 ; GM_SINK: the next level, its title or pour
+    byte GM_TITLE                   ; GM_VICTORY
     IF FAR_NEXT - FAR_COLOR != GM_LAST - GM_FAR + 1
         ECHO "the dispatcher's tables: a line per transition, GM_FAR to GM_LAST"
         ERR
@@ -418,7 +424,8 @@ FAR_NEXT
             adc #$10
             cmp #NUM_SHIFTS << 4
             bcc ._far_next_shift
-            lda #0                          ; past the last shift: the first
+            ldx #GM_VICTORY                 ; past the last shift: won
+            jmp far_start
 ._far_next_shift
             tay
 ._far_next_level

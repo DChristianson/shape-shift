@@ -79,6 +79,9 @@ LINES = [
     ("INCOMING", "INCOMING", None),
 ] + [("BOSS_%d" % i, b, None) for i, b in enumerate(BOSSES)] + [
     ("GAME_OVER", "GAME OVER", None),
+    ("ALL_SHIFTS", "ALL SHIFTS", None),
+    ("FHORMED", "FHORMED", None),
+    ("WELL_DONE", "WELL DONE", None),
     ("FHORM_N", "FHORM {d}", HEX[:10]),  # the shape reached in the shift
 ]
 

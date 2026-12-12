@@ -43,7 +43,7 @@ def frame(fire=False):
 for i in range(3000):
     frame(fire=(i % 200) < 3)
     if R('game_mode') == 7: break   # instructions
-started = False; seq = []; cur = None; play_t = 0; xs = set(); ys = set(); shapes_ok = 0; shapes_bad = []; boss_pour = []
+started = False; seq_won = False; seq = []; cur = None; play_t = 0; xs = set(); ys = set(); shapes_ok = 0; shapes_bad = []; boss_pour = []
 modes = []
 for i in range(60000):
     frame()
@@ -60,13 +60,17 @@ for i in range(60000):
             tank0 = R('tank_dry')
             s, p = lv >> 4, lv & 15
             idx = romb('SHIFT_BOSS', s) if p == 8 else romb('SHIFT_FIRST', s) + p
-            want = [romb('SHAPES_%d' % k, idx) for k in range(5)]
+            if idx >= sym['NUM_SHAPES']:
+                want = [romb('FINAL_%d' % k, idx - sym['NUM_SHAPES']) for k in range(5)]
+            else:
+                want = [romb('SHAPES_%d' % k, idx) for k in range(5)]
             got = [R('target_shape', k) for k in range(5)]
             (shapes_ok := shapes_ok + 1) if want == got else shapes_bad.append((hex(lv), idx))
         if play_t == 120:
             s_, p_ = lv >> 4, lv & 15
             idx_ = romb('SHIFT_BOSS', s_) if p_ == 8 else romb('SHIFT_FIRST', s_) + p_
-            shots_ = 25 - sum(bin(romb('SHAPES_%d' % k, idx_) >> 3).count('1') for k in range(5))
+            fin_ = idx_ >= sym['NUM_SHAPES']
+            shots_ = 25 - sum(bin((romb('FINAL_%d' % k, idx_ - sym['NUM_SHAPES']) if fin_ else romb('SHAPES_%d' % k, idx_)) >> 3).count('1') for k in range(5))
             seq.append((hex(lv), 'shape', idx_, 'shots', shots_, 'need', shots_ + 4, 'tank dry at start', tank0, 'poured lines', (120 - tank0) / 4 if p_ else ('full' if tank0 == 0 else tank0)))
             modes = []
             for k in range(5): m.ram[sym['grid'] - 0x80 + k] = R('target_shape', k)
@@ -75,6 +79,8 @@ for i in range(60000):
     if g == 18 and modes[-2:] == [17, 18] and (lv & 15) == 0 and not boss_pour or (g == 18 and (lv & 15) == 0 and (not boss_pour or boss_pour[-1][0] != lv)):
         boss_pour.append((lv, R('tank_dry')))
     if len(seq) > 1 and seq[-1][0] == START_END: break
+    if g == 20 and not seq_won: seq_won = True; print('won: GM_VICTORY at frame', i, 'after', seq[-1][0])
+    if seq_won and g == 4: print('then the title at frame', i); break
 for s in seq: print(*s)
 print('shapes ok', shapes_ok, 'bad', shapes_bad[:5])
 print('tank at each new shift, after the boss pour:', [(hex(a), b) for a, b in boss_pour])

@@ -322,12 +322,14 @@ pour_surface
             sta pour_crest
             rts
 
-; A = the frames since an edge left the top (signed): the Y it has
-; reached, as kernel B compares it: POUR_B_LINES + 1 before it leaves
-; (above every line), down POUR_SPEED a frame, then 1 once it is past the
-; bottom. pour_water: scratch (set after)
+; A = the frames since an edge left the top, carry clear if it hasn't yet
+; (as the sbc of its start leaves it: a count to 255, not signed, so a
+; long pour's head stays down): the Y it has reached, as kernel B compares
+; it: POUR_B_LINES + 1 before it leaves (above every line), down
+; POUR_SPEED a frame, then 1 once it is past the bottom. pour_water:
+; scratch (set after)
 pour_edge
-            bmi ._pour_edge_top
+            bcc ._pour_edge_top
             cmp #POUR_B_LINES / POUR_SPEED + 1
             bcs ._pour_edge_bottom
             sta pour_water                  ; * POUR_SPEED
