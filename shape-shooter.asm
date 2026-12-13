@@ -94,7 +94,7 @@ TANK_PAD_LINES = 2    ; lines after the ship's, to the HMOVE line (183)
 ; (a crossing costs a cycle the lines don't have): found and checked by
 ; scripts/harness/tank_pages.py (run it after changing code before them)
 TANK_PLAY_PAD = 30
-TANK_CHROME_PAD = 111
+TANK_CHROME_PAD = 250
 TANK_POUR_PAD = 0
 SHIP_COLOR_4 = $0f    ; SHIP_TABLES' ship colours on the track's ties lines
 SHIP_COLOR_7 = $0c
@@ -448,8 +448,7 @@ hm_vars       ds 5 ; hmove amounts for the mirrorable kernels, (k + 1) << 4 or n
 power_a         = hm_vars     ; the ship's playfield pixel, for the power rail build
 jx_player_input = hm_vars + 1 ; this frame's input: fire (bit 7) | stick
 board_ball_x  ds 1 ; DRAW_BOARD_0 ball x: its column, or the beam on a clear shot
-board_ctrlpf  ds 1 ; the board's CTRLPF (the ball's width): vblank and the
-                   ; header draw in score mode, the board's lines don't
+board_ctrlpf  ds 1 ; the board's CTRLPF (the ball's width)
 stream_hmbl   ds 1 ; HMBL for the stream's first row: a drip's DRIP_ALIGN, else 0
 board_x       ds 1 ; the board's offset: pixels right (BOARD_X_MIN to BOARD_X_MAX)
 board_y       ds 1 ;   and lines down (BOARD_Y_MIN to BOARD_Y_MAX)
@@ -1019,19 +1018,16 @@ jx_game_player_move_lr
 
             jsr board_setup
 
-; the sidebar in score mode, for the header and the positioning lines
-            lda #SIDEBAR_PF0
-            sta PF0
-            lda #SIDEBAR_PF1
-            sta PF1
+; no playfield above the tank (the sidebar there is black: COLUBK), the
+; players black for the header
             lda #0
+            sta PF0
+            sta PF1
             sta PF2
-            sta COLUP0                      ; the playfield's left half: black
+            sta COLUP0
+            sta COLUP1
             sta COLUBK
-            lda #SIDEBAR_COLOR
-            sta COLUP1                      ; and its right half the sidebar
             lda board_ctrlpf
-            ora #3                          ; reflected, score mode
             sta CTRLPF
 ;             lda frame
 ;             ldx #4
@@ -1075,7 +1071,7 @@ _header_wait
             jmp DRAW_BOARD_0
 
 ; the board's kernels end here, in their last line (176) after its sidebar
-; write: line 177 starts score mode for the positioning lines (178-180)
+; write: line 177 starts the positioning lines
     TIMED_AT $328
     DEF_LBL draw_return_far                 ; bank 2's, at cycle 41
             SLEEP 18                        ;18 59
@@ -1085,11 +1081,10 @@ draw_return
             sta WSYNC
             lda #0                          ; 2  2
             sta COLUBK                      ; 3  5
-            sta COLUP0                      ; 3  8  the playfield's left half: black
-            sta COLUP1                      ; 3 11  and its right (SIDEBAR_COLOR)
-            lda #3                          ; 2 13  reflected, score mode (the
-            sta CTRLPF                      ; 3 16  ball 1 clock: the beam's)
-            lda #0                          ; 2 18
+            sta COLUP0                      ; 3  8  the players black (M0, still
+            sta COLUP1                      ; 3 11  a board column, too)
+            sta CTRLPF                      ; 3 14  the ball 1 clock: the beam's
+            SLEEP 4                         ; 4 18
             sta GRP0                        ; 3 21
             sta GRP1                        ; 3 24
             sta ENAM1                       ; 3 27

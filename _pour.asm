@@ -29,8 +29,9 @@
 ;   from POUR_DROPS) on the dry lines, the waves on the two just above the
 ;   water, the water (the image's teal square, empty) below it.
 ;
-; The sidebar is the text screens': the reflected playfield, COLUPF black
-; by cycle 22, SIDEBAR_COLOR from cycle 35 to 64.
+; The sidebar above the tank is black. Kernel A draws no playfield in it;
+; kernel B's tank background is the reflected playfield in COLUPF (black by
+; cycle 22 for its left copy, the tank's grey from 35 to 64).
 
 ; RAM, in these modes only (as the text screens': the game bank resets or
 ; recomputes it all before it reads it)
@@ -328,7 +329,8 @@ pour_stream
             lda pour_tread
             sta TANK_TREAD
 
-;; the HMOVE line, the sidebar's playfield
+;; the HMOVE line, the sidebar's playfield: kernel B's tank background
+;; (COLUPF); kernel A leaves it black
 pour_hmove
             sta WSYNC
             sta HMOVE                       ; 3
@@ -410,21 +412,14 @@ pour_vblank_end
             jmp pour_kernel_a               ; 3 36
 
 ; kernel A, from the first line after vblank (36), cycle 36: the board's
-; lines, empty but for the sidebar, to line 175; then the chrome
+; lines, empty, to line 175; then the chrome
     IN_ONE_PAGE 64                  ; (pour_kernel_a to its end: under 64 bytes)
 pour_kernel_a
-            lda #SIDEBAR_COLOR              ; 38
-            sta COLUPF                      ; 41  line 36: the sidebar alone
             ldy #POUR_A_LINES
 ._pour_a_line
             sta WSYNC
-            lda #0                          ; 2  2
-            sta COLUPF                      ; 3  5
-            SLEEP 30                        ;30 35
-            lda #SIDEBAR_COLOR              ; 2 37
-            sta COLUPF                      ; 3 40
-            dey                             ; 2 42
-            bne ._pour_a_line               ; 3 45
+            dey                             ; 2  2
+            bne ._pour_a_line               ; 3  5
             jmp pour_chrome
 pour_kernel_a_end
     IF pour_kernel_a_end - pour_kernel_a > 64

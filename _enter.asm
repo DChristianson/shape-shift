@@ -9,15 +9,10 @@
 ; (_enter_data.asm).
 ;
 ; The sidebar (see SIDEBAR_X): the game draws it with COLUBK; here it's the
-; playfield, reflected (SIDEBAR_PF0, SIDEBAR_PF1: the same edge, pixel 124),
-; which also draws a copy at pixels 0-35. Every line turns COLUPF black for
-; that copy (by cycle 22), then the sidebar's shade after it (cycle 35 on) and
-; before pixel 124 (cycle 64). In a burst frame the ball is a board column,
-; so between the two the line also gives COLUPF the board's colour while the
-; ball draws (pixels 58-105, cycles 42-57). On the positioning lines, whose
-; cycles aren't fixed, score mode does it instead: the playfield's left half
-; is drawn in COLUP0 (black) and the right in COLUP1 (the shade), players
-; and missiles off.
+; playfield. Now that the sidebar above the tank is black, there is none:
+; vblank clears it. In a burst frame the ball is a board column: each
+; segment's first line gives COLUPF the board's colour before the ball draws
+; (pixel 61: cycle 43).
 
 ; the entrance's vars: grid_copy, free outside rotate_grid, test_grid_match
 ; and load_shape (power_pf: the entrance's track draws no power rail)
@@ -52,8 +47,6 @@ enter_tread = grid_copy + 4 ; the ship's tread frame * 8, for the track
             sta COLUP0
             lda #5                          ; the hero: double width
             sta NUSIZ0
-            lda #1                          ; the sidebar's reflected playfield
-            sta CTRLPF
             lda #ENTER_HERO_X
             ldx #0
             jsr enter_resp
@@ -76,7 +69,7 @@ enter_vb_frame                              ; A = the burst frame (the collapse'
             sta NUSIZ0
             lda ENTER_NUSIZ1,y
             sta NUSIZ1
-            lda ENTER_CTRLPF,y              ; the ball's width, reflected
+            lda ENTER_CTRLPF,y              ; the ball's width
             sta CTRLPF
             lda ENTER_X_P0,y                ; enter_resp keeps Y
             ldx #0
@@ -96,13 +89,11 @@ enter_vb_frame                              ; A = the burst frame (the collapse'
 ._enter_vb_hmove
             sta WSYNC
             sta HMOVE                       ; 3
-            lda #SIDEBAR_PF0                ; 5
+            lda #0                          ; 5  no playfield above the tank
             sta PF0                         ; 8
-            lda #SIDEBAR_PF1                ; 10
-            sta PF1                         ; 13
-            lda #0                          ; 15
-            sta PF2                         ; 18
-            SLEEP 10                        ; 28
+            sta PF1                         ; 11
+            sta PF2                         ; 14
+            SLEEP 14                        ; 28
             sta HMCLR                       ; 31  past the HMOVE's 24 cycles
             jmp enter_vblank_end            ; (at the bank's end: the kernel stays put)
 
@@ -112,8 +103,6 @@ enter_vb_frame                              ; A = the burst frame (the collapse'
 ; matches the game's (scripts/enter.py: LAST_LINE).
     TIMED_AT $0d5
 enter_kernel
-            lda #SIDEBAR_COLOR              ; 37
-            sta COLUPF                      ; 40  the first line: the sidebar alone
             lda mode_timer
             cmp #ENTER_FRAMES - ENTER_HERO_FRAMES + 1
             bcc ._enter_burst
@@ -123,22 +112,17 @@ enter_kernel
             ldy #ENTER_HERO_LINES - 1
 ._enter_hero_line
             sta WSYNC
-            lda #0                          ; 2  2
-            sta COLUPF                      ; 3  5  black over the left copy
-            tya                             ; 2  7
-            sec                             ; 2  9
-            sbc enter_bot                   ; 3 12
-            cmp enter_h                     ; 3 15
-            bcs ._enter_hero_off            ; 2 17
-            lda (enter_ptr),y               ; 5 22  (23 over a page)
-            bcc ._enter_hero_gfx            ; 3 25  always
+            tya                             ; 2  2
+            sec                             ; 2  4
+            sbc enter_bot                   ; 3  7
+            cmp enter_h                     ; 3 10
+            bcs ._enter_hero_off            ; 2 12
+            lda (enter_ptr),y               ; 5 17  (18 over a page)
+            bcc ._enter_hero_gfx            ; 3 20  always
 ._enter_hero_off
-            lda #0                          ; 2 20
+            lda #0                          ; 2 15
 ._enter_hero_gfx
-            sta GRP0                        ; 3 28 / 23  hero from pixel 53: cycle 40
-            SLEEP 8                         ; 8 36 / 31
-            lda #SIDEBAR_COLOR              ; 2 38 / 33
-            sta COLUPF                      ; 3 41 / 36  the sidebar
+            sta GRP0                        ; 3 23 / 18  hero from pixel 53: cycle 40
             dey
             cpy #$ff                        ; (Y starts past 127: no bpl)
             bne ._enter_hero_line
@@ -152,42 +136,29 @@ enter_kernel
             ldy #0
 ._enter_seg_start
             sta WSYNC
-            lda #0                          ; 2  2
-            sta COLUPF                      ; 3  5
-            lda (enter_ptr),y               ; 5 10
-            sta GRP0                        ; 3 13  column 2 from pixel 53: cycle 40
-            iny                             ; 2 15
-            lda (enter_ptr),y               ; 5 20
-            sta ENAM0                       ; 3 23  column 0 from pixel 38: cycle 35
-            sta GRP1                        ; 3 26  column 1
-            sta ENAM1                       ; 3 29  column 3
-            sta ENABL                       ; 3 32  column 4
-            iny                             ; 2 34
-            lda board_color                 ; 3 37
-            sta COLUPF                      ; 3 40 (+2)  the ball's: from pixel 61 (cycle 43)
-            lda (enter_ptr),y               ; 5 45
-            tax                             ; 2 47
-            iny                             ; 2 49
-            SLEEP 4                         ; 4 53
-            lda #SIDEBAR_COLOR              ; 2 55
-            sta COLUPF                      ; 3 58 (+3)  past the ball (pixel 87: cycle 51)
-            dex                             ; 2 60
-            beq ._enter_seg_next            ; 2 62
+            lda (enter_ptr),y               ; 5  5
+            sta GRP0                        ; 3  8  column 2 from pixel 53: cycle 40
+            iny                             ; 2 10
+            lda (enter_ptr),y               ; 5 15
+            sta ENAM0                       ; 3 18  column 0 from pixel 38: cycle 35
+            sta GRP1                        ; 3 21  column 1
+            sta ENAM1                       ; 3 24  column 3
+            sta ENABL                       ; 3 27  column 4
+            iny                             ; 2 29
+            lda board_color                 ; 3 32
+            sta COLUPF                      ; 3 35 (+2)  the ball's: from pixel 61 (cycle 43)
+            lda (enter_ptr),y               ; 5 40
+            tax                             ; 2 42
+            iny                             ; 2 44
+            dex                             ; 2 46
+            beq ._enter_seg_next            ; 2 48
 ._enter_seg_line
             sta WSYNC
-            lda #0                          ; 2  2
-            sta COLUPF                      ; 3  5
-            SLEEP 30                        ;30 35
-            lda board_color                 ; 3 38
-            sta COLUPF                      ; 3 41
-            SLEEP 12                        ;12 53
-            lda #SIDEBAR_COLOR              ; 2 55
-            sta COLUPF                      ; 3 58
-            dex                             ; 2 60
-            bne ._enter_seg_line            ; 3 63
+            dex                             ; 2  2
+            bne ._enter_seg_line            ; 3  5
 ._enter_seg_next
-            cpy enter_end                   ; 3 66 (+3 from a segment's first line)
-            bcc ._enter_seg_start           ; 3 69 (72: its WSYNC by 75)
+            cpy enter_end                   ; 3 52 (+3 from a segment's first line)
+            bcc ._enter_seg_start           ; 3 55
 
     CHROME_TAIL enter_chrome, enter_resp, tank_chrome
 
@@ -202,7 +173,7 @@ enter_kernel
     CHROME_RESP enter_resp
 
 ; the entrance's and the collapse's first in vblank: the objects off, the
-; background and the left copy black, the board's colour
+; background black, the board's colour
 enter_setup
             lda #0
             sta GRP0
@@ -211,7 +182,6 @@ enter_setup
             sta ENAM1
             sta ENABL
             sta COLUBK
-            sta COLUPF                      ; black: no left copy on the first line
             lda board_color
             sta COLUP0
             sta COLUP1

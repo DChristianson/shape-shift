@@ -3,23 +3,20 @@ MIRROR_X = 2 * CENTER_X - 8     ; resp_obj x of an 8 pixel object mirrored about
 
 ; The sidebar on the board's lines (see SIDEBAR_X): every line writes COLUBK
 ; black by cycle 22 (25 on an HMOVE line, whose first 8 pixels are blank) and
-; SIDEBAR_COLOR on cycle 64 exactly, pixel 124. Lines whose cycles aren't
-; fixed (the header, resp_obj's) are drawn in score mode instead: the
-; playfield's sidebar copy in COLUP1, its left copy in COLUP0 (black).
+; SIDEBAR_COLOR on cycle 64 exactly, pixel 124. (SIDEBAR_COLOR is black: the
+; tank's grey starts below the board. No playfield: the header clears it.)
 ;
 ; The line routines, as a macro: the rotated kernels (bank 2) have their own.
-;   {1} X lines (X >= 1), the first turning the playfield sidebar off
+;   {1} X lines (X >= 1), the first setting the board's CTRLPF and colours
 ;   {2} X lines (X >= 0)
 ; Each ends the current line first, then begins one more line and returns in
 ; it at cycle 16, after its black write: the caller writes the sidebar.
         MAC SIDEBAR_LINES
 {1}
             sta WSYNC
-            lda #0                  ; 2  2
-            sta PF0                 ; 3  5  the playfield sidebar off
-            sta PF1                 ; 3  8
+            SLEEP 8                 ; 8  8
             lda board_ctrlpf        ; 3 11
-            sta CTRLPF              ; 3 14  no score mode
+            sta CTRLPF              ; 3 14
             lda board_color         ; 3 17
             sta COLUP0              ; 3 20
             sta COLUP1              ; 3 23
@@ -631,8 +628,7 @@ _grid_draw_line_loop:
 ;   hm_vars+3  stream_ptr for the stream's lines below the board
 ;   hm_vars+4  and how many (STREAM_BELOW - 1 - board_y)
 draw_board_0_top
-        ; position in column order so each resp_obj stays on one line (score
-        ; mode: the playfield draws the sidebar)
+        ; position in column order so each resp_obj stays on one line
         ldy ball_slot
         SET_COL 0, -22
         SET_COL 1, -13

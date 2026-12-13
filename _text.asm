@@ -13,8 +13,7 @@
 ; centred on the board (CENTER_X), each from scripts/text.py's tables
 ; (_text_data.asm): a line's rows are at TEXT_<NAME> in the column tables,
 ; and a live line's digit (its column 4) at TEXT_DIG_<NAME> + d * TEXT_ROWS.
-; The sidebar is the entrance's: the reflected playfield, COLUPF black by
-; cycle 22 for its left copy, SIDEBAR_COLOR from cycle 35 to 64.
+; The sidebar above the tank is black: no playfield (vblank clears it).
 ;
 ; The modes run at half speed (text_vblank undoes the overscan's countdown
 ; on odd frames): FAR_FRAMES is half their length.
@@ -63,7 +62,6 @@ TEXT_GAP_3 = 175 - 36 - TEXT_GAP_0 - TEXT_GAP_1 - TEXT_GAP_2 - 3 * (1 + TEXT_LIN
             sta ENAM1
             sta ENABL
             sta COLUBK
-            sta COLUPF                      ; black: no left copy on the first line
     CHROME_TREAD txt_tread
             lda game_mode                   ; a shift's title, the win: the tank
             cmp #GM_VICTORY                 ; without a target (the last
@@ -86,16 +84,13 @@ TEXT_GAP_3 = 175 - 36 - TEXT_GAP_0 - TEXT_GAP_1 - TEXT_GAP_2 - 3 * (1 + TEXT_LIN
             jsr text_resp
             sta WSYNC
             sta HMOVE                       ; 3
-            lda #SIDEBAR_PF0                ; 5
+            lda #0                          ; 5  no playfield above the tank
             sta PF0                         ; 8
-            lda #SIDEBAR_PF1                ; 10
-            sta PF1                         ; 13
-            lda #0                          ; 15
-            sta PF2                         ; 18
-            SLEEP 10                        ; 28
+            sta PF1                         ; 11
+            sta PF2                         ; 14
+            SLEEP 14                        ; 28
             sta HMCLR                       ; 31  past the HMOVE's 24 cycles
-            lda #1                          ; the sidebar's reflected playfield
-            sta CTRLPF
+            lda #1
             sta VDELP0                      ; the 48 pixels: both delayed,
             sta VDELP1
             lda #3                          ; 3 copies close
@@ -258,13 +253,12 @@ text_vblank_end
             jmp text_kernel                 ; 3 35
 
 ; TEXT_TAIL row: the rest of a text line (or the setup line before one),
-; from cycle 35 or more: the sidebar, then the next line's first two bytes
+; from cycle 35 or more: the next line's first two bytes
 ; (row `row`), stored now that this line's copies are drawn (past pixel 86:
 ; cycle 52). The players are delayed: GRP0, GRP1 here put byte 0 on screen
 ; for P0's first copy, byte 1 waits for P1's
   MAC TEXT_TAIL
-            lda #SIDEBAR_COLOR              ; 2 50
-            sta COLUPF                      ; 3 53  the sidebar
+            SLEEP 5                         ; 5 53
             ldy txt_ofs                     ; 3 56
             lda TEXT_C0 + {1},y             ; 4 60
             sta GRP0                        ; 3 63
@@ -273,13 +267,12 @@ text_vblank_end
             sta WSYNC                       ; 3 73
   ENDM
 
-; TEXT_HEAD row: a text line to cycle 48: black for the left copy, byte 2,
+; TEXT_HEAD row: a text line to cycle 48: byte 2,
 ; then bytes 3, 4, 5 and a last write, 3 cycles apart, each as the copy
 ; before it ends (P0 at TEXT_X: its copies end at pixels 45, 61, 77 and
 ; P1's at 53, 69: cycles 38, 43, 48 and 41, 46)
   MAC TEXT_HEAD
-            lda #0                          ; 2  2
-            sta COLUPF                      ; 3  5  black: the left copy
+            SLEEP 5                         ; 5  5
             lda TEXT_C2 + {1},y             ; 4  9
             sta GRP0                        ; 3 12  byte 2 (and P1's byte 1)
             ldx txt_dig                     ; 3 15
@@ -297,31 +290,23 @@ text_vblank_end
 
 ; the screen, from the first line after vblank (36), cycle 35: the gaps and
 ; the three text lines, to line 175; then the chrome. Every line ends with
-; a WSYNC; all but the text lines' are the gap's: black by cycle 22, the
-; sidebar from 35 (40 here)
+; a WSYNC; all but the text lines' are the gap's, with nothing on them
     TIMED_AT $200
 text_kernel
-            lda #SIDEBAR_COLOR              ; 37
-            sta COLUPF                      ; 40  line 36: the sidebar alone
             ldx #0
             stx txt_k                       ; X = the text line next
             ldy #TEXT_GAP_0
 ._text_gap_line
             sta WSYNC
-            lda #0                          ; 2  2
-            sta COLUPF                      ; 3  5
-            SLEEP 30                        ;30 35
 ._text_gap_side
-            lda #SIDEBAR_COLOR              ; 2 37
-            sta COLUPF                      ; 3 40
-            dey                             ; 2 42
-            bne ._text_gap_line             ; 3 45
-            cpx #3                          ; 2 46
-            bne ._text_setup                ; 3 49
-            lda #0                          ; 2 50  the text is done
-            sta VDELP0                      ; 3 53
-            sta VDELP1                      ; 3 56
-            jmp text_chrome                 ; 3 59
+            dey                             ; 2  2
+            bne ._text_gap_line             ; 3  5
+            cpx #3                          ; 2  6
+            bne ._text_setup                ; 3  9
+            lda #0                          ; 2 10  the text is done
+            sta VDELP0                      ; 3 13
+            sta VDELP1                      ; 3 16
+            jmp text_chrome                 ; 3 19
     IF (._text_gap_line & $ff00) != ((. - 1) & $ff00)
         ECHO "text_kernel: the gap's loop crosses a page"
         ERR
@@ -331,17 +316,16 @@ text_kernel
 ;; first line's bytes 0 and 1
 ._text_setup
             sta WSYNC
-            lda #0                          ; 2  2
-            sta COLUPF                      ; 3  5
+            SLEEP 5                         ; 5  5
             lda txt_line_col,x              ; 4  9
             sta COLUP0                      ; 3 12
             sta COLUP1                      ; 3 15
             lda txt_line_ofs,x              ; 4 19
             sta txt_ofs                     ; 3 22
-            lda txt_line_dig,x              ; 4 26  
+            lda txt_line_dig,x              ; 4 26
             sta txt_dig                     ; 3 29
             SLEEP 3                         ; 3 32
-            TEXT_TAIL 0                     ;   37: the sidebar
+            TEXT_TAIL 0                     ;   37
 ;; the text line: TEXT_ROWS rows, each TEXT_ROW_LINES lines
 TXT_ROW_I       SET 0
     REPEAT TEXT_ROWS
@@ -361,20 +345,16 @@ TXT_ROW_I       SET TXT_ROW_I + 1
     REPEND
 ;; past the last line's copies: clear both players' bytes, delayed copies
 ;; too, then the next gap (its first line here)
-            lda #SIDEBAR_COLOR              ; 2 50
-            sta COLUPF                      ; 3 53
+            SLEEP 5                         ; 5 53
             lda #0                          ; 2 55
             sta GRP0                        ; 3 58
             sta GRP1                        ; 3 61
             sta GRP0                        ; 3 64
             sta WSYNC
-            lda #0                          ; 2  2
-            sta COLUPF                      ; 3  5
-            inc txt_k                       ; 5 10
-            ldx txt_k                       ; 3 13
-            ldy TEXT_GAP-1,x                ; 4 17  this one and the rest
-            SLEEP 18                        ;18 35
-            jmp ._text_gap_side             ; 3 38  (the sidebar at 43)
+            inc txt_k                       ; 5  5
+            ldx txt_k                       ; 3  8
+            ldy TEXT_GAP-1,x                ; 4 12  this one and the rest
+            jmp ._text_gap_side             ; 3 15
 
 TEXT_GAP
     byte TEXT_GAP_1, TEXT_GAP_2, TEXT_GAP_3

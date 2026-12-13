@@ -175,9 +175,9 @@ def burst_frame(j):
         xs[2] = HERO_X
         nusiz0 = 0x05 | (w.bit_length() - 1) << 4
     nusiz1 = (w.bit_length() - 1) << 4
-    ctrlpf = 0x01 | (w.bit_length() - 1) << 4
-    # the kernel's ball colour write lands by cycle 42 (pixel 58) and the
-    # sidebar's from cycle 58 (pixel 106): the ball must be between
+    ctrlpf = (w.bit_length() - 1) << 4    # the ball's width (no playfield)
+    # the kernel's ball colour write lands by cycle 35 (pixel 37); the ball
+    # stays inside the board's middle (58-106), where it always was
     assert 58 <= xs[4] and xs[4] + w <= 106, (j, xs[4], w)
     assert xs[0] >= 2, xs                # ENAM0 lands by cycle 23 (pixel 1)
     flat = [v for s3 in segs for v in s3]

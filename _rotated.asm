@@ -69,7 +69,7 @@ ROTATED_HI
 ; position the rotated board's objects, in ascending x so each resp_obj fits
 ; its line. The forced WSYNC before the last one keeps the line count fixed
 ; (6 lines + 2 for hmove) whatever the positions. Returns with Y = 0.
-; (score mode: the playfield draws the sidebar)
+; (the sidebar above the tank is black: no playfield)
 position_board_k
             bit board_mirror
             bmi ._position_board_rev

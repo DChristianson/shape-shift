@@ -6,7 +6,7 @@
 ; after its own positioning lines.
 ;
 ; The screen from the board's last line (176):
-;   177-182  positioning, in score mode, black: the image (P1), the tank's
+;   177-182  positioning, black: the image (P1), the tank's
 ;            left wall (M0), the ship (P0)
 ;   183      the HMOVE line: the tank's top, TANK_COLOR from pixel 124
 ;   184-188  the tank's empty top (TANK_TOP_LINES with 183)
@@ -71,17 +71,15 @@
 ;     tank_pour for the pour's), jumped to at cycle 30 of the HMOVE line
 ; Ends at the game bank's far_footer, as a transition's screen does.
   MAC CHROME_TAIL
-;; the line after: the positioning lines (as the game's draw_return), in
-;; score mode with both halves black
+;; the line after: the positioning lines (as the game's draw_return), the
+;; players black. No playfield here (a pour's kernel A leaves the sidebar's
+;; on, in COLUPF black: the tank's first line clears it)
 {1}
             sta WSYNC
             lda #0                          ; 2  2
-            sta COLUPF                      ; 3  5
-            sta COLUP0                      ; 3  8  the playfield's left half: black
-            sta COLUP1                      ; 3 11  and its right
-            lda #3                          ; 2 13
-            sta CTRLPF                      ; 3 16  reflected, score mode: by cycle 22
-            lda #0                          ; 2 18
+            sta COLUP0                      ; 3  5
+            sta COLUP1                      ; 3  8
+            SLEEP 10                        ;10 18
             sta GRP0                        ; 3 21
             sta GRP1                        ; 3 24
             sta ENAM0                       ; 3 27
