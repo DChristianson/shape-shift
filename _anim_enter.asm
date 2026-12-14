@@ -5,8 +5,8 @@
 ; (game_mode: the mode whose end loaded it) or a transition's NEXT_ENTRANCE
 ; (game_mode: that transition). The game's first board shows the shift's
 ; instructions first; a dry tank's (after the fail it forced) is game
-; over. Once a new target has formed (GM_FORM), a boss shows its
-; announcement, then it enters. The entrances take turns: position plus shift, mod 3, picks spin
+; over. (A shift's title and a boss's announcement come before the pour:
+; GM_SINK's NEXT_LEVEL.) The entrances take turns: position plus shift, mod 3, picks spin
 ; & burst, column drop or row slide (no RAM: a shape tried again enters
 ; the same way). A table, not a division: this
 ; runs in the overscan that loads the shape, which has little time left
@@ -22,15 +22,6 @@
             lda tank_dry                    ; the shift is lost (empty, after
             cmp #TANK_EMPTY                 ; a fail: nothing left to shoot)
             bcs ._next_board_start
-            lda game_mode                   ; the new target has formed: the boss
-            cmp #GM_FORM                    ; is announced (a shift's title came
-            bne ._next_board_enter          ; before its pour: GM_SINK)
-            lda level_counter
-            and #$0f
-            ldx #GM_BOSS
-            cmp #SHIFT_SHAPES
-            beq ._next_board_start
-._next_board_enter
             lda level_counter               ; the entrance: by position plus
             lsr                             ; shift, mod 3
             lsr

@@ -66,7 +66,9 @@ TEXT_GAP_3 = 175 - 36 - TEXT_GAP_0 - TEXT_GAP_1 - TEXT_GAP_2 - 3 * (1 + TEXT_LIN
             lda game_mode                   ; a shift's title, the win: the tank
             cmp #GM_VICTORY                 ; without a target (the last
             beq ._text_no_target_go         ; dissolved; the next forms after the
-            cmp #GM_INSTRUCT                ; pour, which loads it again)
+            cmp #GM_INSTRUCT                ; pour, which loads it again), the
+            beq ._text_no_target_go         ; boss's announcement: the same
+            cmp #GM_BOSS
             bne ._text_target
 ._text_no_target_go
             lda #0

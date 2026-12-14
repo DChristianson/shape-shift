@@ -326,7 +326,7 @@ FAR_COLOR
 FAR_NEXT
     byte GM_SHAPE                   ; GM_ENTER
     byte GM_POUR                    ; GM_INSTRUCT: then the pour fills the tank
-    byte NEXT_ENTRANCE              ; GM_BOSS
+    byte GM_POUR                    ; GM_BOSS: then the pour fills the tank
     byte GM_TITLE                   ; GM_GAMEOVER
     byte GM_SHAPE                   ; GM_ENTER_COLS
     byte GM_SHAPE                   ; GM_ENTER_ROWS
@@ -400,11 +400,14 @@ FAR_NEXT
             tay
 ._far_next_level
             sty level_counter
-            ldx #GM_POUR                    ; the pour fills the tank for it, but
+            ldx #GM_INSTRUCT                ; the pour fills the tank for it, but
             tya                             ; a shift's first shows the shift's
-            and #$0f                        ; title before
-            bne ._far_next_pour
-            ldx #GM_INSTRUCT
+            and #$0f                        ; title before, and the boss its
+            beq ._far_next_pour             ; announcement
+            ldx #GM_BOSS
+            cmp #SHIFT_SHAPES
+            beq ._far_next_pour
+            ldx #GM_POUR
 ._far_next_pour
             jmp far_start
 ._far_next_load
