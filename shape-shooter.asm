@@ -42,7 +42,6 @@ WHITE = $0f
 BLACK = 0
 BROWN = $F1
 ENERGY_HUE = $B0 ; refhraktor's power teal
-SIDEBAR_COLOR = BLACK ; the sidebar above the tank: drawn black (the tank's own: TANK_COLOR)
 SCANLINES = 262
 #else
 ; PAL Colors
@@ -63,7 +62,6 @@ WHITE = $0E
 BLACK = 0
 BROWN = $21
 ENERGY_HUE = $50
-SIDEBAR_COLOR = BLACK
 SCANLINES = 262
 #endif
 
@@ -71,10 +69,10 @@ ENERGY_COLOR = ENERGY_HUE | $0c ; beam, melt, drips and the power rail
 PLAYER_CENTER = 4 ; beam pixel offset from player_x
 
 MIN_PLAYER_X = 5
-; the sidebar: pixels SIDEBAR_X-159, a shade of their own (SIDEBAR_COLOR) from
-; the top of the screen to the track, with the target image in it. COLUBK's
-; on most lines (written on cycle 64, pixel 124), else the playfield in score
-; mode (_board.asm); the entrance draws it with the playfield (_enter.asm)
+; the sidebar: pixels SIDEBAR_X-159. Black above the tank, like the board, so
+; nothing draws it there; from the tank's top to the track it's the tank
+; (_chrome.asm: COLUBK from cycle 64, pixel 124). The pour's stream screen
+; draws its tank with the playfield (SIDEBAR_PF0/1, _pour.asm)
 SIDEBAR_X = 124
 SIDEBAR_PF0 = $f0 ; reflected: playfield pixels 36-39 (and 0-3)
 SIDEBAR_PF1 = $f8 ; and 31-35 (and 4-8)
@@ -1074,13 +1072,10 @@ _header_wait
 ; write: line 177 starts the positioning lines
     TIMED_AT $328
     DEF_LBL draw_return_far                 ; bank 2's, at cycle 41
-            SLEEP 18                        ;18 59
-            lda #SIDEBAR_COLOR              ; 2 61
-            sta COLUBK                      ; 3 64
 draw_return
             sta WSYNC
             lda #0                          ; 2  2
-            sta COLUBK                      ; 3  5
+            SLEEP 3                         ; 3  5
             sta COLUP0                      ; 3  8  the players black (M0, still
             sta COLUP1                      ; 3 11  a board column, too)
             sta CTRLPF                      ; 3 14  the ball 1 clock: the beam's

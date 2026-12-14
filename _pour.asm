@@ -440,7 +440,7 @@ pour_kernel_a_end
 ; (cycle 65): GRP1 and COLUP1 by then; the sidebar's COLUPF from 35 to 64
     IN_ONE_PAGE pour_kernel_b_end - pour_kernel_b_line_36
 pour_kernel_b_line_36
-            lda #SIDEBAR_COLOR              ; 37
+            lda #BLACK                      ; 37
             sta COLUPF                      ; 40  line 36: the sidebar alone
             ldy #POUR_B_LINES
 ._pour_b_line
@@ -469,7 +469,7 @@ pour_kernel_b_line_36
             ldx #TANK_WALL_COLOR            ; 2 50
             bne ._pour_b_side               ; 3 53  always
 ._pour_b_above
-            lda #SIDEBAR_COLOR              ; 2 49
+            lda #BLACK                      ; 2 49
             ldx #0                          ; 2 51
             nop                             ; 2 53
 ._pour_b_side
