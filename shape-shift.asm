@@ -42,6 +42,14 @@ WHITE = $0f
 BLACK = 0
 BROWN = $F1
 ENERGY_HUE = $B0 ; refhraktor's power teal
+; the title's word hues (scripts/title.py), less its green (next to the teal)
+HUE_YELLOW = $10
+HUE_ORANGE = $20
+HUE_RED = $30
+HUE_PINK = $50
+HUE_PURPLE = $60
+HUE_BLUE = $80
+HUE_SKY = $90
 SCANLINES = 262
 #else
 ; PAL Colors
@@ -62,6 +70,13 @@ WHITE = $0E
 BLACK = 0
 BROWN = $21
 ENERGY_HUE = $50
+HUE_YELLOW = $20
+HUE_ORANGE = $40
+HUE_RED = $60
+HUE_PINK = $80
+HUE_PURPLE = $A0
+HUE_BLUE = $C0
+HUE_SKY = $90
 SCANLINES = 262
 #endif
 
@@ -91,19 +106,29 @@ TANK_PAD_LINES = 2    ; lines after the ship's, to the HMOVE line (183)
 ; bytes before each TANK_TAIL copy so that no branch in it crosses a page
 ; (a crossing costs a cycle the lines don't have): found and checked by
 ; scripts/harness/tank_pages.py (run it after changing code before them)
-TANK_PLAY_PAD = 37
+TANK_PLAY_PAD = 32
 TANK_CHROME_PAD = 4
 TANK_POUR_PAD = 76
 ; the ship's rows' colours, and the rails' (SHIP_TABLES, TANK_TRACK)
 SHIP_ROW_0 = $18      ; the ship's top row, the same in every tread frame
-SHIP_COLOR_0 = $0a
-SHIP_COLOR_1 = $0c
-SHIP_COLOR_2 = $0e
-SHIP_COLOR_3 = $0e
-SHIP_COLOR_4 = $0f
-SHIP_COLOR_5 = $0e
-SHIP_COLOR_6 = $0e
-SHIP_COLOR_7 = $0c
+; the ship lit from above: its hull light to dark down the rows, the treads grey
+; (row 3 keeps row 2's colour, row 6 row 5's: TANK_TRACK has no time to change them)
+SHIP_HUE = HUE_ORANGE
+SHIP_COLOR_0 = HUE_YELLOW | $0e
+SHIP_COLOR_1 = SHIP_HUE | $0c
+SHIP_COLOR_2 = SHIP_HUE | $0a
+SHIP_COLOR_3 = SHIP_COLOR_2
+SHIP_COLOR_4 = $08
+SHIP_COLOR_5 = SHIP_HUE | $06
+SHIP_COLOR_6 = SHIP_COLOR_5
+SHIP_COLOR_7 = SHIP_HUE | $04
+; the board: in play its shift's hue (SHIFT_COL_HUE) at BOARD_LUM in the turning
+; range, BOARD_DIM_LUM out of it (bit 3 tells them apart: move_tick); entering at
+; BOARD_LUM. DRAW_BOARD_0 shades each block: its top line board_hi, its bottom
+; board_lo (board_color + and - BOARD_SHADE luminance, kept in range)
+BOARD_LUM = $0a
+BOARD_DIM_LUM = $04
+BOARD_SHADE = 4
 RAIL_COLOR_0 = $02    ; the rails' outer lines
 RAIL_COLOR_1 = $04
 RAIL_COLOR_2 = $0b    ; and their lines next to the power rail
@@ -195,6 +220,7 @@ TURN_REFUSED_UNITS = 1
 ;       a quarter at a time as the beam charges), {4} a turn (move_tick);
 ;       the pour's refill is the next board's, at these
 ;   {5} its boss's name (TEXT_BOSS, _text_data.asm)
+;   {6} its boards' hue (BOARD_LUM in play's turning range, BOARD_DIM_LUM out)
 ; The shapes are still for the first two shifts; from the third they move
 ; as the boss two shifts before them did. Every boss moves.
 SHIFT_COL_MOVE = 0
@@ -202,6 +228,7 @@ SHIFT_COL_BOSS_MOVE = 1
 SHIFT_COL_SHOT = 2
 SHIFT_COL_TURN = 3
 SHIFT_COL_NAME = 4
+SHIFT_COL_HUE = 5
   MAC SHIFT_ROW
     IF SHIFT_COL == SHIFT_COL_MOVE
     byte {1}
@@ -218,21 +245,24 @@ SHIFT_COL_NAME = 4
     IF SHIFT_COL == SHIFT_COL_NAME
     byte {5}
     ENDIF
+    IF SHIFT_COL == SHIFT_COL_HUE
+    byte {6} | BOARD_LUM
+    ENDIF
   ENDM
   MAC SHIFT_COLUMN ; {1}: SHIFT_COL_*
 SHIFT_COL SET {1}
 .shift_column
-    ;         shapes       boss         shot turn name
-    SHIFT_ROW MOVE_NONE,   MOVE_BOB,    1,   1,   0    ; 0 FHLANGE
-    SHIFT_ROW MOVE_NONE,   MOVE_SWAY,   1,   1,   1    ; 1 KOG
-    SHIFT_ROW MOVE_BOB,    MOVE_EIGHT,  1,   1,   2    ; 2 FHERRULE
-    SHIFT_ROW MOVE_SWAY,   MOVE_QSPIN,  1,   1,   3    ; 3 KLINKER
-    SHIFT_ROW MOVE_EIGHT,  MOVE_FSPIN,  1,   1,   4    ; 4 BAFHLE
-    SHIFT_ROW MOVE_QSPIN,  MOVE_PATROL, 1,   1,   5    ; 5 MANIFHOLD
-    SHIFT_ROW MOVE_FSPIN,  MOVE_WANDER, 1,   1,   6    ; 6 KRUCIBLE
-    SHIFT_ROW MOVE_PATROL, MOVE_QSPIN,  1,   1,   7    ; 7 FHLYWHEEL
-    SHIFT_ROW MOVE_WANDER, MOVE_CYCLE_A, 1,  1,   8    ; 8 KATALYST
-    SHIFT_ROW MOVE_QSPIN,  MOVE_CYCLE_B, 1,  1,   9    ; 9 FHURNACE
+    ;         shapes       boss         shot turn name hue
+    SHIFT_ROW MOVE_NONE,   MOVE_BOB,    1,   1,   0,   HUE_YELLOW ; 0 FHLANGE
+    SHIFT_ROW MOVE_NONE,   MOVE_SWAY,   1,   1,   1,   HUE_ORANGE ; 1 KOG
+    SHIFT_ROW MOVE_BOB,    MOVE_EIGHT,  1,   1,   2,   HUE_RED    ; 2 FHERRULE
+    SHIFT_ROW MOVE_SWAY,   MOVE_QSPIN,  1,   1,   3,   HUE_PINK   ; 3 KLINKER
+    SHIFT_ROW MOVE_EIGHT,  MOVE_FSPIN,  1,   1,   4,   HUE_PURPLE ; 4 BAFHLE
+    SHIFT_ROW MOVE_QSPIN,  MOVE_PATROL, 1,   1,   5,   HUE_BLUE   ; 5 MANIFHOLD
+    SHIFT_ROW MOVE_FSPIN,  MOVE_WANDER, 1,   1,   6,   HUE_SKY    ; 6 KRUCIBLE
+    SHIFT_ROW MOVE_PATROL, MOVE_QSPIN,  1,   1,   7,   HUE_YELLOW ; 7 FHLYWHEEL
+    SHIFT_ROW MOVE_WANDER, MOVE_CYCLE_A, 1,  1,   8,   HUE_PINK   ; 8 KATALYST
+    SHIFT_ROW MOVE_QSPIN,  MOVE_CYCLE_B, 1,  1,   9,   HUE_RED    ; 9 FHURNACE
     IF * - .shift_column != NUM_SHIFTS
         ECHO "the shift table: a row a shift"
         ERR
@@ -451,6 +481,11 @@ title_lane    = gap_life + TITLE_GAPS ; the lane the next gap opens in (in turn)
 
 board_mirror  ds 1 ; bit 7 set: kernel is drawn mirrored left-right
 board_pos     ds 5 ; resp_obj x per board object
+; DRAW_BOARD_0's blocks: their top line's colour and their bottom's, from
+; board_vblank. On board_pos: the 0 degree board positions its own objects,
+; and board_setup (later in vblank) writes all of it for a rotated one
+board_hi      = board_pos + 3
+board_lo      = board_pos + 4
 hm_vars       ds 5 ; hmove amounts for the mirrorable kernels, (k + 1) << 4 or negated
 ; vblank scratch on hm_vars: board_header sets hm_vars at the top of the
 ; kernel, so before it they are free
@@ -673,6 +708,29 @@ jx_game_player_move_lr
             sta COLUPF
             sta COLUP0
             sta COLUP1                      ; the target image recolours it too
+            ; the blocks' shades: BOARD_SHADE lighter and darker, the
+            ; luminance held from 0 to $0f (the hue kept)
+            and #$0f
+            cmp #$10 - BOARD_SHADE
+            lda board_color
+            bcc ._board_hi_add
+            ora #$0f
+            bne ._board_hi_save             ; always
+._board_hi_add
+            adc #BOARD_SHADE                ; (carry clear)
+._board_hi_save
+            sta board_hi
+            lda board_color
+            and #$0f
+            cmp #BOARD_SHADE
+            lda board_color
+            bcs ._board_lo_sub
+            and #$f0
+            bcc ._board_lo_save             ; always
+._board_lo_sub
+            sbc #BOARD_SHADE                ; (carry set)
+._board_lo_save
+            sta board_lo
 
 ;; board rotation
             lda shape_rot_dir
@@ -1180,12 +1238,15 @@ set_mode
             sta mode_timer
             rts
 
-; X = board mode: its board and player colour
+; X = board mode: its board and player colour (play keeps the entrance's:
+; its shift's, and move_tint has it from there)
 set_board_color
             lda BOARD_COLOR,x
+            beq ._board_color_kept
             sta board_color
             sta COLUP0
             sta COLUP1
+._board_color_kept
             rts
 
 ; win: turn the board to the preview's orientation a quarter turn at a time,
@@ -1241,7 +1302,7 @@ win_align
 MODE_TIMER
     byte 0, MODE_FRAMES, MODE_FRAMES
 BOARD_COLOR
-    byte WHITE, GREEN, RED
+    byte 0, GREEN, RED
 
 
     include "_board.asm"

@@ -14,7 +14,8 @@
 ; (turn_req, from bank 0's stick handler): taken only within TURN_RANGE_X
 ; and TURN_RANGE_Y of the middle, for the shift's turn cost, with a
 ; white flash of the power rail; refused outside, with a red one. A press
-; mid turn is dropped. Out of range the board is drawn dimmer (BOARD_DIM).
+; mid turn is dropped. The board is its shift's hue, dimmer out of range
+; (BOARD_LUM, BOARD_DIM_LUM).
 ;
 ; The curves: _move_data.asm (scripts/move.py).
 ; No jsr in here: logic_tick's caller has the stack (move_tick is jsr'd).
@@ -37,7 +38,11 @@ TURN_RANGE_Y = 3            ; lines either side
 TURN_FLASH_LEVEL = $0e      ; the rail's flash: full, at this luminance
 TURN_OK_HUE = $00           ;   white, a turn taken
 TURN_NO_HUE = RED & $f0     ;   red, refused
-BOARD_DIM = WHITE - 6       ; the board out of turning range
+BOARD_NEAR = $08            ; the luminance bit set in range, clear out of it
+    IF (BOARD_LUM & BOARD_NEAR) == 0 || (BOARD_DIM_LUM & BOARD_NEAR) != 0
+        ECHO "BOARD_NEAR: set in BOARD_LUM, clear in BOARD_DIM_LUM"
+        ERR
+    ENDIF
 
 move_tick
             lda game_mode
@@ -97,8 +102,8 @@ move_tick
             ora shape_rot_dir
             bne ._move_rail                 ; mid turn
             lda board_color
-            cmp #WHITE
-            beq ._move_turn_ok
+            and #BOARD_NEAR                 ; (an entrance's colour: in range)
+            bne ._move_turn_ok
             lda #TURN_REFUSED_UNITS         ; out of range: refused, for a little
             ldy #TURN_NO_HUE
             bne ._move_turn_pay             ; always
@@ -295,12 +300,18 @@ move_tick
 ._move_turn_busy
             rts
 
-;; in play, after move_tick: the board dimmer out of the player's turning
-;; range (the board's colour in play: test_game no longer sets it)
+;; in play, after move_tick: the board its shift's hue, dimmer out of the
+;; player's turning range (the board's colour in play: test_game no longer
+;; sets it)
 move_tint
             lda game_mode
             bne ._move_tint_done
-            ldy #BOARD_DIM
+            lda level_counter
+            lsr
+            lsr
+            lsr
+            lsr
+            tay
             lda board_x
             clc
             adc #TURN_RANGE_X
@@ -310,10 +321,13 @@ move_tint
             clc
             adc #TURN_RANGE_Y
             cmp #TURN_RANGE_Y * 2 + 1
-            bcs ._move_far
-            ldy #WHITE
+            lda SHIFT_HUE,y                 ; (keeps the carry)
+            bcc ._move_near
 ._move_far
-            sty board_color
+            lda SHIFT_HUE,y
+            eor #BOARD_LUM ^ BOARD_DIM_LUM
+._move_near
+            sta board_color
 ._move_tint_done
             rts
 
@@ -331,5 +345,7 @@ SHIFT_SHOT_LINES
     SHIFT_COLUMN SHIFT_COL_SHOT
 SHIFT_TURN_LINES
     SHIFT_COLUMN SHIFT_COL_TURN
+SHIFT_HUE
+    SHIFT_COLUMN SHIFT_COL_HUE
 
     include "_move_data.asm"
