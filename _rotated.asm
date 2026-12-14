@@ -119,12 +119,4 @@ resp_obj_k
         ERR
     ENDIF
 
-; jsr delay_sled_end - k: 12 + 2k cycles (k <= 24)
-delay_sled
-    REPEAT 24
-            nop
-    REPEND
-delay_sled_end
-            rts
-
     include "_board_kernels.asm"

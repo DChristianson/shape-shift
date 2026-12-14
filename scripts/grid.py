@@ -7,9 +7,9 @@
 Only 15, 30 and 45 degrees are emitted: 75 and 60 are drawn by the 15 and 30
 kernels mirrored left-right (see board_setup in _board.asm).
 
-Every kernel line draws the sidebar: COLUBK black early in the line (in
-grid_draw_line, or the skip routines) and SIDEBAR_COLOR on cycle 64 exactly,
-so the emitted kernels count every cycle (see sidebar_kernel).
+The sidebar above the tank is black like the board, so the kernel lines
+write no COLUBK. Each line's ops still fit the budget they had when they
+wrote it on cycle 64 (SIDE_START), so the plans are unchanged.
 """
 import sys
 import math
@@ -229,12 +229,12 @@ def emit_plan(positions, assignments, num_sprites, square_height, mirrorable=Fal
 
 # The sidebar kernels' cycles (see SIDEBAR_LINES in _board.asm and
 # grid_draw_line): grid_draw_line returns at DRAW_RET; a skip routine returns
-# in the line before a draw at SKIP_RET, a line begun inline is at INLINE_RET
-# after its black write. The sidebar's lda/sta must start by SIDE_START, and
-# after it a jsr to grid_draw_line has its WSYNC by cycle 76.
+# in the line before a draw at SKIP_RET, a line begun inline is at INLINE_RET.
+# A line's ops end by SIDE_START (where the sidebar's write used to go), so a
+# jsr to grid_draw_line after them has its WSYNC by cycle 76.
 DRAW_RET = 40
 SKIP_RET = 16
-INLINE_RET = 5
+INLINE_RET = 0
 SIDE_START = 59
 
 
@@ -262,28 +262,11 @@ def op_units(ops):
 
 
 def side_write(cycle):
-    """Pad from cycle to the sidebar's write on 64."""
-    pad = SIDE_START - cycle
-    assert pad >= 0, f"line over budget: {cycle}"
-    if pad == 1:                          # no 1 cycle pad: a 4 cycle store
-        return ["lda #SIDEBAR_COLOR", "sta.w COLUBK"]
-    return delay(pad) + ["lda #SIDEBAR_COLOR", "sta COLUBK"]
+    """A line's end: no code (the sidebar is black), only the budget check."""
+    assert cycle <= SIDE_START, f"line over budget: {cycle}"
+    return []
 
 
-DELAY_SLED = 24                           # nops in _rotated.asm's delay_sled
-
-
-def delay(cycles):
-    """Code that takes cycles (not 1): a jsr into delay_sled once it's long."""
-    out = []
-    if cycles >= 15 and cycles % 2:
-        out.append("bit VSYNC")
-        cycles -= 3
-    if cycles >= 12 and cycles % 2 == 0:
-        k = (cycles - 12) // 2
-        assert k <= DELAY_SLED
-        return out + [f"jsr delay_sled_end - {k}"]
-    return out + ([f"SLEEP {cycles}"] if cycles else [])
 
 
 def sidebar_kernel(lines, final_skip):
@@ -318,7 +301,7 @@ def sidebar_kernel(lines, final_skip):
         start = SKIP_RET
         for k, g in enumerate(groups):
             if k:
-                code += ["sta WSYNC", "lda #0", "sta COLUBK"]
+                code += ["sta WSYNC"]
                 start = INLINE_RET
             for _, ins in g:
                 code += ins
