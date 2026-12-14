@@ -440,8 +440,10 @@ def render(frame_writes, first_line=None, lines=None):
             c = regs['COLUBK']
             if bl: c = regs['COLUPF']
             elif pf: c = (regs['COLUP0'] if x < 80 else regs['COLUP1']) if regs['CTRLPF'] & 2 else regs['COLUPF']
-            if player(1) or missile(1): c = regs['COLUP1']
-            if player(0) or missile(0): c = regs['COLUP0']
+            # CTRLPF bit 2: the playfield and ball over the players and missiles
+            if not (regs['CTRLPF'] & 4 and (pf or bl)):
+                if player(1) or missile(1): c = regs['COLUP1']
+                if player(0) or missile(0): c = regs['COLUP0']
             row.append(c)
         rows.append(row)
         STATE.setdefault('bl', []).append((line, pos['BL'], regs['ENABL'] & 2))
