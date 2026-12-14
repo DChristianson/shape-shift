@@ -477,7 +477,7 @@ pour_kernel_b_line_36
             stx COLUP0                      ; 3 59  the wall (M0) from pixel 124
             dey                             ; 2 61
             bne ._pour_b_line               ; 3 64
-            jmp tank_pour_track             ; 3 66  (Y, X there: 71)
+            jmp tank_pour_track             ; 3 66  (A, X, Y there: 72)
 ._pour_b_wave
             lda (pour_wptr),y               ; 6 22  (5, + 1 for a page cross)
             sta GRP1                        ; 3 25
@@ -510,10 +510,10 @@ pour_kernel_b_end
 ; jumps to its track)
     ds TANK_CHROME_PAD, 0                   ; (none of its branches crosses a page)
     DEF_LBL tank_chrome
-    TANK_TAIL target_shape, POUR_SHIP_GFX, POUR_SHIP_COLOR, POUR_RAIL_COLOR, 0, tank_chrome_track
+    TANK_TAIL target_shape, POUR_SHIP_GFX, 0, tank_chrome_track
     ds TANK_POUR_PAD, 0
     DEF_LBL tank_pour
-    TANK_TAIL pour_img, POUR_SHIP_GFX, POUR_SHIP_COLOR, POUR_RAIL_COLOR, 0, tank_pour_track
+    TANK_TAIL pour_img, POUR_SHIP_GFX, 0, tank_pour_track
 
     ; the tables the kernels index: each in one page
     IN_ONE_PAGE 32 + 8 + 3

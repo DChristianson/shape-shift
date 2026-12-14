@@ -93,9 +93,20 @@ TANK_PAD_LINES = 2    ; lines after the ship's, to the HMOVE line (183)
 ; scripts/harness/tank_pages.py (run it after changing code before them)
 TANK_PLAY_PAD = 30
 TANK_CHROME_PAD = 250
-TANK_POUR_PAD = 0
-SHIP_COLOR_4 = $0f    ; SHIP_TABLES' ship colours on the track's ties lines
+TANK_POUR_PAD = 2
+; the ship's rows' colours, and the rails' (SHIP_TABLES, TANK_TRACK)
+SHIP_ROW_0 = $18      ; the ship's top row, the same in every tread frame
+SHIP_COLOR_0 = $0a
+SHIP_COLOR_1 = $0c
+SHIP_COLOR_2 = $0e
+SHIP_COLOR_3 = $0e
+SHIP_COLOR_4 = $0f
+SHIP_COLOR_5 = $0e
+SHIP_COLOR_6 = $0e
 SHIP_COLOR_7 = $0c
+RAIL_COLOR_0 = $02    ; the rails' outer lines
+RAIL_COLOR_1 = $04
+RAIL_COLOR_2 = $0b    ; and their lines next to the power rail
 TANK_TREAD = ball_l0  ; the ship's tread frame * 8, for the track (TANK_TAIL): free
                       ; below the board, and in every mode that draws the chrome
 PLAYER_START_X = CENTER_X - PLAYER_CENTER ; the ship under the board's middle column
@@ -337,14 +348,15 @@ MATCH_UNTESTED = 3  ; not tested since the board last turned
   MAC SHIP_TABLES ; {1} ship graphics, {2} ship colours, {3} rail colours
 ; the ship: refhraktor's MK-I, 4 tread frames of 8 lines, top down
 {1}
-    byte $18,$3c,$30,$ff,$55,$ff,$3c,$18
-    byte $18,$3c,$00,$ff,$aa,$ff,$3c,$18
-    byte $18,$3c,$0c,$ff,$55,$ff,$3c,$18
-    byte $18,$3c,$3c,$ff,$aa,$ff,$3c,$18
+    byte SHIP_ROW_0,$3c,$30,$ff,$55,$ff,$3c,$18
+    byte SHIP_ROW_0,$3c,$00,$ff,$aa,$ff,$3c,$18
+    byte SHIP_ROW_0,$3c,$0c,$ff,$55,$ff,$3c,$18
+    byte SHIP_ROW_0,$3c,$3c,$ff,$aa,$ff,$3c,$18
 {2}
-    byte $0a,$0c,$0e,$0e,$0f,$0e,$0e,$0c
+    byte SHIP_COLOR_0,SHIP_COLOR_1,SHIP_COLOR_2,SHIP_COLOR_3
+    byte SHIP_COLOR_4,SHIP_COLOR_5,SHIP_COLOR_6,SHIP_COLOR_7
 {3}
-    byte $02,$04,$0b
+    byte RAIL_COLOR_0,RAIL_COLOR_1,RAIL_COLOR_2
   ENDM
 
     include "_chrome.asm"
@@ -1516,7 +1528,7 @@ POWER_GE_SELF
 ; power. Its loops and tables each in one page (a crossing costs a cycle)
     ds TANK_PLAY_PAD, 0                     ; (none of its branches crosses a page)
     DEF_LBL tank_play
-    TANK_TAIL target_shape, TANK_SHIP_GFX, TANK_SHIP_COLOR, TANK_RAIL_COLOR, 1, tank_play_track
+    TANK_TAIL target_shape, TANK_SHIP_GFX, 1, tank_play_track
     IN_ONE_PAGE 32 + 8 + 3
     SHIP_TABLES TANK_SHIP_GFX, TANK_SHIP_COLOR, TANK_RAIL_COLOR
     END_BANK
