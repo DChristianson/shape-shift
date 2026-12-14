@@ -712,7 +712,7 @@ board_setup
             rts
 
 ; power rail: Y = pixel a, X = power_pf byte: that byte's pixels >= a (one
-; page: vblank calls it 10 times a frame)
+; page: vblank calls it 8 times a frame)
     IN_ONE_PAGE power_ge_end - power_ge
 power_ge
         tya

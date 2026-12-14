@@ -818,7 +818,7 @@ screen_timeout
             sta board_x,x                   ; board_x, board_y, (free), tank_dry
             dex
             bpl ._timeout_clear
-            lda #TANK_START_DRY             ; the tank near empty: the first
+            lda #TANK_START_DRY             ; the tank empty: the first
             sta tank_dry                    ; shift's title, then its pour
             lda #PLAYER_START_X             ; the ship under the board's middle
             sta player_x
