@@ -240,7 +240,7 @@ enter_vblank_end
 ; transition has a column in these tables, from GM_FAR: its vblank entry,
 ; which runs the rest of vblank and the screen and ends at the game bank's
 ; far_footer (or, for a board transition, anim_vblank: see GM_FAR); its
-; frames; its board colour; and the mode after it: a transition, a board
+; frames; its board colour (0: the shift's, SHIFT_COL_HUE); and the mode after it: a transition, a board
 ; mode, a screen mode (the screens bank's frame loop takes over), or
 ; NEXT_LEVEL, SAME_SHAPE, NEXT_ENTRANCE. A line per transition in each.
 FAR_VBLANK_LO
@@ -308,12 +308,12 @@ FAR_FRAMES
     byte POUR_B_AT                  ; GM_SINK
     byte VICTORY_FRAMES             ; GM_VICTORY: 8 s (half speed)
 FAR_COLOR
-    byte WHITE                      ; GM_ENTER
+    byte 0                          ; GM_ENTER
     byte WHITE                      ; GM_INSTRUCT
     byte WHITE                      ; GM_BOSS
     byte WHITE                      ; GM_GAMEOVER
-    byte WHITE                      ; GM_ENTER_COLS
-    byte WHITE                      ; GM_ENTER_ROWS
+    byte 0                          ; GM_ENTER_COLS
+    byte 0                          ; GM_ENTER_ROWS
     byte GREEN                      ; GM_WIN_COLLAPSE
     byte GREEN                      ; GM_WIN_ERASE
     byte RED                        ; GM_FAIL_SHAKE
@@ -344,6 +344,9 @@ FAR_NEXT
         ERR
     ENDIF
 
+ENTER_SHIFT_HUE
+    SHIFT_COLUMN SHIFT_COL_HUE
+
     DEF_LBL far_vblank
             ldx game_mode
             lda FAR_VBLANK_HI-GM_FAR,x
@@ -359,6 +362,15 @@ FAR_NEXT
             lda FAR_FRAMES-GM_FAR,x
             sta mode_timer
             lda FAR_COLOR-GM_FAR,x
+            bne ._far_color                 ; 0: the shift's colour (an entrance)
+            lda level_counter
+            lsr
+            lsr
+            lsr
+            lsr
+            tay
+            lda ENTER_SHIFT_HUE,y
+._far_color
             sta board_color
             sta COLUP0
             sta COLUP1
