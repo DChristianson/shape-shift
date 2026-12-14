@@ -513,8 +513,8 @@ pour_kernel_b_end
     IN_ONE_PAGE 32 + 8 + 3
     SHIP_TABLES POUR_SHIP_GFX, POUR_SHIP_COLOR, POUR_RAIL_COLOR
 
-; the shift table's column this bank reads (shape-shooter.asm)
-; the shift table's columns this bank reads (shape-shooter.asm), and the
+; the shift table's column this bank reads (shape-shift.asm)
+; the shift table's columns this bank reads (shape-shift.asm), and the
 ; shapes' blocks to shoot, for the next board's need
 SHIFT_SHOT_LINES_4
     SHIFT_COLUMN SHIFT_COL_SHOT

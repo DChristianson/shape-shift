@@ -65,7 +65,7 @@ def static():
 
 
 def rumble():
-    """The FHORMENTER logo coming through the static: a low rumble that
+    """The SHAPESHIFT logo coming through the static: a low rumble that
     swells, wavers and dies away."""
     out = []
     vols = fade(10, 1, 11) + [11] * 14 + fade(36, 10, 1)

@@ -4,7 +4,7 @@
 ; load_shape_return.
 ;
 ; A shift's shapes and its boss: SHIFT_FIRST_TABLE and SHIFT_BOSS_TABLE
-; (shape-shooter.asm).
+; (shape-shift.asm).
 
     DEF_LBL load_shape
             lda level_counter

@@ -1,6 +1,6 @@
 ; bank 1: power on, and the screens before play. The load screen (startup:
 ; a mosaic of shapes, broken by blasts of static that grow until the
-; FHORMENTER logo comes through them), the title (the logo, formed, glitches;
+; SHAPESHIFT logo comes through them), the title (the logo, formed, glitches;
 ; PRESS START; it unforms on a fire press; from game over it forms in blocks
 ; first), and the intro (a black hold). Every bank's reset vector switches to
 ; this bank. The screens have their own frame loop, timed like the game's;
@@ -536,7 +536,7 @@ SCREEN_TIMER
 ; LOAD_CELL_LINES lines, each cell row its colour. Blasts of static break
 ; it: at the end of each LOAD_WINDOW frames, for BLAST_LEN of them, cell
 ; rows turn to noise at random, longer and denser blasts toward the end.
-; Then LOAD_LOGO_FRAMES of static (static_kernel) with the FHORMENTER logo
+; Then LOAD_LOGO_FRAMES of static (static_kernel) with the SHAPESHIFT logo
 ; coming through it, line by line, where the title draws it; the title
 ; takes over formed, on black. SCREEN_LINES lines in all, from the line
 ; VBLANK turns off; then the overscan

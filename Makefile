@@ -4,7 +4,7 @@ DEFAULT_TARGET: all
 ROMDIR = roms
 ROT_DEBUG ?= 0
 INCS = $(wildcard _*.asm) $(wildcard include/*.h)
-ASMS = shape-shooter.asm
+ASMS = shape-shift.asm
 SYSTEMS = NTSC PAL60
 ROMS = $(foreach ASM, $(ASMS), $(foreach SYSTEM,$(SYSTEMS),$(ROMDIR)/$(ASM:.asm=)_$(SYSTEM).a26))
 TIMESTAMP = `date +"%Y%m%d"`
