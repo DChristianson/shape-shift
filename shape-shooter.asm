@@ -446,7 +446,6 @@ hm_vars       ds 5 ; hmove amounts for the mirrorable kernels, (k + 1) << 4 or n
 power_a         = hm_vars     ; the ship's playfield pixel, for the power rail build
 jx_player_input = hm_vars + 1 ; this frame's input: fire (bit 7) | stick
 board_ball_x  ds 1 ; DRAW_BOARD_0 ball x: its column, or the beam on a clear shot
-board_ctrlpf  ds 1 ; the board's CTRLPF (the ball's width)
 stream_hmbl   ds 1 ; HMBL for the stream's first row: a drip's DRIP_ALIGN, else 0
 board_x       ds 1 ; the board's offset: pixels right (BOARD_X_MIN to BOARD_X_MAX)
 board_y       ds 1 ;   and lines down (BOARD_Y_MIN to BOARD_Y_MAX)
@@ -770,7 +769,7 @@ jx_game_player_move_lr
             lda #$30
             sta NUSIZ0
             sta NUSIZ1
-            sta board_ctrlpf
+            sta CTRLPF                      ; the ball 8 clocks: the fifth column
 
 ; setup board
             jsr draw_line_copy
@@ -1001,13 +1000,13 @@ jx_game_player_move_lr
             ldy beam_fire
             bne ._clear_shot_beam
             ldy #DRIP_CTRLPF                ; a drip: its width, under the column's
-            sty board_ctrlpf                ; block centre (A = the column)
+            sty CTRLPF                      ; block centre (A = the column)
             clc
             adc #DRIP_BLOCK_X
             bne ._ball_x_save               ; always
 ._clear_shot_beam
             ldy #0                          ; ball -> 1 clock for the beam,
-            sty board_ctrlpf                ; under the player's center
+            sty CTRLPF                      ; under the player's center
             lda player_x
             clc
             adc #PLAYER_CENTER
@@ -1025,8 +1024,6 @@ jx_game_player_move_lr
             sta COLUP0
             sta COLUP1
             sta COLUBK
-            lda board_ctrlpf
-            sta CTRLPF
 ;             lda frame
 ;             ldx #4
 ; .grid_update_loop
