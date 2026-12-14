@@ -76,7 +76,7 @@ MIN_PLAYER_X = 5
 SIDEBAR_X = 124
 SIDEBAR_PF0 = $f0 ; reflected: playfield pixels 36-39 (and 0-3)
 SIDEBAR_PF1 = $f8 ; and 31-35 (and 4-8)
-IMAGE_X = 128 ; the target image (P1, quad width): its 7 lit columns, 128-155
+IMAGE_X = 127 ; the target image (P1, quad width): its 7 lit columns, 127-154
 IMAGE_BORDER = $fe ; the image's border cells: its 7 columns
 IMAGE_CELL_LINES = 6 ; lines per image row
 IMAGE_LINES = 6 * IMAGE_CELL_LINES ; the image: the top border, then the 5 rows
@@ -86,16 +86,27 @@ TANK_WALL_COLOR = $04 ; its left wall (M0), where the rail meets it: the rail's 
 TANK_WALL_X = 124     ; the wall: 124-127, the image from 128
 TANK_TOP_LINES = 6    ; the tank's empty top, above the image (the HMOVE line and 5)
 TANK_WALL_HM = $e0    ; RESM0 at cycle 62 (pixel 122), then 2 right: 124
-IMAGE_HM = $40        ; RESP1 at cycle 65 (pixel 132), then 4 left: IMAGE_X
+IMAGE_HM = $50        ; RESP1 at cycle 65 (pixel 132), then 5 left: IMAGE_X
 TANK_PAD_LINES = 2    ; lines after the ship's, to the HMOVE line (183)
 ; bytes before each TANK_TAIL copy so that no branch in it crosses a page
 ; (a crossing costs a cycle the lines don't have): found and checked by
 ; scripts/harness/tank_pages.py (run it after changing code before them)
-TANK_PLAY_PAD = 30
-TANK_CHROME_PAD = 250
-TANK_POUR_PAD = 0
-SHIP_COLOR_4 = $0f    ; SHIP_TABLES' ship colours on the track's ties lines
+TANK_PLAY_PAD = 37
+TANK_CHROME_PAD = 4
+TANK_POUR_PAD = 76
+; the ship's rows' colours, and the rails' (SHIP_TABLES, TANK_TRACK)
+SHIP_ROW_0 = $18      ; the ship's top row, the same in every tread frame
+SHIP_COLOR_0 = $0a
+SHIP_COLOR_1 = $0c
+SHIP_COLOR_2 = $0e
+SHIP_COLOR_3 = $0e
+SHIP_COLOR_4 = $0f
+SHIP_COLOR_5 = $0e
+SHIP_COLOR_6 = $0e
 SHIP_COLOR_7 = $0c
+RAIL_COLOR_0 = $02    ; the rails' outer lines
+RAIL_COLOR_1 = $04
+RAIL_COLOR_2 = $0b    ; and their lines next to the power rail
 TANK_TREAD = ball_l0  ; the ship's tread frame * 8, for the track (TANK_TAIL): free
                       ; below the board, and in every mode that draws the chrome
 PLAYER_START_X = CENTER_X - PLAYER_CENTER ; the ship under the board's middle column
@@ -131,7 +142,7 @@ MOVE_CYCLE_B = 9      ;   the next each time one comes round (move_tick)
 ; to it).
 POUR_TURNS = 4
 POUR_GAIN_MAX = 20
-TANK_START_DRY = TANK_EMPTY - 4 * TANK_UNITS ; a new game's tank, near empty: the
+TANK_START_DRY = TANK_EMPTY ; a new game's tank, empty (its lowest level): the
                       ; first shift's pour fills it
 ; tank_dry counts quarter lines (TANK_UNITS a line: a binary fixed point,
 ; the line in its high bits), so a cost can be a part of a line: the beam
@@ -141,7 +152,8 @@ TANK_START_DRY = TANK_EMPTY - 4 * TANK_UNITS ; a new game's tank, near empty: th
 ; empty at TANK_EMPTY and still plays; a cost it can't pay leaves it past
 ; TANK_DRY, dry (tank_tick)
 TANK_UNITS = 4
-TANK_EMPTY = IMAGE_LINES * TANK_UNITS
+TANK_EMPTY = (IMAGE_LINES - 1) * TANK_UNITS ; all dry but the image's lowest line
+                      ; (TANK_TRACK's 225, below the power rail): always wet
 TANK_DRY = TANK_EMPTY + 1
 TURN_REFUSED_UNITS = 1
 
@@ -337,14 +349,15 @@ MATCH_UNTESTED = 3  ; not tested since the board last turned
   MAC SHIP_TABLES ; {1} ship graphics, {2} ship colours, {3} rail colours
 ; the ship: refhraktor's MK-I, 4 tread frames of 8 lines, top down
 {1}
-    byte $18,$3c,$30,$ff,$55,$ff,$3c,$18
-    byte $18,$3c,$00,$ff,$aa,$ff,$3c,$18
-    byte $18,$3c,$0c,$ff,$55,$ff,$3c,$18
-    byte $18,$3c,$3c,$ff,$aa,$ff,$3c,$18
+    byte SHIP_ROW_0,$3c,$30,$ff,$55,$ff,$3c,$18
+    byte SHIP_ROW_0,$3c,$00,$ff,$aa,$ff,$3c,$18
+    byte SHIP_ROW_0,$3c,$0c,$ff,$55,$ff,$3c,$18
+    byte SHIP_ROW_0,$3c,$3c,$ff,$aa,$ff,$3c,$18
 {2}
-    byte $0a,$0c,$0e,$0e,$0f,$0e,$0e,$0c
+    byte SHIP_COLOR_0,SHIP_COLOR_1,SHIP_COLOR_2,SHIP_COLOR_3
+    byte SHIP_COLOR_4,SHIP_COLOR_5,SHIP_COLOR_6,SHIP_COLOR_7
 {3}
-    byte $02,$04,$0b
+    byte RAIL_COLOR_0,RAIL_COLOR_1,RAIL_COLOR_2
   ENDM
 
     include "_chrome.asm"
@@ -396,7 +409,7 @@ grid ds NUM_COLUMNS
 
 ; grid_copy is scratch for rotate_grid and test_grid_match early in vblank,
 ; and for load_shape in overscan. Between, it holds the power rail's
-; playfield for the kernel: PF1, PF2 left, PF0, PF1, PF2 right
+; playfield for the kernel: PF1, PF2 left, PF0, PF1 right
 power_pf
 grid_copy
 grid_copy_0 ds 1
@@ -456,7 +469,7 @@ turn_req      ds 1 ; a turn the player pressed (1 cw, -1 ccw), for bank 6 to
                    ; take or refuse (_move.asm); 0 none
 rail_hue      ds 1 ; the power rail's hue: ENERGY_HUE, or a flash's (bank 6)
 tank_dry      ds 1 ; the power left, as the target image draws it: its lines dry
-                   ; from the top (0 full: teal to the top, IMAGE_LINES empty).
+                   ; from the top (0 full: teal to the top, IMAGE_LINES - 1 empty).
                    ; A line on a row's last can't change colour: it shows the one above's
 
 CODE_RAM = .
@@ -940,7 +953,7 @@ jx_game_player_move_lr
             lda power_head
 ._power_left
             tay                             ; L
-            ldx #4
+            ldx #3
 ._power_left_loop
             jsr power_ge
             eor #$ff
@@ -958,7 +971,7 @@ jx_game_player_move_lr
             lda power_a
 ._power_right
             tay                             ; R
-            ldx #4
+            ldx #3
 ._power_right_loop
             jsr power_ge
             ora power_pf,x
@@ -966,14 +979,10 @@ jx_game_player_move_lr
             dex
             bpl ._power_right_loop
             lda power_pf+3                  ; pixels 32-39 dark: the rail runs 4-30;
-            and #$fe                        ; pixel 31, between it and the tank,
-            sta power_pf+3                  ; is the fluid's join: lit with the
-            and #$02                        ; rail's right end (pixel 30)
             lsr
+            ora #$01
             ora power_pf+3
             sta power_pf+3
-            lda #0
-            sta power_pf+4
 
 ; ball x: the column it draws, or under the player's center on a clear shot
 ; (0 degree board, column under the player empty: the beam runs to the top)
@@ -1085,13 +1094,13 @@ draw_return
             sec                             ; 2 34  tank: (row * 6 + y - frame) & 4,
             sbc frame                       ; 3 37  rows 5 to 0
             sta image_dots                  ; 3 40
-            SLEEP 19                        ;19 59  the tank's left wall (M0) and the
+            lda #TANK_WALL_HM               ; 2 42
+            sta HMM0                        ; 3 45
+            lda #IMAGE_HM                   ; 2 47
+            sta HMP1                        ; 3 50
+            SLEEP 9                         ; 9 59  the tank's left wall (M0) and the
             sta RESM0                       ; 3 62  image (P1): fixed places, set
             sta RESP1                       ; 3 65  here, finished by the HMOVE
-            lda #TANK_WALL_HM               ; 2 67
-            sta HMM0                        ; 3 70
-            lda #IMAGE_HM                   ; 2 72
-            sta HMP1                        ; 3 75
             ldx #0                          ; the ship: its WSYNC is the next line's
             lda player_x
             jsr resp_obj
@@ -1455,18 +1464,18 @@ DRIP_ROW_COLOR
     byte ENERGY_HUE | $0c, ENERGY_HUE | $0c, ENERGY_HUE | $0a
     byte ENERGY_HUE | $08, ENERGY_HUE | $06, ENERGY_HUE | $04
 
-; power_pf bytes: PF1, PF2 left, PF0, PF1, PF2 right (left PF0 is never lit)
+; power_pf bytes: PF1, PF2 left, PF0, PF1 right (left PF0 is never lit, and
+; TANK_TRACK's right PF2 is the rail's end, $80)
 POWER_PF_START
-    byte 4, 12, 20, 24, 32
+    byte 4, 12, 20, 24
 POWER_PF_WIDTH
-    byte 8, 8, 4, 8, 8
+    byte 8, 8, 4, 8
 ; pixel a's own byte: its bits for pixels >= a
 POWER_GE_SELF
     byte $ff, $7f, $3f, $1f, $0f, $07, $03, $01 ; PF1: pixel 4 is bit 7
     byte $ff, $fe, $fc, $f8, $f0, $e0, $c0, $80 ; PF2: pixel 12 is bit 0
     byte $f0, $e0, $c0, $80                     ; PF0: pixel 20 is bit 4
     byte $ff, $7f, $3f, $1f, $0f, $07, $03, $01 ; PF1
-    byte $ff, $fe, $fc, $f8, $f0, $e0, $c0, $80 ; PF2
     IF (. & $FFF) > $FF4
         ECHO "the drip page runs into the bank switch hotspots"
         ERR
@@ -1513,7 +1522,7 @@ POWER_GE_SELF
 ; power. Its loops and tables each in one page (a crossing costs a cycle)
     ds TANK_PLAY_PAD, 0                     ; (none of its branches crosses a page)
     DEF_LBL tank_play
-    TANK_TAIL target_shape, TANK_SHIP_GFX, TANK_SHIP_COLOR, TANK_RAIL_COLOR, 1, tank_play_track
+    TANK_TAIL target_shape, TANK_SHIP_GFX, 1, tank_play_track
     IN_ONE_PAGE 32 + 8 + 3
     SHIP_TABLES TANK_SHIP_GFX, TANK_SHIP_COLOR, TANK_RAIL_COLOR
     END_BANK

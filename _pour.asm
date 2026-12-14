@@ -285,7 +285,7 @@ pour_stream
 ;; doesn't stop to place them
             lda #7                          ; quad width: a bit per image column
             sta NUSIZ1
-            lda #$20                        ; M0 4 clocks (P0 single)
+            lda #$22                        ; M0 4 clocks (P0 single)
             sta NUSIZ0
             lda #2
             sta ENAM0                       ; (black above the tank: COLUP0, a line)
@@ -308,24 +308,18 @@ pour_stream
             lsr                             ; the dry lines
             sec
             sbc #IMAGE_LINES - IMAGE_CELL_LINES ; less the rows above the track's
-            bcs ._pour_track_w
-            lda #0
-._pour_track_w
-            sta hm_vars                     ; W
-            lda #0
-            sta hm_vars+1                   ; G: no cells
-            lda #IMAGE_BORDER
-            sta hm_vars+3                   ; the bottom border
-            ldx #IMAGE_DRY
+            sta hm_vars                     ; W (line k wet when k >= W)
+            ldx #ENERGY_COLOR               ; line 0: wet if W <= 0 (W -30 to 5)
+            ldy #IMAGE_BORDER
+            cmp #1
+            bmi ._pour_track_wet
+            ldx #IMAGE_DRY                  ; else dry, no cells
             ldy #0
-            lda tank_dry
-            cmp #TANK_EMPTY
-            bcs ._pour_track_empty
-            ldx #ENERGY_COLOR               ; any power left: the first power line
-            ldy #IMAGE_BORDER               ; wet, the border teal
-._pour_track_empty
-            sty hm_vars+2                   ; P1G
-            stx hm_vars+4                   ; their colour
+._pour_track_wet
+            sty hm_vars+3                   ; line 0's cells
+            stx hm_vars+4                   ; and colour
+            lda #IMAGE_BORDER
+            sta hm_vars+2                   ; line 5's: always wet
             lda pour_tread
             sta TANK_TREAD
 
@@ -477,7 +471,7 @@ pour_kernel_b_line_36
             stx COLUP0                      ; 3 59  the wall (M0) from pixel 124
             dey                             ; 2 61
             bne ._pour_b_line               ; 3 64
-            jmp tank_pour_track             ; 3 66  (Y, X there: 71)
+            jmp tank_pour_track             ; 3 66  (A, X, Y there: 72)
 ._pour_b_wave
             lda (pour_wptr),y               ; 6 22  (5, + 1 for a page cross)
             sta GRP1                        ; 3 25
@@ -510,10 +504,10 @@ pour_kernel_b_end
 ; jumps to its track)
     ds TANK_CHROME_PAD, 0                   ; (none of its branches crosses a page)
     DEF_LBL tank_chrome
-    TANK_TAIL target_shape, POUR_SHIP_GFX, POUR_SHIP_COLOR, POUR_RAIL_COLOR, 0, tank_chrome_track
+    TANK_TAIL target_shape, POUR_SHIP_GFX, 0, tank_chrome_track
     ds TANK_POUR_PAD, 0
     DEF_LBL tank_pour
-    TANK_TAIL pour_img, POUR_SHIP_GFX, POUR_SHIP_COLOR, POUR_RAIL_COLOR, 0, tank_pour_track
+    TANK_TAIL pour_img, POUR_SHIP_GFX, 0, tank_pour_track
 
     ; the tables the kernels index: each in one page
     IN_ONE_PAGE 32 + 8 + 3
