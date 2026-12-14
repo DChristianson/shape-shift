@@ -1,4 +1,4 @@
-"""Title screen tables (_screens.asm): the FHORMENTER logo as an asymmetric
+"""Title screen tables (_screens.asm): the SHAPESHIFT logo as an asymmetric
 playfield, in refhraktor's letter style, its form-in steps, the glitch gaps,
 and PRESS START for the 48 pixel kernel.
 
@@ -39,24 +39,23 @@ TITLE_STEPS = 16
 SWEEP = 0.7          # 0: blocks appear in random order, larger: more left to right
 SEED = 7
 
-TITLE = "FHORMENTER"
-# from refhraktor's title (REFHRAKTOR): F, H, O, E, T and its narrow r; the
-# m and n are new, narrowed so the logo fits 38 pixels
+TITLE = "SHAPESHIFT"
+# in refhraktor's letter style (REFHRAKTOR): F, H, E and T from it, S, A, P
+# and I new
 GLYPHS = {
-    'F': ["###", "...", "#..", "##.", "#..", "#.."],
+    'S': ["###", "...", "#..", "###", "..#", "###"],
     'H': ["#.#", "..#", "#.#", "###", "#.#", "#.#"],
-    'O': ["###", "..#", "#.#", "#.#", "#.#", "###"],
-    'R': ["###", "..#", "#.#", "#..", "#..", "#.."],
-    'M': ["####", ".##.", "#..#", "#..#", "#..#", "#..#"],
+    'A': ["###", "..#", "#.#", "###", "#.#", "#.#"],
+    'P': ["###", "..#", "#.#", "###", "#..", "#.."],
     'E': ["##", "..", "#.", "##", "#.", "##"],
-    'N': ["###", "..#", "#.#", "#.#", "#.#", "#.#"],
+    'I': ["#", ".", "#", "#", "#", "#"],
+    'F': ["###", "...", "#..", "##.", "#..", "#.."],
     'T': ["###", "...", ".#.", ".#.", ".#.", ".#."],
 }
 
 GAP_LINES = (11, 29) # logo lines (0 the top) gaps may cover: scanlines 103-121
-# letters that may have gaps: their cells (None: all of them). The first R
-# and E: their left stems; T's stem cuts the second E's left stem too
-GAP_TARGETS = {'F': [0], 'H': [0], 'R': [0], 'E': [0], 'N': None, 'T': [1]}
+# letters that may have gaps: their cells (None: all of them), the left stems
+GAP_TARGETS = {'H': [0], 'A': [0], 'P': [0], 'E': [0], 'I': [0], 'F': [0]}
 MIN_LANE = 2         # lines
 
 

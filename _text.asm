@@ -233,7 +233,7 @@ text_boss_name
             lda TEXT_BOSS,x
             rts
 
-; the shift table's column this bank reads (shape-shooter.asm)
+; the shift table's column this bank reads (shape-shift.asm)
 SHIFT_NAME
     SHIFT_COLUMN SHIFT_COL_NAME
 

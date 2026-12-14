@@ -1,16 +1,16 @@
 """Branches crossing a page in the tank and track copies (TANK_TAIL).
 
-    python3 tank_pages.py [LST [SYM]]     (default roms/shape-shooter_NTSC.*)
+    python3 tank_pages.py [LST [SYM]]     (default roms/shape-shift_NTSC.*)
 
 A branch that crosses a page takes a cycle more, and the tank's and track's
 lines have none to spare. For each copy (bank 6's tank_play, bank 4's
 tank_chrome and tank_pour) prints its branches that cross, and the
 smallest padding before it (TANK_PLAY_PAD, TANK_CHROME_PAD, TANK_POUR_PAD
-in shape-shooter.asm) that would leave none. Exits 1 if any crosses.
+in shape-shift.asm) that would leave none. Exits 1 if any crosses.
 """
 import re, sys
-lst = sys.argv[1] if len(sys.argv) > 1 else 'roms/shape-shooter_NTSC.lst'
-symf = sys.argv[2] if len(sys.argv) > 2 else 'roms/shape-shooter_NTSC.sym'
+lst = sys.argv[1] if len(sys.argv) > 1 else 'roms/shape-shift_NTSC.lst'
+symf = sys.argv[2] if len(sys.argv) > 2 else 'roms/shape-shift_NTSC.sym'
 sym = {}
 for l in open(symf):
     p = l.split()

@@ -19,7 +19,7 @@
 ; The curves: _move_data.asm (scripts/move.py).
 ; No jsr in here: logic_tick's caller has the stack (move_tick is jsr'd).
 
-; (the patterns, MOVE_*: shape-shooter.asm, with the shift table)
+; (the patterns, MOVE_*: shape-shift.asm, with the shift table)
 
 ; the sway's quarter turns: each as it crosses the middle (the sway holds
 ; while the board turns)
@@ -322,7 +322,7 @@ MOVE_CYCLES
     byte MOVE_PATROL, MOVE_EIGHT, MOVE_QSPIN, MOVE_SWAY      ; A: KATALYST
     byte MOVE_WANDER, MOVE_FSPIN, MOVE_BOB, MOVE_EIGHT       ; B: FHURNACE
 
-; the shift table's columns this bank reads (shape-shooter.asm)
+; the shift table's columns this bank reads (shape-shift.asm)
 SHIFT_MOVE
     SHIFT_COLUMN SHIFT_COL_MOVE
 SHIFT_BOSS_MOVE

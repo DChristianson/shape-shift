@@ -213,7 +213,7 @@ def connected(s):
 # than one charge, so it hides under it.
 
 FPS = 60
-ASM = 'shape-shooter.asm'
+ASM = 'shape-shift.asm'
 
 
 def asm_constant(name, default):
@@ -384,7 +384,7 @@ def emit(shapes, diffs, tiers, packed, argv, out):
 # a row a tier (or LOAD_ROWS rows spread over the list), drawn on the
 # asymmetric playfield: a cell a playfield pixel, a blank pixel between
 # shapes and a blank cell row between rows. Each row its own colour (names
-# from shape-shooter.asm, set per TV system).
+# from shape-shift.asm, set per TV system).
 LOAD_COLS = 6
 LOAD_ROWS = 5
 LOAD_CELL_LINES = 6
