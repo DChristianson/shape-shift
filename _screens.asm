@@ -9,7 +9,7 @@
 
     DEF_LBL CleanStart
             CLEAN_START
-            lda #80
+            lda #PLAYER_START_X             ; under the board's middle column
             sta player_x
             sta title_seed                  ; the static's LFSR (not 0)
             lda #GM_STARTUP
@@ -820,6 +820,8 @@ screen_timeout
             bpl ._timeout_clear
             lda #TANK_START_DRY             ; the tank near empty: the first
             sta tank_dry                    ; shift's title, then its pour
+            lda #PLAYER_START_X             ; the ship under the board's middle
+            sta player_x
             JMP_LBL game_start              ; loads the shape, finishes this overscan
 
     include "_load.asm"

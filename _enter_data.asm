@@ -65,8 +65,8 @@ ENTER_NUSIZ1
     byte $10, $10, $10, $10, $20, $20, $20, $20, $20, $20, $20, $20, $20, $20, $20, $20
     byte $20, $20, $20, $20, $30, $30, $30, $30, $30, $30, $30, $30, $30, $30, $30
 ENTER_CTRLPF
-    byte $11, $11, $11, $11, $21, $21, $21, $21, $21, $21, $21, $21, $21, $21, $21, $21
-    byte $21, $21, $21, $21, $31, $31, $31, $31, $31, $31, $31, $31, $31, $31, $31
+    byte $10, $10, $10, $10, $20, $20, $20, $20, $20, $20, $20, $20, $20, $20, $20, $20
+    byte $20, $20, $20, $20, $30, $30, $30, $30, $30, $30, $30, $30, $30, $30, $30
 ; segments: GRP0, GRP1 (and the enables), lines. END: the list's length
 ENTER_SEG_LO
     byte <(ENTER_SEGS + 0), <(ENTER_SEGS + 15), <(ENTER_SEGS + 30), <(ENTER_SEGS + 69), <(ENTER_SEGS + 102), <(ENTER_SEGS + 141), <(ENTER_SEGS + 180), <(ENTER_SEGS + 213), <(ENTER_SEGS + 252), <(ENTER_SEGS + 291), <(ENTER_SEGS + 330), <(ENTER_SEGS + 369), <(ENTER_SEGS + 408), <(ENTER_SEGS + 447), <(ENTER_SEGS + 486), <(ENTER_SEGS + 525)

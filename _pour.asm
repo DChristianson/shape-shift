@@ -29,8 +29,9 @@
 ;   from POUR_DROPS) on the dry lines, the waves on the two just above the
 ;   water, the water (the image's teal square, empty) below it.
 ;
-; The sidebar is the text screens': the reflected playfield, COLUPF black
-; by cycle 22, SIDEBAR_COLOR from cycle 35 to 64.
+; The sidebar above the tank is black. Kernel A draws no playfield in it;
+; kernel B's tank background is the reflected playfield in COLUPF (black by
+; cycle 22 for its left copy, the tank's grey from 35 to 64).
 
 ; RAM, in these modes only (as the text screens': the game bank resets or
 ; recomputes it all before it reads it)
@@ -39,10 +40,11 @@ pour_head    = ball_slot    ; the stream shows on lines Y >= pour_head
 pour_tail    = beam_fire    ; and Y < pour_tail (kernel B's Y: see below)
 pour_tread   = beam_enabl   ; the ship's tread frame * 8, for the track
 pour_img     = board_pos    ; (5) kernel A's image rows, as target_shape
-pour_water   = hm_vars      ; kernel B: lines Y < this are under water
-pour_crest   = hm_vars + 1  ; and the waves' lines are Y < this (above it)
-pour_wptr    = hm_vars + 2  ; (2) the waves' two bytes, less pour_water
-pour_kernel_b = hm_vars + 4 ; nonzero: kernel B
+pour_water   = drip_state   ; kernel B: lines Y < this are under water
+pour_crest   = stream_row   ; and the waves' lines are Y < this (above it)
+pour_wptr    = stream_ptr   ; (2) the waves' two bytes, less pour_water
+pour_kernel_b = grid_copy   ; nonzero: kernel B
+; (not hm_vars: TANK_TRACK's, which kernel B jumps to with them set)
 pour_filled  = beam_hmbl    ; the lines this pour has filled (0 while it sinks)
 pour_gain    = melt_y       ; and will: the next board's need (set while it sinks)
 ; (kernel A's chrome takes hm_vars and hm_vars + 1 once kernel B's are
@@ -279,20 +281,56 @@ pour_stream
             sta pour_ptr                    ; (POUR_DROPS: page aligned)
             lda #>POUR_DROPS
             sta pour_ptr + 1
-;; P1 at the image, P0 at the ship: kernel B doesn't stop to place them
+;; P1 at the image, M0 at the tank's left wall, P0 at the ship: kernel B
+;; doesn't stop to place them
             lda #7                          ; quad width: a bit per image column
             sta NUSIZ1
-            lda #0
+            lda #$20                        ; M0 4 clocks (P0 single)
             sta NUSIZ0
+            lda #2
+            sta ENAM0                       ; (black above the tank: COLUP0, a line)
+            lda #0
+            sta COLUP0
             lda #IMAGE_X
             ldx #1
+            jsr pour_resp
+            lda #TANK_WALL_X
+            ldx #2
             jsr pour_resp
             lda player_x
             ldx #0
             jsr pour_resp
             inc pour_kernel_b
+;; the track's numbers (TANK_TRACK, which kernel B jumps to): the tank's
+;; last row (on the track) is the empty square's, wet from line W
+            lda tank_dry
+            lsr
+            lsr                             ; the dry lines
+            sec
+            sbc #IMAGE_LINES - IMAGE_CELL_LINES ; less the rows above the track's
+            bcs ._pour_track_w
+            lda #0
+._pour_track_w
+            sta hm_vars                     ; W
+            lda #0
+            sta hm_vars+1                   ; G: no cells
+            lda #IMAGE_BORDER
+            sta hm_vars+3                   ; the bottom border
+            ldx #IMAGE_DRY
+            ldy #0
+            lda tank_dry
+            cmp #TANK_EMPTY
+            bcs ._pour_track_empty
+            ldx #ENERGY_COLOR               ; any power left: the first power line
+            ldy #IMAGE_BORDER               ; wet, the border teal
+._pour_track_empty
+            sty hm_vars+2                   ; P1G
+            stx hm_vars+4                   ; their colour
+            lda pour_tread
+            sta TANK_TREAD
 
-;; the HMOVE line, the sidebar's playfield
+;; the HMOVE line, the sidebar's playfield: kernel B's tank background
+;; (COLUPF); kernel A leaves it black
 pour_hmove
             sta WSYNC
             sta HMOVE                       ; 3
@@ -314,11 +352,15 @@ pour_surface
             lsr                             ; the dry lines (TANK_UNITS 4)
             lsr
             sta pour_water
-            lda #IMAGE_LINES + 1
-            sec
-            sbc pour_water
+            lda #IMAGE_LINES + 1 - TANK_TOP_LINES ; kernel B's last line (Y 1) is
+            sec                             ; the image's line 29: its last row
+            sbc pour_water                  ; is on the track. A surface in that
+            bcs ._pour_surface_up           ; row: no water here, the waves on
+            lda #0                          ; kernel B's last line
+._pour_surface_up
             sta pour_water
-            adc #1                          ; carry set: + 2
+            clc
+            adc #2
             sta pour_crest
             rts
 
@@ -370,21 +412,14 @@ pour_vblank_end
             jmp pour_kernel_a               ; 3 36
 
 ; kernel A, from the first line after vblank (36), cycle 36: the board's
-; lines, empty but for the sidebar, to line 175; then the chrome
+; lines, empty, to line 175; then the chrome
     IN_ONE_PAGE 64                  ; (pour_kernel_a to its end: under 64 bytes)
 pour_kernel_a
-            lda #SIDEBAR_COLOR              ; 38
-            sta COLUPF                      ; 41  line 36: the sidebar alone
             ldy #POUR_A_LINES
 ._pour_a_line
             sta WSYNC
-            lda #0                          ; 2  2
-            sta COLUPF                      ; 3  5
-            SLEEP 30                        ;30 35
-            lda #SIDEBAR_COLOR              ; 2 37
-            sta COLUPF                      ; 3 40
-            dey                             ; 2 42
-            bne ._pour_a_line               ; 3 45
+            dey                             ; 2  2
+            bne ._pour_a_line               ; 3  5
             jmp pour_chrome
 pour_kernel_a_end
     IF pour_kernel_a_end - pour_kernel_a > 64
@@ -396,7 +431,7 @@ pour_kernel_a_end
         ERR
     ENDIF
 
-    CHROME_TAIL pour_chrome, pour_resp, pour_tread, POUR_SHIP_GFX, POUR_SHIP_COLOR, POUR_RAIL_COLOR, pour_img
+    CHROME_TAIL pour_chrome, pour_resp, tank_pour
 
 ; kernel B, from line 36, cycle 35: lines 37 to the image's last, Y from
 ; POUR_B_LINES down. Under the water (Y < pour_water): the image's empty
@@ -428,35 +463,57 @@ pour_kernel_b_line_36
             sta GRP1                        ; 3 35-37
             lda #POUR_DROP_COLOR            ; 2 39
             sta COLUP1                      ; 3 42
-            lda #SIDEBAR_COLOR              ; 2 44
-            sta COLUPF                      ; 3 47
-            dey                             ; 2 49
-            bne ._pour_b_line               ; 3 52
-            jmp pour_track
+            cpy #IMAGE_LINES + 1            ; 2 44  the tank's lines (Y <= IMAGE_LINES):
+            bcs ._pour_b_above              ; 2 46 (3 47)  its background and left
+            lda #TANK_COLOR                 ; 2 48  wall; above its top, black
+            ldx #TANK_WALL_COLOR            ; 2 50
+            bne ._pour_b_side               ; 3 53  always
+._pour_b_above
+            lda #SIDEBAR_COLOR              ; 2 49
+            ldx #0                          ; 2 51
+            nop                             ; 2 53
+._pour_b_side
+            sta COLUPF                      ; 3 56
+            stx COLUP0                      ; 3 59  the wall (M0) from pixel 124
+            dey                             ; 2 61
+            bne ._pour_b_line               ; 3 64
+            jmp tank_pour_track             ; 3 66  (Y, X there: 71)
 ._pour_b_wave
             lda (pour_wptr),y               ; 6 22  (5, + 1 for a page cross)
             sta GRP1                        ; 3 25
             lda #ENERGY_COLOR               ; 2 27
             sta COLUP1                      ; 3 30
-            SLEEP 4                         ; 4 34
-            lda #SIDEBAR_COLOR              ; 2 36
-            sta COLUPF                      ; 3 39
-            dey                             ; 2 41
-            bne ._pour_b_line               ; 3 44
-            jmp pour_track
+            lda #TANK_WALL_COLOR            ; 2 32
+            sta COLUP0                      ; 3 35
+            lda #TANK_COLOR                 ; 2 37
+            sta COLUPF                      ; 3 40
+            dey                             ; 2 42
+            bne ._pour_b_line               ; 3 45
+            jmp tank_pour_track
 ._pour_b_wet
             lda #IMAGE_BORDER               ; 2 13  the square: its border cells
             sta GRP1                        ; 3 16
             lda #ENERGY_COLOR               ; 2 18
             sta COLUP1                      ; 3 21
-            SLEEP 12                        ;12 33
-            lda #SIDEBAR_COLOR              ; 2 35
+            lda #TANK_WALL_COLOR            ; 2 23
+            sta COLUP0                      ; 3 26
+            SLEEP 7                         ; 7 33
+            lda #TANK_COLOR                 ; 2 35
             sta COLUPF                      ; 3 38
             dey                             ; 2 40
             bne ._pour_b_line               ; 3 43
+            jmp tank_pour_track
 pour_kernel_b_end
-pour_track
-    CHROME_TRACK pour_tread, POUR_SHIP_GFX, POUR_SHIP_COLOR, POUR_RAIL_COLOR
+
+; the tank and track for the chrome: the target image's (the text screens,
+; the entrances) and the pour's own (kernel A's image, pour_img; kernel B
+; jumps to its track)
+    ds TANK_CHROME_PAD, 0                   ; (none of its branches crosses a page)
+    DEF_LBL tank_chrome
+    TANK_TAIL target_shape, POUR_SHIP_GFX, POUR_SHIP_COLOR, POUR_RAIL_COLOR, 0, tank_chrome_track
+    ds TANK_POUR_PAD, 0
+    DEF_LBL tank_pour
+    TANK_TAIL pour_img, POUR_SHIP_GFX, POUR_SHIP_COLOR, POUR_RAIL_COLOR, 0, tank_pour_track
 
     ; the tables the kernels index: each in one page
     IN_ONE_PAGE 32 + 8 + 3

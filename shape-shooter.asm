@@ -42,7 +42,7 @@ WHITE = $0f
 BLACK = 0
 BROWN = $F1
 ENERGY_HUE = $B0 ; refhraktor's power teal
-SIDEBAR_COLOR = $A4 ; the sidebar: slate
+SIDEBAR_COLOR = BLACK ; the sidebar above the tank: drawn black (the tank's own: TANK_COLOR)
 SCANLINES = 262
 #else
 ; PAL Colors
@@ -63,7 +63,7 @@ WHITE = $0E
 BLACK = 0
 BROWN = $21
 ENERGY_HUE = $50
-SIDEBAR_COLOR = $94
+SIDEBAR_COLOR = BLACK
 SCANLINES = 262
 #endif
 
@@ -82,7 +82,25 @@ IMAGE_X = 128 ; the target image (P1, quad width): its 7 lit columns, 128-155
 IMAGE_BORDER = $fe ; the image's border cells: its 7 columns
 IMAGE_CELL_LINES = 6 ; lines per image row
 IMAGE_LINES = 6 * IMAGE_CELL_LINES ; the image: the top border, then the 5 rows
-IMAGE_DRY = $04       ; the image's square above the tank's waterline (teal below)
+IMAGE_DRY = $08       ; the image's shape above the tank's waterline (teal below)
+TANK_COLOR = $02      ; the tank's background, from its top: the rail's darkest grey
+TANK_WALL_COLOR = $04 ; its left wall (M0), where the rail meets it: the rail's middle grey
+TANK_WALL_X = 124     ; the wall: 124-127, the image from 128
+TANK_TOP_LINES = 6    ; the tank's empty top, above the image (the HMOVE line and 5)
+TANK_WALL_HM = $e0    ; RESM0 at cycle 62 (pixel 122), then 2 right: 124
+IMAGE_HM = $40        ; RESP1 at cycle 65 (pixel 132), then 4 left: IMAGE_X
+TANK_PAD_LINES = 2    ; lines after the ship's, to the HMOVE line (183)
+; bytes before each TANK_TAIL copy so that no branch in it crosses a page
+; (a crossing costs a cycle the lines don't have): found and checked by
+; scripts/harness/tank_pages.py (run it after changing code before them)
+TANK_PLAY_PAD = 30
+TANK_CHROME_PAD = 250
+TANK_POUR_PAD = 0
+SHIP_COLOR_4 = $0f    ; SHIP_TABLES' ship colours on the track's ties lines
+SHIP_COLOR_7 = $0c
+TANK_TREAD = ball_l0  ; the ship's tread frame * 8, for the track (TANK_TAIL): free
+                      ; below the board, and in every mode that draws the chrome
+PLAYER_START_X = CENTER_X - PLAYER_CENTER ; the ship under the board's middle column
 
 ; the shifts: level_counter is the shift (high nibble, 0 to NUM_SHIFTS - 1)
 ; and the position in it (low nibble): SHIFT_SHAPES shapes from 0, then
@@ -430,8 +448,7 @@ hm_vars       ds 5 ; hmove amounts for the mirrorable kernels, (k + 1) << 4 or n
 power_a         = hm_vars     ; the ship's playfield pixel, for the power rail build
 jx_player_input = hm_vars + 1 ; this frame's input: fire (bit 7) | stick
 board_ball_x  ds 1 ; DRAW_BOARD_0 ball x: its column, or the beam on a clear shot
-board_ctrlpf  ds 1 ; the board's CTRLPF (the ball's width): vblank and the
-                   ; header draw in score mode, the board's lines don't
+board_ctrlpf  ds 1 ; the board's CTRLPF (the ball's width)
 stream_hmbl   ds 1 ; HMBL for the stream's first row: a drip's DRIP_ALIGN, else 0
 board_x       ds 1 ; the board's offset: pixels right (BOARD_X_MIN to BOARD_X_MAX)
 board_y       ds 1 ;   and lines down (BOARD_Y_MIN to BOARD_Y_MAX)
@@ -951,8 +968,12 @@ jx_game_player_move_lr
             sta power_pf,x
             dex
             bpl ._power_right_loop
-            lda power_pf+3                  ; pixels 31-39 dark: the rail runs 4-30,
-            and #$fe                        ; to the image's edge
+            lda power_pf+3                  ; pixels 32-39 dark: the rail runs 4-30;
+            and #$fe                        ; pixel 31, between it and the tank,
+            sta power_pf+3                  ; is the fluid's join: lit with the
+            and #$02                        ; rail's right end (pixel 30)
+            lsr
+            ora power_pf+3
             sta power_pf+3
             lda #0
             sta power_pf+4
@@ -997,19 +1018,16 @@ jx_game_player_move_lr
 
             jsr board_setup
 
-; the sidebar in score mode, for the header and the positioning lines
-            lda #SIDEBAR_PF0
-            sta PF0
-            lda #SIDEBAR_PF1
-            sta PF1
+; no playfield above the tank (the sidebar there is black: COLUBK), the
+; players black for the header
             lda #0
+            sta PF0
+            sta PF1
             sta PF2
-            sta COLUP0                      ; the playfield's left half: black
+            sta COLUP0
+            sta COLUP1
             sta COLUBK
-            lda #SIDEBAR_COLOR
-            sta COLUP1                      ; and its right half the sidebar
             lda board_ctrlpf
-            ora #3                          ; reflected, score mode
             sta CTRLPF
 ;             lda frame
 ;             ldx #4
@@ -1053,7 +1071,7 @@ _header_wait
             jmp DRAW_BOARD_0
 
 ; the board's kernels end here, in their last line (176) after its sidebar
-; write: line 177 starts score mode for the positioning lines (178-180)
+; write: line 177 starts the positioning lines
     TIMED_AT $328
     DEF_LBL draw_return_far                 ; bank 2's, at cycle 41
             SLEEP 18                        ;18 59
@@ -1063,253 +1081,43 @@ draw_return
             sta WSYNC
             lda #0                          ; 2  2
             sta COLUBK                      ; 3  5
-            sta COLUP0                      ; 3  8  the playfield's left half: black
-            lda #SIDEBAR_COLOR              ; 2 10
-            sta COLUP1                      ; 3 13  and its right half the sidebar
-            lda #3                          ; 2 15  reflected, score mode (the
-            sta CTRLPF                      ; 3 18  ball 1 clock: the beam's)
-            lda #SIDEBAR_PF0                ; 2 20
-            sta PF0                         ; 3 23
-            lda #SIDEBAR_PF1                ; 2 25
-            sta PF1                         ; 3 28
-            sta HMCLR                       ; 3 31  the stream's last move
-            ldx #1                          ; the target image
-            lda #IMAGE_X
-            jsr resp_obj                    ; line 178: out at cycle 69, so the
-            ldx #0                          ; next call runs into 179, and its
-            lda player_x                    ; WSYNC ends it: the ship on 180,
-            jsr resp_obj                    ; whatever its x
-            sta WSYNC                       ; line 181
+            sta COLUP0                      ; 3  8  the players black (M0, still
+            sta COLUP1                      ; 3 11  a board column, too)
+            sta CTRLPF                      ; 3 14  the ball 1 clock: the beam's
+            SLEEP 4                         ; 4 18
+            sta GRP0                        ; 3 21
+            sta GRP1                        ; 3 24
+            sta ENAM1                       ; 3 27
+            sta HMCLR                       ; 3 30  the stream's last move
+            lda #NUM_COLUMNS * IMAGE_CELL_LINES ; 2 32  the beam's dots through the
+            sec                             ; 2 34  tank: (row * 6 + y - frame) & 4,
+            sbc frame                       ; 3 37  rows 5 to 0
+            sta image_dots                  ; 3 40
+            SLEEP 19                        ;19 59  the tank's left wall (M0) and the
+            sta RESM0                       ; 3 62  image (P1): fixed places, set
+            sta RESP1                       ; 3 65  here, finished by the HMOVE
+            lda #TANK_WALL_HM               ; 2 67
+            sta HMM0                        ; 3 70
+            lda #IMAGE_HM                   ; 2 72
+            sta HMP1                        ; 3 75
+            ldx #0                          ; the ship: its WSYNC is the next line's
+            lda player_x
+            jsr resp_obj
+      REPEAT TANK_PAD_LINES
+            sta WSYNC
+      REPEND
+            sta WSYNC                       ; the HMOVE line (183): the tank's top
             sta HMOVE                       ; 3  3
-            lda #0                          ; 2  5  (every kernel ends with its
-            sta GRP0                        ; 3  8  objects clear; these are to
-            sta GRP1                        ; 3 11  be sure)
-            sta ENAM0                       ; 3 14
-            sta ENAM1                       ; 3 17
-            sta PF0                         ; 3 20  the playfield sidebar off:
-            sta PF1                         ; 3 23  COLUBK's from here
-            sta CTRLPF                      ; 3 26  (the beam's dots: 1 clock)
-            lda #7                          ; 2 28  the target image: quad width, teal
-            sta NUSIZ1                      ; 3 31
-            lda tank_lines                  ; 3 34  the tank: lines dry from the top
-            sta hm_vars                     ; 3 37  (hm_vars: the kernels are done with them)
-            lda #0                          ; 2 39  the top border row
-            sta image_grp1                  ; 3 42
-            lda #NUM_COLUMNS * IMAGE_CELL_LINES ; 2 44  the dots: (x * 6 + y - frame) & 4
-            sec                             ; 2 46  for row x, 5 to 0
-            sbc frame                       ; 3 49
-            sta image_dots                  ; 3 52
-            ldx #NUM_COLUMNS                ; 2 54  5: the top border, then target_shape 4..0
-            ldy #IMAGE_CELL_LINES           ; 2 56
-            bit VSYNC                       ; 3 59
-            lda #SIDEBAR_COLOR              ; 2 61
-            sta COLUBK                      ; 3 64
-
-;; the target image, in the sidebar: a teal square with the target shape as
-;; holes, in a border of cells. Its rows are target_shape columns 4..0 (the
-;; target turned a quarter turn), under a top border row; the bottom border
-;; is drawn under the track. The beam's dots run on down through these
-;; lines, rising a line a frame. A row's last line sets up the next. The
-;; square is teal below the tank's waterline, IMAGE_DRY above (tank_dry
-;; lines, counted down in hm_vars).
-._image_line                                ;       Y = 6..2
-            sta WSYNC
-            lda #0                          ; 2  2
-            sta COLUBK                      ; 3  5
-            tya                             ; 2  7
-            clc                             ; 2  9
-            adc image_dots                  ; 3 12
-            and #4                          ; 2 14
-            lsr                             ; 2 16
-            and beam_fire                   ; 3 19
-            sta ENABL                       ; 3 22  the beam from pixel 40: cycle 36
-            lda image_grp1                  ; 3 25
-            dec hm_vars                     ; 5 30  the tank: negative once wet
-            bit hm_vars                     ; 3 33
-            bpl ._positive_image            ; 2 35
-            eor #IMAGE_BORDER               ; 2 37
-            sta GRP1                        ; 3 40  image from pixel 128: cycle 65
-            lda #ENERGY_COLOR               ; 2 42
-            bne ._positive_image_done       ; 3 45 always true
-._positive_image
-            sta GRP1                        ; 3 39
-            lda #IMAGE_DRY                  ; 2 41
-            SLEEP 4                         ; 4 45
-._positive_image_done 
-            sta COLUP1                      ; 3 48
-            SLEEP 11                        ;11 59
-            lda #SIDEBAR_COLOR              ; 2 61
-            sta COLUBK                      ; 3 64
-            dey                             ; 2 66
-            cpy #1                          ; 2 68
-            bne ._image_line                ; 3 71
-            sta WSYNC                       ;       Y = 1: the row's last line
-            lda #0                          ; 2  2
-            sta COLUBK                      ; 3  5
-            lda image_dots                  ; 3  8
-            clc                             ; 2 10
-            adc #1                          ; 2 12
-            and #4                          ; 2 14
-            lsr                             ; 2 16
-            and beam_fire                   ; 3 19
-            sta ENABL                       ; 3 22
-            lda image_dots                  ; 3 25  the next row's dots
-            sec                             ; 2 27
-            sbc #IMAGE_CELL_LINES           ; 2 29
-            sta image_dots                  ; 3 32
-            dex                             ; 2 34
-            bmi ._image_done                ; 2 36
-            lda target_shape,x              ; 4 40  the shape's blocks are bits 7-3:
-            lsr                             ; 2 42  the image's 6-2, inside its border
-            sta image_grp1                  ; 3 45
-            ldy #IMAGE_CELL_LINES           ; 2 47
-            dec hm_vars                     ; 5 52  (this line keeps the line above's colour)
-            SLEEP 7                         ; 7 59
-            lda #SIDEBAR_COLOR              ; 2 61
-            sta COLUBK                      ; 3 64
-            jmp ._image_line                ; 3 67
-._image_done                                ;   37
-
-;; the ship on its power track, after refhraktor's lower track: grey rails,
-;; teal ties, and between them the power rail (power_pf) the ship draws
-;; from as it fires. The rail runs to the sidebar's edge; the image's
-;; bottom border row is drawn on the track. Ship line n (0-7) is track line
-;; n; the ship's treads turn as it moves (player_x & 3 picks the frame). No
-;; sidebar on the track.
-            lda player_x                    ; 3 40
-            and #3                          ; 2 42
-            asl                             ; 2 44
-            asl                             ; 2 46
-            asl                             ; 2 48
-            tay                             ; 2 50  Y = frame * 8 + line
-            ldx #0                          ; 2 52  X = the line
-            SLEEP 7                         ; 7 59
-            lda #SIDEBAR_COLOR              ; 2 61
-            sta COLUBK                      ; 3 64
-            sta WSYNC                       ; the track's setup line
-            stx COLUBK                      ; 3  3
-            stx ENABL                       ; 3  6  the beam ends at the ship
-            stx COLUPF                      ; 3  9  black: the rail is set up below
-            lda #1                          ; 2 11  rails and ties reflect
-            sta CTRLPF                      ; 3 14
-            lda #$c0                        ; 2 16
-            sta PF0                         ; 3 19
-            lda #$ff                        ; 2 21
-            sta PF1                         ; 3 24
-            sta PF2                         ; 3 27
-            lda #IMAGE_BORDER               ; 2 29  the image's bottom border
-            sta GRP1                        ; 3 32
-            lda tank_lines                  ; 3 35  the tank's bottom: teal while
-            cmp #IMAGE_LINES                ; 2 37  any power is left, grey once
-            lda #ENERGY_COLOR               ; 2 39  it is empty
-            bcc ._track_bottom_wet          ; 2 41
-            lda #IMAGE_DRY                  ; 2 43
-._track_bottom_wet
-            sta COLUP1                      ; 3 46  (P1 from pixel 128: cycle 65)
-_track_rail_loop                            ;       lines 3-5: the top rail
-            sta WSYNC
-            lda SHIP_GFX,y                  ; 4  4
-            sta GRP0                        ; 3  7  ship is at pixel 5+: cycle 24+
-            lda SHIP_COLOR,x                ; 4 11
-            sta COLUP0                      ; 3 14
-            lda TRACK_RAIL_COLOR,x          ; 4 18
-            sta COLUPF                      ; 3 21  PF0 starts at cycle 22.6
-            iny
-            inx
-            cpx #3
-            bne _track_rail_loop
-            sta WSYNC                       ;       line 6: ties
-            lda SHIP_GFX,y                  ; 4  4
-            sta GRP0                        ; 3  7
-            lda #$0e                        ; 2  9  SHIP_COLOR+3
-            sta COLUP0                      ; 3 12
-            lda #ENERGY_COLOR               ; 2 14
-            sta COLUPF                      ; 3 17
-            lda #0                          ; 2 19
-            sta PF0                         ; 3 22  left PF0: by 22.6
-            lda #$24                        ; 2 24
-            sta PF1                         ; 3 27  left PF1: by 28
-            lda #$49                        ; 2 29
-            sta PF2                         ; 3 32  left PF2: by 38
-            lda #$20                        ; 2 34
-            sta PF0                         ; 3 37  right PF0: 28-49
-            lda #$92                        ; 2 39
-            sta PF1                         ; 3 42  right PF1: 39-54
-            lda #0                          ; 2 44
-            sta CTRLPF                      ; 3 47  no reflect: by 49
-            lda #$02                        ; 2 49
-            sta PF2                         ; 3 52  right PF2: 49-65
-            iny                             ; 2 54
-            inx                             ; 2 56
-            lda #0                          ; 2 58
-            sta PF0                         ; 3 61  the power lines' left PF0 (right PF0 ends at 54)
-            lda power_level                 ; 3 64
-            ora rail_hue                    ; 3 67  ENERGY_HUE, or a turn's flash
-            sta COLUPF                      ; 3 70  past the ties' last pixel (67)
-_track_power_loop                           ;       lines 7-8: the power rail
-            sta WSYNC
-            lda SHIP_GFX,y                  ; 4  4
-            sta GRP0                        ; 3  7
-            lda SHIP_COLOR,x                ; 4 11
-            sta COLUP0                      ; 3 14
-            lda power_pf+0                  ; 3 17
-            sta PF1                         ; 3 20  left PF1: by 28
-            lda power_pf+1                  ; 3 23
-            sta PF2                         ; 3 26  left PF2: by 38
-            lda power_pf+2                  ; 3 29
-            sta PF0                         ; 3 32  right PF0: 28-49
-            lda power_pf+3                  ; 3 35
-            nop                             ; 2 37
-            nop                             ; 2 39
-            sta PF1                         ; 3 42  right PF1: 39-54
-            lda power_pf+4                  ; 3 45
-            nop                             ; 2 47
-            nop                             ; 2 49
-            sta PF2                         ; 3 52  right PF2: 49-65
-            lda #0                          ; 2 54
-            sta PF0                         ; 3 57  left PF0 dark again (right PF0 ends at 54)
-            iny
-            inx
-            cpx #6
-            bne _track_power_loop
-            sta WSYNC                       ;       line 9: ties, reflected
-            lda SHIP_GFX,y                  ; 4  4
-            sta GRP0                        ; 3  7
-            lda #$0e                        ; 2  9  SHIP_COLOR+6
-            sta COLUP0                      ; 3 12
-            lda #ENERGY_COLOR               ; 2 14
-            sta COLUPF                      ; 3 17
-            lda #1                          ; 2 19
-            sta CTRLPF                      ; 3 22
-            lda #$24                        ; 2 24
-            sta PF1                         ; 3 27  left PF1: by 28
-            lda #$49                        ; 2 29
-            sta PF2                         ; 3 32  left PF2: by 38
-            iny
-            sta WSYNC                       ;       line 10: the bottom rail
-            lda SHIP_GFX,y                  ; 4  4
-            sta GRP0                        ; 3  7
-            lda #$0c                        ; 2  9  SHIP_COLOR+7
-            sta COLUP0                      ; 3 12
-            lda #$02                        ; 2 14
-            sta COLUPF                      ; 3 17
-            lda #$c0                        ; 2 19
-            sta PF0                         ; 3 22  left PF0: by 22.6
-            lda #$ff                        ; 2 24
-            sta PF1                         ; 3 27
-            sta PF2                         ; 3 30
-            sta WSYNC                       ;       the line after
-            lda #0
-            sta GRP0
-            sta GRP1
-            sta PF0
-            sta PF1
-            sta PF2
+            ldx #NUM_COLUMNS                ; 2  5
+            JMP_LBL tank_play               ;25 30  bank 6: the tank and the track,
+                                            ;       then far_footer
 
     DEF_LBL far_footer                      ; a transition's screen ends here too
             ldx #3
 _footer_loop
             sta WSYNC
+            lda #0                          ; (the last line's return power: off)
+            sta COLUBK
             dex
             bpl _footer_loop
 
@@ -1707,6 +1515,15 @@ POWER_GE_SELF
     include "_anim_enter.asm"
     include "_anim_exit.asm"
     include "_move.asm"
+
+; the play screen's tank and track, from the game bank's HMOVE line (its
+; draw_return): TANK_TAIL with the beam's dots, the power rail and return
+; power. Its loops and tables each in one page (a crossing costs a cycle)
+    ds TANK_PLAY_PAD, 0                     ; (none of its branches crosses a page)
+    DEF_LBL tank_play
+    TANK_TAIL target_shape, TANK_SHIP_GFX, TANK_SHIP_COLOR, TANK_RAIL_COLOR, 1, tank_play_track
+    IN_ONE_PAGE 32 + 8 + 3
+    SHIP_TABLES TANK_SHIP_GFX, TANK_SHIP_COLOR, TANK_RAIL_COLOR
     END_BANK
 
 ;-----------------------------------------------------------------------
