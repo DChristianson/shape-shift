@@ -6,7 +6,7 @@ MIRROR_X = 2 * CENTER_X - 8     ; resp_obj x of an 8 pixel object mirrored about
 ; tank's grey starts below the board.
 ;
 ; The line routines, as a macro: the rotated kernels (bank 2) have their own.
-;   {1} X lines (X >= 1), the first setting the board's CTRLPF and colours
+;   {1} X lines (X >= 1), the first setting the board's colours
 ;   {2} X lines (X >= 0)
 ; Each ends the current line first, then begins one more line and returns in
 ; it at cycle 16. The sidebar above the tank is black like the board, so the
@@ -15,8 +15,7 @@ MIRROR_X = 2 * CENTER_X - 8     ; resp_obj x of an 8 pixel object mirrored about
 {1}
             sta WSYNC
             SLEEP 8                 ; 8  8
-            lda board_ctrlpf        ; 3 11
-            sta CTRLPF              ; 3 14
+            SLEEP 6                 ; 6 14  (CTRLPF: vblank set it)
             lda board_color         ; 3 17
             sta COLUP0              ; 3 20
             sta COLUP1              ; 3 23
