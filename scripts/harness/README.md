@@ -7,7 +7,9 @@ ROM and its symbol file from `roms/`.
 
 `vcs.py` is the emulator (6502, RIOT timer, F6/F4 banks, TIA write log, a
 renderer and a PNG writer). Its RIOT timer starts counting on the cycle after
-the TIM64T write; with that, its frame line counts matched Stella's.
+the TIM64T write; with that, its frame line counts matched Stella's. Its renderer
+honours CTRLPF's playfield priority (bit 2), which the title's carriers use
+for a curtain.
 
 The other scripts drive one input script: power on, the title, a fire
 press, then seeded random stick and fire, with a forced win every 1000
