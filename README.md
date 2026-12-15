@@ -1,2 +1,39 @@
-# shape-shift
-Puzzle Game for the Atari 2600
+# Shape / Shift
+
+A puzzle game for the Atari 2600.
+
+You've taken a job in an alien factory. Your job is to carve shapes (Fhorms) using the beam from your mobile targeting pod. Each shift you get a limited supply of power, and every shot and every turn of the board uses some of it. Finish the shift's shapes and a boss Fhorm arrives. It's more complex, and it moves to avoid being carved.
+
+## How to play
+
+### Controls
+
+| Input | Action |
+|---|---|
+| Joystick left / right | Move the pod |
+| Joystick up / down | Turn the board |
+| Hold fire | Melt the nearest block above the pod |
+| Fire (title screen) | Start a game |
+| Game Reset switch | Start over |
+
+You can't turn the board while holding fire.
+
+### The goal
+
+Melt away every block that isn't part of the target Fhorm shown beside the board. The board matches in any orientation.
+
+If you melt a block the Fhorm needs, the board fails and you try the same Fhorm again.
+
+### Power
+
+The tank shows how much power you have left. Shooting and turning use power. Completing a Fhorm refills some of it, and beating a boss fills it up. When the tank runs dry the game is over.
+
+### Shifts and bosses
+
+There are ten shifts of eight Fhorms, each ending with a boss. Bosses move around the board, and from the third shift on, the regular Fhorms move too.
+
+## Inspiration and credits
+
+Shape/Shift is based on **Kachi's Pond** for the [GameTank](https://gametank.zone/emulator/web/?game=44) which is itself based on Sega's [Katachidasu](https://www.youtube.com/watch?v=IWKJxhQ3Gpg)
+
+This work would not be possible without the [AtariAge forums](https://www.atariage.com/forums) and all the tools and resources developed by the Atari 2600 homebrew community.
