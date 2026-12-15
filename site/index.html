@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Shape / Shift</title>
+<style>
+  :root { color-scheme: dark; }
+  body {
+    margin: 0;
+    background: #111;
+    color: #ddd;
+    font: 16px/1.5 system-ui, sans-serif;
+  }
+  main { max-width: 860px; margin: 0 auto; padding: 1.5rem 1rem 3rem; }
+  h1 { margin: 0 0 0.25rem; font-size: 1.6rem; }
+  p { margin: 0.5rem 0; }
+  a { color: #6cd; }
+  .screen {
+    position: relative;
+    aspect-ratio: 4 / 3;
+    margin: 1rem 0;
+    background: #000;
+  }
+  #canvas { display: block; width: 100%; height: 100%; }
+  #start {
+    position: absolute;
+    inset: 0;
+    border: 0;
+    background: rgba(0, 0, 0, 0.6);
+    color: #fff;
+    font: inherit;
+    font-size: 1.25rem;
+    cursor: pointer;
+  }
+  .bar { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
+  .bar button {
+    font: inherit;
+    padding: 0.3rem 0.8rem;
+    background: #222;
+    color: #ddd;
+    border: 1px solid #444;
+    border-radius: 4px;
+    cursor: pointer;
+  }
+  .bar button[aria-pressed="true"] { border-color: #6cd; color: #fff; }
+  table { border-collapse: collapse; margin: 0.5rem 0; }
+  td { padding: 0.15rem 1rem 0.15rem 0; vertical-align: top; }
+  td:first-child { color: #fff; white-space: nowrap; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Shape / Shift</h1>
+  <p>A puzzle game for the Atari 2600.</p>
+
+  <div class="screen">
+    <canvas id="canvas"></canvas>
+    <button id="start">Click to play</button>
+  </div>
+
+  <div class="bar">
+    <button data-tv="NTSC" aria-pressed="true">NTSC</button>
+    <button data-tv="PAL60" aria-pressed="false">PAL60</button>
+    <button id="reset">Game Reset</button>
+    <button id="fullscreen">Fullscreen</button>
+  </div>
+
+  <h2>Keys</h2>
+  <table>
+    <tr><td>Arrows / WASD</td><td>Left and right move the pod, up and down turn the board</td></tr>
+    <tr><td>Space / V</td><td>Fire: hold to melt a block</td></tr>
+    <tr><td>Shift + Enter</td><td>Game Reset</td></tr>
+    <tr><td>Enter</td><td>Fullscreen</td></tr>
+    <tr><td>P</td><td>Pause</td></tr>
+  </table>
+  <p>A gamepad works too.</p>
+
+  <p>
+    How to play, source and ROM downloads:
+    <a href="https://github.com/DChristianson/shape-shift">github.com/DChristianson/shape-shift</a>.
+    Emulation by <a href="https://github.com/6502ts/6502.ts">Stellerator</a>.
+  </p>
+</main>
+
+<script src="stellerator/stellerator-embedded.js"></script>
+<script>
+(function () {
+  const Stellerator = $6502.Stellerator;
+  const roms = {
+    NTSC: { file: 'roms/shape-shift_NTSC.a26', tv: Stellerator.TvMode.ntsc },
+    PAL60: { file: 'roms/shape-shift_PAL60.a26', tv: Stellerator.TvMode.pal },
+  };
+  const canvas = document.getElementById('canvas');
+  const start = document.getElementById('start');
+  let stellerator = null;
+  let tv = 'NTSC';
+
+  async function run() {
+    if (!stellerator) {
+      stellerator = new Stellerator(canvas, 'stellerator/stellerator.js', {
+        scalingMode: Stellerator.ScalingMode.qis,
+        tvEmulation: Stellerator.TvEmulation.composite,
+        phosphorLevel: 0.5,
+        scanlineLevel: 0.2,
+      });
+      window.addEventListener('resize', () => stellerator.isFullscreen() || stellerator.resize());
+    }
+    const rom = roms[tv];
+    const response = await fetch(rom.file);
+    const image = new Uint8Array(await response.arrayBuffer());
+    await stellerator.run(image, rom.tv, { cartridgeType: 'bankswitch_32k_F4' });
+    start.hidden = true;
+  }
+
+  start.addEventListener('click', run);
+
+  document.querySelectorAll('[data-tv]').forEach(button => {
+    button.addEventListener('click', () => {
+      tv = button.dataset.tv;
+      document.querySelectorAll('[data-tv]').forEach(b =>
+        b.setAttribute('aria-pressed', String(b === button)));
+      if (stellerator) run();
+    });
+  });
+
+  // hold the switch down for a few frames, as a player would
+  document.getElementById('reset').addEventListener('click', () => {
+    if (!stellerator) return;
+    const reset = stellerator.getControlPanel().reset();
+    reset.toggle(true);
+    setTimeout(() => reset.toggle(false), 100);
+  });
+
+  document.getElementById('fullscreen').addEventListener('click', () => {
+    if (stellerator) stellerator.toggleFullscreen(true);
+  });
+})();
+</script>
+</body>
+</html>
