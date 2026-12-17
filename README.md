@@ -2,6 +2,8 @@
 
 A puzzle game for the Atari 2600.
 
+**[Play it online](https://dchristianson.github.io/shape-shift/)** · [How it was made](https://dchristianson.github.io/shape-shift/ai/)
+
 You've taken a job in an alien factory. Your job is to carve shapes (Fhorms) using the beam from your mobile targeting pod. Each shift you get a limited supply of power, and every shot and every turn of the board uses some of it. Finish the shift's shapes and a boss Fhorm arrives. It's more complex, and it moves to avoid being carved.
 
 ## How to play
