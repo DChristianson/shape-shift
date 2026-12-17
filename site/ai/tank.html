@@ -29,10 +29,10 @@
 <p>So the tank can only grow as far as the board's lowest point moves up. I dropped the taller tank.</p>
 
 <h2>Connecting the tank to the rail</h2>
-<p>I asked for seven changes at once: the ship starts under the board's centre, a black sidebar above the tank, a dark grey sidebar to match the rail, two-tone tank walls that blend into the rail, the ship up a line with the lowest fluid level below its middle, a line of fluid from the tank to the rail when the rail is lit, and return power along the bottom line. Fluid overlapping the rail meant planning carefully.</p>
+<p>I asked for seven changes at once: the ship starts under the board's center, a black sidebar above the tank, a dark gray sidebar to match the rail, two-tone tank walls that blend into the rail, the ship up a line with the lowest fluid level below its middle, a line of fluid from the tank to the rail when the rail is lit, and return power along the bottom line. Fluid overlapping the rail meant planning carefully.</p>
 
 <h3>The easy half</h3>
-<p>The sidebar colour, the fluid joining the rail, and return power went in without moving any kernel's timing (<a href="https://github.com/DChristianson/shape-shift/pull/38">#38</a>).</p>
+<p>The sidebar color, the fluid joining the rail, and return power went in without moving any kernel's timing (<a href="https://github.com/DChristianson/shape-shift/pull/38">#38</a>).</p>
 
 <h3>The walls and the lower tank</h3>
 <p>Claude drew a mock from a real frame next to the current one and proposed a line-by-line layout: the image moves down six lines so its last row overlaps the track, the ship moves to 219–226, and missile 0 draws the left wall. I approved it, and then several things broke:</p>
@@ -55,13 +55,13 @@
 </div>
 
 <h3>My own experiment</h3>
-<p>I tried doubling missile 0 to draw both walls, and asked for advice only. Claude pointed out that the setting is shared with the ship, so the ship doubles too. I also wanted the teal ties on the rail gone, which Claude first read as changing their pattern. I meant removing those lines from the kernel entirely. With two lines freed, the ship had nowhere to draw two of its rows, so the freed lines stayed in the track as grey rail and the ship draws over the bottom rail too.</p>
+<p>I tried doubling missile 0 to draw both walls, and asked for advice only. Claude pointed out that the setting is shared with the ship, so the ship doubles too. I also wanted the teal ties on the rail gone, which Claude first read as changing their pattern. I meant removing those lines from the kernel entirely. With two lines freed, the ship had nowhere to draw two of its rows, so the freed lines stayed in the track as gray rail and the ship draws over the bottom rail too.</p>
 <p>Claude built that on a new branch to keep clear of my uncommitted edits. I hadn't asked for a branch and wanted my edits kept, so it redid the work in my tree. Line 219 had no spare cycles for the new NUSIZ write, so it moved another write into a <code>SLEEP</code> on an earlier line.</p>
 <blockquote>i didn't ask you to make a branch, you need to keep my edits with this change and put the NUSIZ write on 219.</blockquote>
 
 <h3>The cleanup</h3>
 <p>By then I had hand-edited the tank and track to look the way I wanted in play. In a fresh session I gave Claude a screenshot and tight rules: play must match it exactly, clean up every other state, one code path for the rail with no branching on whether it animates, and less code at the end. If it found itself churning for more than 20 minutes, it was to stop and report back.</p>
-<p>It planned first and asked two questions before changing anything. With no free RAM for a flag, it made the rail one path by choosing the rail's colour once: the power level's colour in play and black on the other screens. The waterline became one countdown with one branch after the timed writes. Moving the code shifted page crossings in all three tank copies, and it re-tuned the padding one copy at a time.</p>
+<p>It planned first and asked two questions before changing anything. With no free RAM for a flag, it made the rail one path by choosing the rail's color once: the power level's color in play and black on the other screens. The waterline became one countdown with one branch after the timed writes. Moving the code shifted page crossings in all three tank copies, and it re-tuned the padding one copy at a time.</p>
 <p>The result was less code: the chrome file went from 497 to 434 lines, and the play tank and track from 770 to 703 bytes. It held 262 lines over 6,000 frames and every waterline position (<a href="https://github.com/DChristianson/shape-shift/pull/44">#44</a>).</p>
 <blockquote>where we are done I expect less code - if you find yourself churning more than 20 minutes or moving a lot of stuff around, stop and report back do not keep churning.</blockquote>
 
@@ -75,7 +75,7 @@
 </table>
 
 <figure>
-  <img src="images/tank-final.png" alt="The final tank: grey walls, teal fluid around a dark shape, and the rails meeting its sides">
+  <img src="images/tank-final.png" alt="The final tank: gray walls, teal fluid around a dark shape, and the rails meeting its sides">
   <figcaption>How it wound up. The rail no longer shows through the tank.</figcaption>
 </figure>
 </main>

@@ -21,7 +21,7 @@
 <div class="session">
 <h3>Re-reading the 2025 kernel</h3>
 <p class="meta">Nov 28</p>
-<p>I hadn't looked at the code in a year, so I asked Claude to explain the board kernel and whether the board could move sideways. The rotated boards could, but the 48-pixel kernel used at 0° couldn't, so 0° went back to a five-object kernel that <code>grid.py</code> already generated. To colour the target block, the ball draws the target column, then narrows to one clock and becomes the beam when you fire.</p>
+<p>I hadn't looked at the code in a year, so I asked Claude to explain the board kernel and whether the board could move sideways. The rotated boards could, but the 48-pixel kernel used at 0° couldn't, so 0° went back to a five-object kernel that <code>grid.py</code> already generated. To color the target block, the ball draws the target column, then narrows to one clock and becomes the beam when you fire.</p>
 <p>I added a requirement it missed: an HMOVE so the beam lines up with the ship. That exposed an 8 vs 9 pixel column pitch bug in the aiming math.</p>
 <blockquote>let's just do the ball swap trick to get a target color</blockquote>
 </div>
@@ -37,7 +37,7 @@
 <div class="session">
 <h3>Targeting bar</h3>
 <p class="meta">Nov 28</p>
-<p>A coloured bar under the target block when not firing, drawn with the ball. It was removed again a few weeks later.</p>
+<p>A colored bar under the target block when not firing, drawn with the ball. It was removed again a few weeks later.</p>
 </div>
 
 <div class="session">
@@ -101,7 +101,7 @@
 <div class="session">
 <h3>Movement and the turn gate</h3>
 <p class="meta">Dec 11–12 · <a href="https://github.com/DChristianson/shape-shift/pull/24">#24</a></p>
-<p>Seven movement patterns from the sketches. Turning far from the centre made the board jump, so I decided turns only work near the centre and cost power. The rail flashes white for a turn and red for a refused one, and the board dims out of range.</p>
+<p>Seven movement patterns from the sketches. Turning far from the center made the board jump, so I decided turns only work near the center and cost power. The rail flashes white for a turn and red for a refused one, and the board dims out of range.</p>
 </div>
 
 <div class="session">
@@ -168,9 +168,9 @@
 </div>
 
 <div class="session">
-<h3>Colour</h3>
+<h3>Color</h3>
 <p class="meta">Dec 14 · <a href="https://github.com/DChristianson/shape-shift/pull/48">#48</a></p>
-<p>A shaded ship, a board colour per shift taken from the title's hues (avoiding the beam's teal), and light and dark edges on the blocks at angle 0.</p>
+<p>A shaded ship, a board color per shift taken from the title's hues (avoiding the beam's teal), and light and dark edges on the blocks at angle 0.</p>
 </div>
 
 <div class="session">

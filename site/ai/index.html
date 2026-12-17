@@ -28,13 +28,13 @@
   <figcaption>The original kernel, 2025.</figcaption>
 </figure>
 <figure>
-  <img src="images/grid-visualizer.png" alt="A matplotlib plot of the 5 by 5 grid rotated 75 degrees, each cell labelled with its column">
-  <figcaption>The grid visualizer in <code>scripts/grid.py</code>, showing the board at 75° with each cell labelled by its column.</figcaption>
+  <img src="images/grid-visualizer.png" alt="A matplotlib plot of the 5 by 5 grid rotated 75 degrees, each cell labeled with its column">
+  <figcaption>The grid visualizer in <code>scripts/grid.py</code>, showing the board at 75° with each cell labeled by its column.</figcaption>
 </figure>
 
 <h2>2026: building the rest with Claude</h2>
 <p>By the time I came back to it in late November 2026, I had been using AI tools heavily in other projects, and I knew Claude Opus in particular could work with Atari 2600 kernels. I picked the game back up to finish it and add some visual flair. I didn't plan it all out up front. The idea was to iterate freely in my spare time.</p>
-<p>Over about three weeks almost everything else was built with Claude Code: the melt and drips, the power tank and rail, board transitions, movement patterns, the power economy, shifts and bosses, sound, the title sequence, and colour.</p>
+<p>Over about three weeks almost everything else was built with Claude Code: the melt and drips, the power tank and rail, board transitions, movement patterns, the power economy, shifts and bosses, sound, the title sequence, and color.</p>
 <p>The way I worked settled into a pattern:</p>
 <ol>
   <li><strong>Plan.</strong> Describe what I want and get a task list with RAM and ROM budgets before any code changes. The startup plan below is the result of one of these.</li>
@@ -49,7 +49,7 @@
   <li>It needs a way to check its own work. The headless harness caught a lot of 263-line frames before I ever saw them. It also had its own bugs: its timer was off by a line for a while, so its counts were wrong until I measured in Stella and reported the real numbers.</li>
   <li>Its emulator shares its assumptions. When I asked whether the harness was cycle-accurate, Claude said it wasn't, and that a misunderstanding of the TIA could pass both the kernel and the check. Stella stayed the final word.</li>
   <li>The emulator was a bit of an experiment, and in hindsight we didn't need to write it. I had already done a lot of emulator work with Claude on another hobby project, but I kept the Shape / Shift sessions separate from all that shared context. That probably cost me time: with it, a good number of bugs would have been flagged sooner.</li>
-  <li>The design was still mine to steer. Several of the best decisions came from pushing back: drawing the pour as its own screen after the board leaves, refilling exactly what the next board needs, turning only near the centre of the screen, and the final layout of the tank and rail.</li>
+  <li>The design was still mine to steer. Several of the best decisions came from pushing back: drawing the pour as its own screen after the board leaves, refilling exactly what the next board needs, turning only near the center of the screen, and the final layout of the tank and rail.</li>
   <li>It sometimes reads a request too narrowly or too broadly. It skipped the pour entirely once, committed my uncommitted experiments once, and made a branch I didn't ask for. Saying so plainly fixed it, and some of these became standing rules for later sessions.</li>
 </ul>
 
