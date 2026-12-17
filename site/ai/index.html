@@ -19,8 +19,10 @@
 <p>Shape / Shift is the first game where I made real use of AI tools. This section covers how that went: what I asked for, what worked, and where I had to steer.</p>
 
 <h2>2025: the proof of concept</h2>
-<p>I started the game in October 2025 after playing Kachi's Pond on the GameTank at PRGE. At the time AI coding tools weren't much help with 2600 kernels, but they were reasonably good at Python. I worked with Copilot on the Python that calculates sprite positions for each rotation of the board, and wrote the kernels myself.</p>
-<p>By the end of November 2025 I had the core of the game: a 5×5 board, rotation, shooting, matching, and success and fail states, with a small set of hand-coded shapes. The rotated boards were drawn with five objects (both players, both missiles and the ball). The board at 0° started out the same way, then switched to a 48-pixel kernel. Then it sat for a year.</p>
+<p>I started the game in October 2025 after playing Kachi's Pond on the GameTank at PRGE. I really enjoyed the mechanics of the game and wanted to explore them further, and AI tools had gotten to the point where I felt they could meaningfully assist in the development process.
+  At the time AI coding tools weren't much help with 2600 kernels, but they were reasonably good at Python. I worked with Copilot on the Python that calculates sprite positions for each rotation of the board, and wrote the kernels myself. 
+  Every rotation of the board wound up having its own custom kernel to handle the drawing and interactions correctly.</p>
+<p>By the end of November 2025 I had the core of the game: the unrotated 5×5 board drawn with a 48-pixel kernel, rotation kernels using all five objects, shooting, matching, and success and fail states, with a small set of hand-coded shapes. Then it sat for a year.</p>
 <figure>
   <img src="images/original-kernel.png" alt="The 2025 version: a 5 by 5 board of white blocks with one dark block, and the ship below">
   <figcaption>The original kernel, 2025.</figcaption>
