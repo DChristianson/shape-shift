@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sessions: how Shape / Shift was made</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+<nav>
+  <a href="../">Play</a>
+  <a href="./">How it was made</a>
+  <a href="sessions.html" aria-current="page">Sessions</a>
+  <a href="tank.html">The power tank</a>
+</nav>
+
+<h1>Sessions</h1>
+<p>A summary of each Claude Code session, in order. Quotes are my prompts. PR numbers link to the repo.</p>
+
+<div class="session">
+<h3>Re-reading the 2025 kernel</h3>
+<p class="meta">Nov 28</p>
+<p>I hadn't looked at the code in a year, so I asked Claude to explain the board kernel and whether the board could move sideways. The 48-pixel kernel couldn't, so we dropped it for the five-object kernel <code>grid.py</code> already generated. To colour the target block, the ball draws the target column, then narrows to one clock and becomes the beam when you fire.</p>
+<p>I added a requirement it missed: an HMOVE so the beam lines up with the ship. That exposed an 8 vs 9 pixel column pitch bug in the aiming math.</p>
+<blockquote>let's just do the ball swap trick to get a target color</blockquote>
+</div>
+
+<div class="session">
+<h3>Halving the rotation kernels</h3>
+<p class="meta">Nov 28–29</p>
+<p>The rotation kernels took 2.8 KB of a 4 KB ROM. Claude showed 60° and 75° are mirrors of 30° and 15°, so those run the same code with negated HMOVEs. Kernels went from 2,826 bytes to 1,166. It wrote its first headless emulator to compare old and new frames.</p>
+<p>I reported artifacts on rotation that its harness said weren't there. Part of it was the harness (its timer was a cycle off). The rest I found by stepping the rotation by hand: every third tap jumped 90°. That turned out to be a bug in the original 45° kernel. Claude also started launching Stella on its own, and I told it to stop; that became a standing rule.</p>
+<blockquote>my perception is every third tap is 90 degrees counter clockwise</blockquote>
+</div>
+
+<div class="session">
+<h3>Targeting bar</h3>
+<p class="meta">Nov 28</p>
+<p>A coloured bar under the target block when not firing, drawn with the ball. It was removed again a few weeks later.</p>
+</div>
+
+<div class="session">
+<h3>Shapes, difficulty and game modes</h3>
+<p class="meta">Nov 29–30</p>
+<p>We worked out what makes a shape buildable (every empty cell has a clear line to an edge) and Claude wrote <code>shapes.py</code> to enumerate them: 2.7 million that span the full grid. It rates each by estimated solve time and sorts them into tiers. Six game modes went in, from startup to win and fail.</p>
+<p>I corrected a few things: storing rotated shapes doesn't help since the board rotates anyway, a fail restarts the same shape, and striping the shape table gets past the 8-bit pointer limit.</p>
+<blockquote>why would rotation help store shapes since they can be rotated already</blockquote>
+</div>
+
+<div class="session">
+<h3>Melt, drips and the Refhraktor rail</h3>
+<p class="meta">Dec 9–10 · <a href="https://github.com/DChristianson/shape-shift/pull/1">#1</a></p>
+<p>The target block melts from the bottom up as the beam charges, and drips fall from it using per-line HMOVEs from a generated table. Claude ported the ship, track and power rail from my earlier game Refhraktor, and moved the game to a 16K cartridge.</p>
+<p>I directed the look step by step with ASCII sketches. The drips drifted sideways; the cause was HMBL writes landing while the TIA was still applying the previous HMOVE. Then I had it re-anchor them to the block instead of the beam.</p>
+<blockquote>scratch that it's off it needs to line up with the block not the laser</blockquote>
+</div>
+
+<div class="session">
+<h3>Sketching board transitions</h3>
+<p class="meta">Dec 10 · <a href="artifacts/board-transitions/">artifact</a></p>
+<p>Before writing any code, I asked for animated sketches of entrances, exits and movement. I gave feedback as comments on the page: add a patrol pattern, make dropped cells fade, and redraw everything at the real screen layout. This became the reference for the transitions built later.</p>
+<blockquote>don't code anything but make an artifact some animated visuals</blockquote>
+</div>
+
+<div class="session">
+<h3>First entrance, the sidebar, and 262 lines</h3>
+<p class="meta">Dec 10–11 · <a href="https://github.com/DChristianson/shape-shift/pull/2">#2</a></p>
+<p>The spin-and-burst entrance, a sidebar drawn with a mid-line COLUBK write at exactly cycle 64, and a reworked title logo with glitch gaps made by ANDing the playfield with an animated mask.</p>
+<p>I measured the frames in Stella and they were 261 to 263 lines. Claude found its harness timer started one interval late, so its counts had been wrong since the previous session. After that fix the harness matched Stella. I also marked up a screenshot to show where the title glitches should and shouldn't go.</p>
+<blockquote>want them all 262</blockquote>
+</div>
+
+<div class="session">
+<h3>The startup plan</h3>
+<p class="meta">Dec 11 · <a href="artifacts/startup-plan/">artifact</a></p>
+<p>I described the rest of the game and asked for a plan with RAM and ROM budgets. Claude wanted a Superchip for extra RAM; I said no, so it found exactly enough bytes by repacking. I worked through the plan with about 15 comment threads: 8 shapes and a boss per shift, 10 shifts, boss names. It had written that the play kernel would be "frozen"; I objected, and it became "careful, not frozen".</p>
+<blockquote>I am okay with going to 32k but superchip is not my favorite.</blockquote>
+</div>
+
+<div class="session">
+<h3>Platform work</h3>
+<p class="meta">Dec 11 · <a href="https://github.com/DChristianson/shape-shift/pull/3">#3</a>–<a href="https://github.com/DChristianson/shape-shift/pull/11">#11</a></p>
+<p>Tasks 1 to 8 as stacked PRs: 32K F4 banking, freeing RAM, a dispatcher for transitions, the board offset, the tank's waterline, and a score band. The headless harness moved into the repo. It caught 263-line frames at some board offsets and a one-byte deeper stack before either shipped.</p>
+</div>
+
+<div class="session">
+<h3>Parallel agents</h3>
+<p class="meta">Dec 11 · <a href="https://github.com/DChristianson/shape-shift/pull/15">#15</a></p>
+<p>I asked for parallel agents on the load screen, text screens, entrances and exits. Claude built shared plumbing first, so most transitions only edit the board in vblank and the existing kernels draw it. Four agents worked in separate worktrees with assigned files, RAM bytes and byte budgets, and Claude merged the results.</p>
+<blockquote>can we do parallel agents ... have a coordinator make sure they don't step on each others toes in code/ram</blockquote>
+</div>
+
+<div class="session">
+<h3>The tank image and the missing pour</h3>
+<p class="meta">Dec 11 · <a href="https://github.com/DChristianson/shape-shift/pull/20">#20</a></p>
+<p>I fixed the tank image myself and asked whether Claude had misread the design. It had, and said so. Then I asked where the pour was. It had never been built. I set the order: the board leaves, the target dissolves into the tank, the tank refills, the next target forms, the board enters. Claude wanted to draw the pour inside the play kernel; I had it make a separate screen that runs after the board is gone.</p>
+<blockquote>did you misinterpret the design or deviate from the design intentionally</blockquote>
+</div>
+
+<div class="session">
+<h3>Movement and the turn gate</h3>
+<p class="meta">Dec 11–12 · <a href="https://github.com/DChristianson/shape-shift/pull/24">#24</a></p>
+<p>Seven movement patterns from the sketches. Turning far from the centre made the board jump, so I decided turns only work near the centre and cost power. The rail flashes white for a turn and red for a refused one, and the board dims out of range.</p>
+</div>
+
+<div class="session">
+<h3>Power, shifts and the pour</h3>
+<p class="meta">Dec 12 · <a href="https://github.com/DChristianson/shape-shift/pull/26">#26</a>–<a href="https://github.com/DChristianson/shape-shift/pull/31">#31</a></p>
+<p>The tank became the shift's power. Shifts and bosses went in, with each shift's settings in one table. I set the rule that each pour refills exactly what the next board needs plus four turns. Costs moved to quarter lines so the beam pays as it charges.</p>
+<blockquote>full tank every shift.</blockquote>
+</div>
+
+<div class="session">
+<h3>Sound</h3>
+<p class="meta">Dec 12 · <a href="https://github.com/DChristianson/shape-shift/pull/32">#32</a>–<a href="https://github.com/DChristianson/shape-shift/pull/36">#36</a> · <a href="artifacts/sounds/">artifact</a></p>
+<p>RAM was full, so the sound driver keeps no state: each sound is clocked by something the game already counts. <code>sfx.py</code> defines the sounds and renders WAV previews from a model of the TIA. When I asked where the sounds came from, Claude said it made them up without tuning by ear. I asked for a sound for every transition, which added ten more.</p>
+</div>
+
+<div class="session">
+<h3>Final bosses</h3>
+<p class="meta">Dec 12 · <a href="https://github.com/DChristianson/shape-shift/pull/37">#37</a></p>
+<p>I didn't think shot count was a good measure of difficulty once the board moves, so I asked for 16 shots and 3 or 4 turns. A search found no 9-cell shape needing 4 turns, so both final bosses need 3. Each cycles through four movement patterns. A win screen ends the game.</p>
+</div>
+
+<div class="session">
+<h3>Tank and rail</h3>
+<p class="meta">Dec 12–14 · <a href="https://github.com/DChristianson/shape-shift/pull/39">#39</a>, <a href="https://github.com/DChristianson/shape-shift/pull/44">#44</a></p>
+<p>Connecting the tank to the power rail. See <a href="tank.html">the power tank</a>.</p>
+</div>
+
+<div class="session">
+<h3>Cleanup</h3>
+<p class="meta">Dec 13–14 · <a href="https://github.com/DChristianson/shape-shift/pull/41">#41</a>, <a href="https://github.com/DChristianson/shape-shift/pull/43">#43</a></p>
+<p>Removing sidebar code that no longer drew anything freed 1.6 KB in one bank. When I said "commit and open a PR", Claude started committing my unfinished experiments, and I stopped it. That became a rule. I also asked whether its emulator was cycle-accurate; it said no, and that the harness shares its own assumptions about the TIA.</p>
+<blockquote>you keep writing emulators from scratch in new projects, I am trying to figure out what made you learn that pattern</blockquote>
+</div>
+
+<div class="session">
+<h3>Checking the shapes</h3>
+<p class="meta">Dec 12</p>
+<p>A quick check that none of the 102 shapes looks like a sensitive symbol in any rotation or mirror. None did.</p>
+</div>
+
+<div class="session">
+<h3>Designing the title sequence</h3>
+<p class="meta">Dec 12 · <a href="artifacts/startup-sequence/">artifact</a></p>
+<p>An animated design for the startup: carriers bring in an "AI assist" sign, rows of shapes shift in, and SHAPE / SHIFT appears over them. I corrected the carriers through comments: side-on figures on one 48-pixel strip, jumping out the bottom, with the sign smashed by a row of shapes.</p>
+</div>
+
+<div class="session">
+<h3>Renaming to Shape Shift</h3>
+<p class="meta">Dec 14 · <a href="https://github.com/DChristianson/shape-shift/pull/45">#45</a></p>
+<p>The game and repo became shape-shift, with new letters for the logo. Claude asked before renaming the GitHub repo, then cleaned up about 70 merged branches and leftover worktrees.</p>
+</div>
+
+<div class="session">
+<h3>Boss alert before the pour</h3>
+<p class="meta">Dec 14 · <a href="https://github.com/DChristianson/shape-shift/pull/46">#46</a></p>
+<p>The boss is announced before the tank fills and its shape is revealed.</p>
+</div>
+
+<div class="session">
+<h3>Building the title sequence</h3>
+<p class="meta">Dec 14 · <a href="https://github.com/DChristianson/shape-shift/pull/47">#47</a></p>
+<p>Built from the design, using my own animated aseprite file for the carriers. The planned scroll tables didn't fit in a 4K bank, so each row became a repeating 20-pixel pattern. I said it could drop the spinning shapes if cycles got tight, and it did. I tested it in Stella myself before merging.</p>
+<blockquote>For the animated "AI assist" sign do not use the planned graphic, there is an aseprite file under assets I've added</blockquote>
+</div>
+
+<div class="session">
+<h3>Colour</h3>
+<p class="meta">Dec 14 · <a href="https://github.com/DChristianson/shape-shift/pull/48">#48</a></p>
+<p>A shaded ship, a board colour per shift taken from the title's hues (avoiding the beam's teal), and light and dark edges on the blocks at angle 0.</p>
+</div>
+
+<div class="session">
+<h3>README, CI and this site</h3>
+<p class="meta">Dec 14–17 · <a href="https://github.com/DChristianson/shape-shift/pull/49">#49</a>, <a href="https://github.com/DChristianson/shape-shift/pull/50">#50</a></p>
+<p>The README, a CI build with dasm, the play page with Stellerator, and these pages. Claude drafted these summaries from the session transcripts.</p>
+</div>
+</main>
+</body>
+</html>

@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Startup sequence player</title>
+<script src="../dc-runtime.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&amp;family=IBM+Plex+Mono:wght@400;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#86e2bc}a:hover{color:#b6f2da}
+button{font:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="width: 1440px; height: 1040px; box-sizing: border-box; padding: 48px; background: #101010; color: #e8e8e8; font-family: 'IBM Plex Mono', monospace; display: flex; flex-direction: column; gap: 28px">
+  <div style="display: flex; justify-content: space-between; align-items: flex-end; gap: 32px">
+    <div>
+      <div style="font-size: 13px; letter-spacing: 0.12em; color: #86e2bc; text-transform: uppercase">Shape Shooter · power on</div>
+      <h1 style="margin: 6px 0 0; font-family: 'Space Grotesk', sans-serif; font-size: 44px; font-weight: 700; line-height: 1.1">Shape / Shift startup sequence</h1>
+    </div>
+    <p style="margin: 0; max-width: 460px; font-size: 13px; line-height: 1.5; color: #a8a8a8">Drawn at 2600 resolution: 160 × 192, playfield pixels 4 wide, 60 frames a second. Click a beat to jump to it.</p>
+  </div>
+  <div style="display: flex; gap: 48px">
+    <div style="display: flex; flex-direction: column; gap: 20px; width: 800px; flex-shrink: 0">
+      <div style="width: 800px; height: 576px; border-radius: 4px; overflow: hidden; outline: 10px solid #1c1c1c">
+        <dc-import name="Screen" t="{{frame}}" mode="{{mode}}" underlay="{{underlay}}" shift-col="{{shiftCol}}" box-w="{{boxW}}" box-h="{{boxH}}" hint-size="800px,576px"></dc-import>
+      </div>
+      <div style="display: flex; align-items: center; gap: 12px; margin-top: 6px">
+        <button type="button" onClick="{{togglePlay}}" style="height: 44px; min-width: 96px; padding: 0 18px; border-radius: 6px; border: 1px solid #3a3a3a; background: #86e2bc; color: #0c1a14; font-weight: 600">{{playLabel}}</button>
+        <button type="button" onClick="{{replay}}" style="height: 44px; padding: 0 18px; border-radius: 6px; border: 1px solid #3a3a3a; background: #1c1c1c; color: #e8e8e8">Replay</button>
+        <div style="margin-left: auto; font-size: 13px; color: #a8a8a8">frame <span style="color: #e8e8e8; font-weight: 600">{{frame}}</span> · {{secs}} s</div>
+      </div>
+      <div style="position: relative; height: 44px">
+        <div style="position: absolute; left: 0; right: 0; top: 20px; height: 4px; background: #2a2a2a; border-radius: 2px"></div>
+        <div style="position: absolute; left: 0; top: 20px; height: 4px; background: #86e2bc; border-radius: 2px; width: {{progress}}%"></div>
+        <sc-for list="{{phases}}" as="m" hint-placeholder-count="8">
+          <button type="button" onClick="{{m.seek}}" aria-label="Jump to {{m.name}}" style="position: absolute; top: 8px; left: {{m.left}}%; width: 28px; height: 28px; margin-left: -14px; border: 0; padding: 0; background: transparent; display: flex; align-items: center; justify-content: center">
+            <span style="display: block; width: 10px; height: 10px; border-radius: 50%; background: {{m.dot}}; box-shadow: 0 0 0 3px #101010"></span>
+          </button>
+        </sc-for>
+      </div>
+    </div>
+    <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 26px">
+      <div style="display: flex; flex-direction: column; gap: 10px">
+        <h2 style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-size: 18px; font-weight: 700">Scroll under the title</h2>
+        <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px">
+          <sc-for list="{{modes}}" as="m" hint-placeholder-count="5">
+            <button type="button" onClick="{{m.pick}}" style="height: 44px; border-radius: 6px; border: 1px solid {{m.border}}; background: {{m.bg}}; color: {{m.fg}}; text-align: left; padding: 0 14px; font-size: 14px">{{m.label}}</button>
+          </sc-for>
+        </div>
+        <p style="margin: 0; font-size: 12px; line-height: 1.5; color: #a8a8a8">{{modeNote}}</p>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 10px">
+        <h2 style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-size: 18px; font-weight: 700">Field under the letters</h2>
+        <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px">
+          <sc-for list="{{unders}}" as="m" hint-placeholder-count="3">
+            <button type="button" onClick="{{m.pick}}" style="height: 44px; border-radius: 6px; border: 1px solid {{m.border}}; background: {{m.bg}}; color: {{m.fg}}; font-size: 14px">{{m.label}}</button>
+          </sc-for>
+        </div>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 6px">
+        <h2 style="margin: 0 0 4px; font-family: 'Space Grotesk', sans-serif; font-size: 18px; font-weight: 700">Beats</h2>
+        <sc-for list="{{phases}}" as="p" hint-placeholder-count="8">
+          <button type="button" onClick="{{p.seek}}" style="height: 40px; border-radius: 6px; border: 0; background: {{p.bg}}; color: {{p.fg}}; display: flex; align-items: center; gap: 14px; padding: 0 12px; text-align: left; font-size: 14px">
+            <span style="width: 44px; color: {{p.tc}}; font-size: 12px">{{p.time}}</span>
+            <span>{{p.name}}</span>
+          </button>
+        </sc-for>
+        <p style="margin: 6px 0 0; font-size: 12px; line-height: 1.5; color: #c8c8c8; min-height: 36px">{{activeNote}}</p>
+      </div>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"mode":{"editor":"enum","options":["left","alternate","up","diagonal","circle"],"default":"alternate"},"underlay":{"editor":"enum","options":["dim","full","off"],"default":"dim"},"shiftCol":{"editor":"int","min":0,"max":23,"default":19},"$preview":{"width":1440,"height":1040}}'>
+const PH = [
+  { t: 0, name: 'Black', note: 'Power on: a breath of black.' },
+  { t: 20, name: 'Carriers walk in', note: 'Along the bottom, from the left, in profile: the person walks forward, the robot backward, the AI ASSIST sign between them. One 48 pixel kernel band: person, 32 pixels of sign, robot.' },
+  { t: 170, name: 'Hold the sign', note: 'They stop with the sign centred. The robot blinks twice.' },
+  { t: 230, name: 'Shapes shift in', note: 'Rows of shapes slide in, even rows from the left, odd from the right, the top row first.' },
+  { t: 262, name: 'Jump clear', note: 'They let go, hop, and drop out the bottom: each figure has its own copy pointer. The sign stays put.' },
+  { t: 290, name: 'Smash', note: 'The bottom row slides in on the band (flickering with it for half a second) and knocks the sign to pieces: playfield debris, flying the row\'s way.' },
+  { t: 362, name: 'Lock', note: 'The last row lands and the whole field flashes for a few frames.' },
+  { t: 372, name: 'SHAPE / SHIFT', note: 'SHAPE, then SHIFT, stamp in band by band: white for 2 frames, then colour.' },
+  { t: 407, name: 'Title loop', note: 'The field scrolls, a shape spins a full turn every 50 frames, PRESS START blinks. The colour bands roll down the letters.' }
+];
+const SPAN = 487, END = 1400, LOOP = 407;
+const MODES = [
+  { id: 'left', label: '← all left', note: 'Every row steps left one playfield pixel every 6 frames. Cheapest: one offset into the scroll tables.' },
+  { id: 'alternate', label: '⇄ alternate rows', note: 'Even rows left, odd rows right: the field shears. Same tables, an offset per row. Reads most like a shift.' },
+  { id: 'up', label: '↑ all up', note: 'The field rises a line every 2 frames. A pointer offset, but the gaps between rows drift under the words, so moving the sprites for SHIFT costs a seam.' },
+  { id: 'diagonal', label: '↖ diagonal', note: 'Left and up at once. The most motion and the most cost.' },
+  { id: 'circle', label: '◯ circle', note: 'The whole field drifts slowly round a circle, once every 10 s: 4 playfield pixels across, 26 lines up and down. The rows wobble past the words, so it shares the vertical seam.' }
+];
+const UNDERS = [{ id: 'dim', label: 'Dim' }, { id: 'full', label: 'Full' }, { id: 'off', label: 'Off' }];
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { frame: 0, playing: true, mode: null, underlay: null };
+  }
+  componentDidMount() {
+    this.last = performance.now();
+    this.acc = 0;
+    const tick = (now) => {
+      const dt = Math.min(100, now - this.last);
+      this.last = now;
+      if (this.state.playing) {
+        this.acc += dt * 60 / 1000;
+        const n = Math.floor(this.acc);
+        if (n > 0) {
+          this.acc -= n;
+          let f = this.state.frame + n;
+          if (f > END) f = LOOP;
+          this.setState({ frame: f });
+        }
+      }
+      this.raf = requestAnimationFrame(tick);
+    };
+    this.raf = requestAnimationFrame(tick);
+  }
+  componentWillUnmount() { cancelAnimationFrame(this.raf); }
+  renderVals() {
+    const f = this.state.frame;
+    const mode = this.state.mode ?? this.props.mode ?? 'alternate';
+    const underlay = this.state.underlay ?? this.props.underlay ?? 'dim';
+    let activeNote = '';
+    const phases = PH.map((p, i) => {
+      const next = PH[i + 1];
+      const active = f >= p.t && (!next || f < next.t);
+      if (active) activeNote = p.note;
+      const past = f >= p.t;
+      return {
+        name: p.name,
+        time: (p.t / 60).toFixed(1) + 's',
+        left: Math.min(100, p.t / SPAN * 100),
+        dot: active ? '#ffffff' : past ? '#86e2bc' : '#4a4a4a',
+        bg: active ? '#22302a' : 'transparent',
+        fg: active ? '#ffffff' : '#c8c8c8',
+        tc: active ? '#86e2bc' : '#8a8a8a',
+        seek: () => { this.acc = 0; this.setState({ frame: p.t }); }
+      };
+    });
+    const btn = (on) => ({ bg: on ? '#86e2bc' : '#1a1a1a', fg: on ? '#0c1a14' : '#e8e8e8', border: on ? '#86e2bc' : '#3a3a3a' });
+    const cur = MODES.find((m) => m.id === mode) || MODES[1];
+    return {
+      frame: f,
+      secs: (f / 60).toFixed(1),
+      progress: Math.min(100, f / SPAN * 100),
+      boxW: 800,
+      boxH: 576,
+      mode,
+      underlay,
+      shiftCol: this.props.shiftCol ?? 19,
+      playLabel: this.state.playing ? 'Pause' : 'Play',
+      togglePlay: () => this.setState({ playing: !this.state.playing }),
+      replay: () => { this.acc = 0; this.setState({ frame: 0, playing: true }); },
+      phases,
+      activeNote,
+      modeNote: cur.note,
+      modes: MODES.map((m) => ({ label: m.label, ...btn(m.id === mode), pick: () => this.setState({ mode: m.id }) })),
+      unders: UNDERS.map((m) => ({ label: m.label, ...btn(m.id === underlay), pick: () => this.setState({ underlay: m.id }) }))
+    };
+  }
+}
+</script>
+</body>
+</html>

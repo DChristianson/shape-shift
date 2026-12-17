@@ -1,0 +1,287 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Startup screen</title>
+<script src="../dc-runtime.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="width: {{w}}px; height: {{h}}px; background: #000000; overflow: hidden">
+<canvas ref="{{setCanvas}}" width="800" height="576" role="img" aria-label="Shape Shift startup screen, frame {{label}}" style="display: block; width: 100%; height: 100%; image-rendering: {{rendering}}"></canvas>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"t":{"editor":null},"start":{"editor":"int","default":0},"mode":{"editor":"enum","options":["left","alternate","up","diagonal","circle"],"default":"alternate"},"underlay":{"editor":"enum","options":["dim","full","off"],"default":"dim"},"shiftCol":{"editor":"int","min":0,"max":23,"default":19},"boxW":{"editor":null},"boxH":{"editor":null},"$preview":{"width":800,"height":576}}'>
+// one frame of the startup at 160 x 192, scaled 5 x 3 into the canvas
+const W = 160, H = 192, TOP = 9, PITCH = 36, RING = 42, FH = 180;
+const T_RISE = 20, T_HOLD = 170, T_SHIFT = 230, T_JUMP = 262, T_LOCK = 362, T_LET = 372, T_TITLE = 407;
+// the load screen's mosaic (_load.asm): a row of shapes a tier
+const TIERS = [
+  ['.#.## ....# #.#.# #..## .#### ..##.', '##### ##.## #.### #..## ..#.. ..###', '##### ##### #.##. ####. .##.. #.###', '###.. ####. #.### ##### ##### #####', '.#### ####. ###.# ##..# ##### ##..#'],
+  ['....# ...#. ..#.. ..#.# ...## ..###', '#..## ##.#. ..##. ##### #.### ..##.', '#..## ####. ..### ..##. ###.. #####', '##### ##.## #.### ####. .#### ##.##', '.#### ##.## ##### ###.. .##.# .#..#'],
+  ['....# ...#. ..### ....# ..##. ....#', '..### ..##. ####. ##..# .#### #####', '.#### ####. .#... .##.# .###. .####', '##.## ##### ##### ##### ##... ..#.#', '#..## .###. ...## ##.#. .#### .##..'],
+  ['..#.. #...# ...#. ..#.# .#... .#..#', '##### #...# .#.#. ..#.# .#.## #####', '.###. #...# .#.## .##.# ####. .#...', '##.## ##### ####. ##### ##.## ##...', '#..#. #.#.# .#### #...# ...## .####'],
+  ['.#... ..### ...## ...## ...#. ....#', '.#### ..#.. ...#. #.### .#### ..###', '....# ###.. .#.## ###.. .##.# ###..', '.#### ####. ##### #.##. ##... .##..', '##..# ...## #...# ..#.. ##... ..##.']
+];
+const rot1 = (g) => g.map((_, r) => g.map((row) => row[r]).reverse().join(''));
+const rotN = (g, n) => { let o = g; for (let i = 0; i < n; i++) o = rot1(o); return o; };
+const SHAPES = TIERS.map((lines) => {
+  const cells = lines.map((l) => l.split(/\s+/));
+  const row = cells[0].map((_, s) => cells.map((c) => c[s]));
+  row.push(rot1(row[2]));   // a 7th, so a row rings at 42 columns
+  return row;
+});
+const SPINS = SHAPES.map((row) => row.map((g) => [0, 1, 2, 3].map((n) => rotN(g, n))));
+const hex = (h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+const mix = (c, d, a) => [0, 1, 2].map((i) => Math.round(c[i] + (d[i] - c[i]) * a));
+const ROWC = ['#86e2bc', '#ececec', '#2f6a4c', '#c87c4a', '#a02c22'].map(hex);
+const WHITE = hex('#ffffff'), BLACK = [0, 0, 0], GOLD = hex('#f2d264');
+const HUES = ['#e8e85c', '#fca252', '#fc7c7c', '#f07cc8', '#b48cfc', '#7ca4fc', '#58c8f0', '#6ce8a0'].map(hex);
+// SHAPE / SHIFT: refhraktor-style bands (cap, notch, upper, middle, lower, bottom)
+const GL = {
+  S: ['###', '...', '#..', '###', '..#', '###'],
+  H: ['#.#', '..#', '#.#', '###', '#.#', '#.#'],
+  A: ['###', '..#', '#.#', '###', '#.#', '#.#'],
+  P: ['###', '..#', '#.#', '###', '#..', '#..'],
+  E: ['##', '..', '#.', '##', '#.', '##'],
+  I: ['#', '.', '#', '#', '#', '#'],
+  F: ['###', '...', '#..', '##.', '#..', '#..'],
+  T: ['###', '...', '.#.', '.#.', '.#.', '.#.']
+};
+const BANDS = [5, 3, 6, 6, 5, 5];
+const spell = (word, F, n) => { const r = Array(n).fill(''); [...word].forEach((ch, i) => { for (let k = 0; k < n; k++) r[k] += (i ? '.' : '') + F[ch][k]; }); return r; };
+const WORDS = [{ rows: spell('SHAPE', GL, 6), y: TOP + PITCH }, { rows: spell('SHIFT', GL, 6), y: TOP + 2 * PITCH }];
+const F35 = {
+  P: ['###', '#.#', '###', '#..', '#..'], R: ['##.', '#.#', '##.', '#.#', '#.#'], E: ['###', '#..', '##.', '#..', '###'],
+  S: ['###', '#..', '###', '..#', '###'], T: ['###', '.#.', '.#.', '.#.', '.#.'], A: ['.#.', '#.#', '###', '#.#', '#.#'],
+  I: ['###', '.#.', '.#.', '.#.', '###'], ' ': ['...', '...', '...', '...', '...']
+};
+const PRESS = spell('PRESS START', F35, 5), SIGN_AI = spell('AI', F35, 5), SIGN_AS = spell('ASSIST', F35, 5);
+// carriers, in profile: 8 x 16 players, single width, 2 lines a row, a colour a row.
+// The person (left) faces right, walking forward; the robot (right) faces
+// left, back to the way they go, walking backward. Rows 11-15 are the legs.
+const PERSON = ['..###...', '.#####..', '..####..', '..#####.', '..###...', '...#....', '..###...', '.#####..', '.#######', '..###.##', '..###...'];
+const PERSON_C = ['#7a4a1c', '#7a4a1c', '#d8a070', '#d8a070', '#d8a070', '#d8a070', '#4878d8', '#4878d8', '#4878d8', '#4878d8', '#4878d8', '#303868', '#303868', '#303868', '#303868', '#202020'].map(hex);
+const ROBOT = ['....#...', '..#####.', '.#.####.', '..#####.', '...###..', '....#...', '..#####.', '#######.', '#.#####.', '..#####.', '..#####.'];
+const ROBOT_C = ['#e05040', '#c8ccd4', '#c8ccd4', '#c8ccd4', '#c8ccd4', '#6c7080', '#9aa0b0', '#9aa0b0', '#9aa0b0', '#9aa0b0', '#9aa0b0', '#6c7080', '#6c7080', '#6c7080', '#6c7080', '#50545e'].map(hex);
+const LEGS = {
+  person: [['..###...', '..#.#...', '.#...#..', '#.....#.', '##....##'], ['..###...', '..##....', '..##....', '..##....', '..###...'], ['..###...', '.##.##..', '#....#..', '#.....#.', '........']],
+  robot: [['...#.#..', '..#...#.', '.#....#.', '.#.....#', '##....##'], ['...##...', '...##...', '...##...', '...##...', '..###...'], ['...#.#..', '..##.##.', '..#...#.', '.#....#.', '........']]
+};
+const BAND0 = 148, GY = 158, GX = 56;
+const SIGN = (() => {
+  const box = (inner) => '#' + inner + '#';
+  const centre = (r) => { const p = Math.floor((30 - r.length) / 2); return box('.'.repeat(p) + r + '.'.repeat(30 - p - r.length)); };
+  const blank = box('.'.repeat(30)), full = '#'.repeat(32);
+  return [full, blank].concat(SIGN_AI.map(centre), [blank], SIGN_AS.map(centre), [blank, full, '.'.repeat(32)]);
+})();
+const GROUPC = Array.from({ length: 16 }, (_, i) => mix(hex('#fff2a8'), hex('#e07040'), i / 15));
+const SIGN_LAST = T_SHIFT + 48 + 2 * (Math.floor((GX + 39) / 4) + 1) + 4;
+const hash = (a, b) => ((a * 73 + b * 151 + a * b * 7) % 97) / 97;
+const mod = (a, n) => ((a % n) + n) % n;
+
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.off = document.createElement('canvas');
+    this.off.width = W;
+    this.off.height = H;
+    this.octx = this.off.getContext('2d');
+    this.img = this.octx.createImageData(W, H);
+    this.setCanvas = (el) => { this.canvas = el; this.key = null; this.paint(); };
+  }
+  componentDidMount() {
+    this.t0 = performance.now();
+    const tick = () => { this.paint(); this.raf = requestAnimationFrame(tick); };
+    this.raf = requestAnimationFrame(tick);
+  }
+  componentWillUnmount() { cancelAnimationFrame(this.raf); }
+  frameNow() {
+    const t = this.props.t;
+    if (t !== undefined && t !== null && t !== '') return Number(t);
+    const start = Number(this.props.start ?? 0);
+    let f = start + Math.floor((performance.now() - (this.t0 || 0)) * 0.06);
+    if (start < T_TITLE) f = start + mod(f - start, T_TITLE + 420 - start);
+    return f;
+  }
+  paint() {
+    if (!this.canvas) return;
+    const t = this.frameNow();
+    const p = this.props;
+    const mode = p.mode || 'alternate', under = p.underlay || 'dim';
+    const sc = p.shiftCol === undefined || p.shiftCol === null ? 19 : Number(p.shiftCol);
+    const key = [t, mode, under, sc].join('|');
+    if (key === this.key) return;
+    this.key = key;
+    this.draw(t, mode, under, sc);
+    this.octx.putImageData(this.img, 0, 0);
+    const ctx = this.canvas.getContext('2d');
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(this.off, 0, 0, 800, 576);
+  }
+  draw(t, mode, under, sc) {
+    const d = this.img.data;
+    for (let i = 0; i < d.length; i += 4) { d[i] = 0; d[i + 1] = 0; d[i + 2] = 0; d[i + 3] = 255; }
+    const put = (x, y, c) => {
+      if (x < 0 || x >= W || y < 0 || y >= H) return;
+      const i = (y * W + x) * 4;
+      d[i] = c[0]; d[i + 1] = c[1]; d[i + 2] = c[2];
+    };
+    const pf = (col, y, c) => { if (col >= 0 && col < 40) for (let k = 0; k < 4; k++) put(col * 4 + k, y, c); };
+    const title = t >= T_TITLE, lettered = t >= T_LET;
+    const hScroll = mode !== 'up', vScroll = mode === 'up' || mode === 'diagonal' || mode === 'circle';
+    const tt = t - T_TITLE;
+    // circle: once round every 10 s, 4 playfield pixels across, 26 lines up
+    const th = tt * 2 * Math.PI / 600;
+    const hBase = !title || !hScroll ? 0 : mode === 'circle' ? Math.round(4 * Math.sin(th)) : Math.floor(tt / 6);
+    const vOff = !title || !vScroll ? 0 : mode === 'circle' ? Math.round(26 * (1 - Math.cos(th))) : Math.floor(tt / 2);
+    let spin = null;
+    if (t >= T_TITLE + 20) {
+      const e = t - T_TITLE - 20, n = Math.floor(e / 50), dt = e - n * 50;
+      if (dt < 40) spin = { row: (n * 3 + 1) % 5, s: (n * 5 + 3) % 7, rot: (Math.floor(dt / 10) + 1) % 4, flash: dt % 10 < 3 };
+    }
+    const contest = t >= T_SHIFT + 48 && t < SIGN_LAST;
+    const bandSprites = t >= T_RISE && (!contest || t % 2 === 0);
+    const inWord = (y) => (y >= WORDS[0].y && y < WORDS[0].y + 30) || (y >= WORDS[1].y && y < WORDS[1].y + 30);
+
+    // the field of shapes (playfield)
+    if (t >= T_SHIFT) {
+      for (let y = 0; y < H; y++) {
+        if (title && y >= 155 && y < 173) continue;          // PRESS START's strip
+        if (contest && bandSprites && y >= BAND0) continue;  // the band's sprite frame
+        if (lettered && under === 'off' && inWord(y)) continue;
+        let fy = y - TOP + vOff;
+        if (title && vScroll) fy = mod(fy, FH); else if (fy < 0 || fy >= FH) continue;
+        const row = Math.floor(fy / PITCH), w = fy % PITCH;
+        if (w >= 30) continue;
+        const cr = Math.floor(w / 6);
+        let sl = 0;
+        if (t < T_LOCK) {
+          const st = T_SHIFT + row * 12;
+          if (t < st) continue;
+          sl = Math.max(0, RING - Math.floor((t - st) / 2));
+        }
+        const fromLeft = row % 2 === 0;
+        const hOff = hBase * (mode === 'alternate' && row % 2 ? -1 : 1);
+        let col = ROWC[row];
+        if (t >= T_LOCK && t < T_LOCK + 5) col = mix(col, WHITE, 0.6);
+        if (lettered && under === 'dim' && inWord(y)) col = mix(col, BLACK, 0.62);
+        for (let c = 0; c < 40; c++) {
+          let f;
+          if (sl > 0) { f = fromLeft ? c + sl : c - sl; if (f < 0 || f >= RING) continue; }
+          else f = mod(c + hOff, RING);
+          const s = Math.floor(f / 6), k = f % 6 - 1;
+          if (k < 0) continue;
+          let g = SPINS[row][s][0], lit = col;
+          if (spin && spin.row === row && spin.s === s) {
+            g = SPINS[row][s][spin.rot];
+            if (spin.flash) lit = WHITE;
+          }
+          if (g[cr][k] === '#') pf(c, y, lit);
+        }
+      }
+    }
+
+    // the carriers and their sign: one 48 pixel kernel band along the bottom
+    // (person 8 | sign 32 | robot 8), a colour a line for all six copies.
+    // While the bottom row of shapes and the sign share lines, the band
+    // flickers: sprites one frame, playfield the next
+    if (t >= T_RISE) {
+      const walking = t < T_HOLD;
+      const gx = walking ? Math.round(-48 + (GX + 48) * (t - T_RISE) / (T_HOLD - T_RISE)) : GX;
+      const step = Math.floor(t / 6) % 2;
+      const breakAt = (c, y) => {
+        let fy = y - TOP, r = Math.floor(fy / PITCH);
+        if (fy % PITCH >= 30) r += 1;
+        if (r > 4) r = 4;
+        const st = T_SHIFT + r * 12;
+        const at = r % 2 === 0 ? st + 2 * (c + 1) : st + 2 * (43 - c);
+        return { at: fy % PITCH >= 30 ? at + 3 : at, dir: r % 2 === 0 ? 1 : -1 };
+      };
+      for (let r = 0; r < 16; r++) for (let l = 0; l < 2; l++) {
+        const y = GY + r * 2 + l, bits = SIGN[r];
+        for (let b = 0; b < 32; b++) {
+          if (bits[b] !== '#') continue;
+          const x = gx + 8 + b, c = Math.floor(x / 4);
+          if (t >= T_SHIFT) {
+            const br = breakAt(c, y);
+            if (t >= br.at) {
+              // broken off: playfield debris, flying the row's way
+              const j = t - br.at;
+              if (j > 45 || ((j + c + y) % 4 === 0 && j > 20)) continue;
+              const h1 = hash(c, y), h2 = hash(y, c + 5);
+              const nc = c + Math.round(br.dir * (1.5 + 2 * h1) * j / 4);
+              const ny = Math.round(y - (1 + 2 * h2) * j + 0.16 * j * j);
+              if (contest && bandSprites && ny >= BAND0) continue;
+              pf(nc, ny, mix(GROUPC[r], BLACK, j / 60));
+              continue;
+            }
+          }
+          if (bandSprites) put(x, y, GROUPC[r]);
+        }
+      }
+      if (bandSprites && t < T_JUMP + 40) {
+        let pdy = 0, pdx = 0, pl = walking ? step : 1, rl = walking ? 1 - step : 1;
+        if (t >= T_JUMP) {
+          // a hop and down out the bottom: each figure's copy has its own
+          // pointer, so it drops on its own; a few pixels' shift in its byte
+          const j = t - T_JUMP;
+          pdy = Math.round(-(2 * j - 0.15 * j * j));
+          pdx = Math.min(3, Math.floor(j / 3));
+          pl = rl = 2;
+        }
+        const blink = (t >= 196 && t < 200) || (t >= 214 && t < 218);
+        const fig = (rows, x, y0, eyeShut) => rows.forEach((row, i) => {
+          const bits = eyeShut && i === 2 ? '..#####.' : row;
+          for (let l = 0; l < 2; l++) {
+            const y = y0 + i * 2 + l;
+            if (y < BAND0) continue;
+            for (let b = 0; b < 8; b++) if (bits[b] === '#') put(x + b, y, GROUPC[i]);
+          }
+        });
+        fig(PERSON.concat(LEGS.person[pl]), gx - pdx, GY + pdy, false);
+        fig(ROBOT.concat(LEGS.robot[rl]), gx + 40 + pdx, GY + pdy, blink);
+      }
+    }
+
+    // SHAPE / SHIFT: quad-width players and missiles, a band at a time
+    if (lettered) {
+      WORDS.forEach((wd, wi) => {
+        const x0 = wi === 0 ? 4 : sc;
+        let y = wd.y;
+        BANDS.forEach((n, k) => {
+          const st = T_LET + wi * 12 + k * 3;
+          if (t >= st) {
+            const c = t - st < 2 ? WHITE : HUES[mod(k + wi * 3 - Math.floor(t / 5), 8)];
+            const r = wd.rows[k];
+            for (let l = 0; l < n; l++) for (let i = 0; i < r.length; i++) if (r[i] === '#') pf(x0 + i, y + l, c);
+          }
+          y += n;
+        });
+      });
+    }
+
+    // PRESS START: the 48 pixel kernel, 2 lines a row
+    if (t >= T_TITLE + 16 && mod(t - T_TITLE - 16, 48) < 32) {
+      const x0 = Math.floor((W - PRESS[0].length) / 2);
+      PRESS.forEach((r, i) => { for (let l = 0; l < 2; l++) for (let b = 0; b < r.length; b++) if (r[b] === '#') put(x0 + b, 159 + i * 2 + l, WHITE); });
+    }
+  }
+  renderVals() {
+    const w = Number(this.props.boxW ?? 800), h = Number(this.props.boxH ?? 576);
+    return {
+      w, h,
+      rendering: w >= 800 ? 'pixelated' : 'auto',
+      label: String(this.props.t ?? 'loop'),
+      setCanvas: this.setCanvas
+    };
+  }
+}
+</script>
+</body>
+</html>

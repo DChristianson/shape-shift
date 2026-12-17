@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>The power tank: how Shape / Shift was made</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+<nav>
+  <a href="../">Play</a>
+  <a href="./">How it was made</a>
+  <a href="sessions.html">Sessions</a>
+  <a href="tank.html" aria-current="page">The power tank</a>
+</nav>
+
+<h1>The power tank</h1>
+<p>The tank wasn't in the 2025 version. It's the shift's power: the target image in the sidebar, drawn as a quad-width player, with a waterline that drops as you shoot and turn. Below it runs the track the ship rides on, with the power rail that lights while the beam charges.</p>
+<p>Claude built the tank quickly and did a good job of it. Things got hairy when I decided I wanted the tank connected to the power rail, so the fluid looks like it runs from the tank along the track. Everything on those lines is cycle-counted, the bank holding them was nearly full, and the frame has to stay at 262 lines. It took a few rounds to find the cycles.</p>
+
+<h2>How much room is there</h2>
+<p>I first asked whether the tank could be taller. Claude said there was no room. I asked why it hadn't considered starting the tank earlier, closer to the bottom of the board. It proposed a "header tank" instead, which I didn't want, so I asked specific questions about line positions and it measured them:</p>
+<ul>
+  <li>The turning board's lowest line is 175.</li>
+  <li>Lines 176–182 are the kernel's exit and repositioning. The tank sprite can only be placed after the board, because the board uses player 1.</li>
+  <li>The tank's first line is 183.</li>
+</ul>
+<p>So the tank can only grow as far as the board's lowest point moves up. I dropped the taller tank.</p>
+
+<h2>Connecting the tank to the rail</h2>
+<p>I asked for seven changes at once: the ship starts under the board's centre, a black sidebar above the tank, a dark grey sidebar to match the rail, two-tone tank walls that blend into the rail, the ship up a line with the lowest fluid level below its middle, a line of fluid from the tank to the rail when the rail is lit, and return power along the bottom line. Fluid overlapping the rail meant planning carefully.</p>
+
+<h3>The easy half</h3>
+<p>The sidebar colour, the fluid joining the rail, and return power went in without moving any kernel's timing (<a href="https://github.com/DChristianson/shape-shift/pull/38">#38</a>).</p>
+
+<h3>The walls and the lower tank</h3>
+<p>Claude drew a mock from a real frame next to the current one and proposed a line-by-line layout: the image moves down six lines so its last row overlaps the track, the ship moves to 219–226, and missile 0 draws the left wall. I approved it, and then several things broke:</p>
+<ul>
+  <li><strong>Space.</strong> Bank 0 had 73 bytes free. The tank and track became one shared macro, with play's copy moved to bank 6 and the transitions' copies to bank 4. The jump into bank 6 costs 25 cycles, and the tank's background write then lands at exactly cycle 64 with no slack.</li>
+  <li><strong>263-line frames.</strong> The first way of placing the wall called the positioning routine a third time, which takes two lines. The fix was strobing RESM0 and RESP1 at fixed cycles on line 177. The <a href="artifacts/tank-review/">tank-low strobe review</a> reconstructs this step.</li>
+  <li><strong>Page crossings.</strong> Branches in the tank code crossed pages, which can push a line past 76 cycles. Claude added padding before each copy and wrote <code>tank_pages.py</code> to check for crossings.</li>
+</ul>
+<p>It passed 14,000 random frames and every board position at 262 lines (<a href="https://github.com/DChristianson/shape-shift/pull/39">#39</a>). I then asked about the costs rather than taking the result. Claude was frank: bank 6 went from 941 to 291 bytes free, 141 bytes went to padding, the alignment is fragile, and the handoff between banks depends on an unwritten agreement about cycles and registers.</p>
+
+<figure>
+  <img src="artifacts/tank-review/images/approved-mock-2242.png" alt="Two mock frames of the track and tank, before and after">
+  <figcaption>The mock I approved: the current track and tank on the left, the planned layout on the right.</figcaption>
+</figure>
+
+<h3>My own experiment</h3>
+<p>I tried doubling missile 0 to draw both walls, and asked for advice only. Claude pointed out that the setting is shared with the ship, so the ship doubles too. I also wanted the teal ties on the rail gone, which Claude first read as changing their pattern. I meant removing those lines from the kernel entirely. With two lines freed, the ship had nowhere to draw two of its rows, so the freed lines stayed in the track as grey rail and the ship draws over the bottom rail too.</p>
+<p>Claude built that on a new branch to keep clear of my uncommitted edits. I hadn't asked for a branch and wanted my edits kept, so it redid the work in my tree. Line 219 had no spare cycles for the new NUSIZ write, so it moved another write into a <code>SLEEP</code> on an earlier line.</p>
+<blockquote>i didn't ask you to make a branch, you need to keep my edits with this change and put the NUSIZ write on 219.</blockquote>
+
+<h3>The cleanup</h3>
+<p>By then I had hand-edited the tank and track to look the way I wanted in play. In a fresh session I gave Claude a screenshot and tight rules: play must match it exactly, clean up every other state, one code path for the rail with no branching on whether it animates, and less code at the end. If it found itself churning for more than 20 minutes, it was to stop and report back.</p>
+<p>It planned first and asked two questions before changing anything. With no free RAM for a flag, it made the rail one path by choosing the rail's colour once: the power level's colour in play and black on the other screens. The waterline became one countdown with one branch after the timed writes. Moving the code shifted page crossings in all three tank copies, and it re-tuned the padding one copy at a time.</p>
+<p>The result was less code: the chrome file went from 497 to 434 lines, and the play tank and track from 770 to 703 bytes. It held 262 lines over 6,000 frames and every waterline position (<a href="https://github.com/DChristianson/shape-shift/pull/44">#44</a>).</p>
+<blockquote>where we are done I expect less code - if you find yourself churning more than 20 minutes or moving a lot of stuff around, stop and report back do not keep churning.</blockquote>
+
+<h2>Final layout</h2>
+<table>
+  <tr><th>Lines</th><th>Track</th><th>Ship</th></tr>
+  <tr><td>219–221</td><td>top rail</td><td>rows 0–2</td></tr>
+  <tr><td>222–223</td><td>power rail</td><td>rows 3–4</td></tr>
+  <tr><td>224–227</td><td>bottom rail</td><td>rows 5–7</td></tr>
+  <tr><td>228</td><td>black</td><td></td></tr>
+</table>
+
+<figure>
+  <img src="artifacts/tank-review/images/result-screenshot.png" alt="The game screen with the board, the track and the tank">
+  <figcaption>The tank and track after the walls went in.</figcaption>
+</figure>
+</main>
+</body>
+</html>
