@@ -20,7 +20,11 @@
 
 <h2>2025: the proof of concept</h2>
 <p>I started the game in October 2025 after playing Kachi's Pond on the GameTank at PRGE. At the time AI coding tools weren't much help with 2600 kernels, but they were reasonably good at Python. I worked with Copilot on the Python that calculates sprite positions for each rotation of the board, and wrote the kernels myself.</p>
-<p>By the end of November 2025 I had the core of the game: a 5×5 board drawn with a 48-pixel kernel, rotation using five objects, shooting, matching, and success and fail states, with a small set of hand-coded shapes. Then it sat for a year.</p>
+<p>By the end of November 2025 I had the core of the game: a 5×5 board, rotation, shooting, matching, and success and fail states, with a small set of hand-coded shapes. The rotated boards were drawn with five objects (both players, both missiles and the ball). The board at 0° started out the same way, then switched to a 48-pixel kernel. Then it sat for a year.</p>
+<figure>
+  <img src="images/original-kernel.png" alt="The 2025 version: a 5 by 5 board of white blocks with one dark block, and the ship below">
+  <figcaption>The original kernel, 2025.</figcaption>
+</figure>
 
 <h2>2026: building the rest with Claude</h2>
 <p>When I came back to it in late November 2026, the tools had improved a lot, and I wanted to see how far they could take the rest of the game and add some visual flair. Over about three weeks almost everything else was built with Claude Code: the melt and drips, the power tank and rail, board transitions, movement patterns, the power economy, shifts and bosses, sound, the title sequence, and colour.</p>

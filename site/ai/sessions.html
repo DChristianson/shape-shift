@@ -21,7 +21,7 @@
 <div class="session">
 <h3>Re-reading the 2025 kernel</h3>
 <p class="meta">Nov 28</p>
-<p>I hadn't looked at the code in a year, so I asked Claude to explain the board kernel and whether the board could move sideways. The 48-pixel kernel couldn't, so we dropped it for the five-object kernel <code>grid.py</code> already generated. To colour the target block, the ball draws the target column, then narrows to one clock and becomes the beam when you fire.</p>
+<p>I hadn't looked at the code in a year, so I asked Claude to explain the board kernel and whether the board could move sideways. The rotated boards could, but the 48-pixel kernel used at 0° couldn't, so 0° went back to a five-object kernel that <code>grid.py</code> already generated. To colour the target block, the ball draws the target column, then narrows to one clock and becomes the beam when you fire.</p>
 <p>I added a requirement it missed: an HMOVE so the beam lines up with the ship. That exposed an 8 vs 9 pixel column pitch bug in the aiming math.</p>
 <blockquote>let's just do the ball swap trick to get a target color</blockquote>
 </div>
