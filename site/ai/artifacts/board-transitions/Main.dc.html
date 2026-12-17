@@ -1,0 +1,606 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Board transitions</title>
+<script src="../dc-runtime.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&amp;family=JetBrains+Mono:wght@400;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0a0c11}
+a{color:#9aa3b2}a:hover{color:#ece9e1}
+.stage::after{content:'';position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(0,0,0,.22) 0 1px,transparent 1px 3px)}
+button{font:inherit;cursor:pointer}
+button:focus-visible{outline:2px solid #ece9e1;outline-offset:2px}
+</style>
+</helmet>
+<div style="min-height: 100vh; background: #0a0c11; color: #ece9e1; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 14px; line-height: 1.5">
+<div style="max-width: 1200px; margin: 0 auto; padding: 48px 24px 64px; box-sizing: border-box; display: flex; flex-direction: column; gap: 48px">
+
+<header style="display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-end; justify-content: space-between">
+<div style="display: flex; flex-direction: column; gap: 8px; max-width: 640px">
+<div style="font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; color: #9aa3b2">Shape Shooter · ideation</div>
+<h1 style="margin: 0; font-family: 'Space Grotesk', system-ui, sans-serif; font-size: 48px; line-height: 1.05; font-weight: 700">Board transitions</h1>
+<p style="margin: 0; color: #9aa3b2">Animated sketches, drawn to the 160×194 screen's scale, of how the 5×5 board enters a level, leaves on success or failure, and moves during play. Lit cells use the board colour; dark squares are empty grid slots. Each sketch loops.</p>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center">
+<button onClick="{{togglePause}}" style="min-height: 44px; padding: 0 18px; border-radius: 8px; border: 1px solid #3a4252; background: #ece9e1; color: #0a0c11; font-weight: 600">{{pauseLabel}}</button>
+<div role="group" aria-label="Playback speed" style="display: flex; gap: 4px; padding: 4px; border-radius: 10px; background: #151a24; border: 1px solid #262d3b">
+<sc-for list="{{speeds}}" as="sp" hint-placeholder-count="3">
+<button onClick="{{sp.pick}}" aria-pressed="{{sp.pressed}}" style="min-height: 36px; min-width: 52px; padding: 0 10px; border-radius: 6px; border: 0; {{sp.css}}">{{sp.label}}</button>
+</sc-for>
+</div>
+<button onClick="{{restart}}" style="min-height: 44px; padding: 0 18px; border-radius: 8px; border: 1px solid #3a4252; background: transparent; color: #ece9e1">Restart</button>
+</div>
+</header>
+
+<section style="display: flex; flex-direction: column; gap: 20px">
+<div style="display: flex; align-items: baseline; gap: 16px; border-bottom: 1px solid #262d3b; padding-bottom: 12px">
+<span style="font-size: 12px; color: #9aa3b2">01</span>
+<h2 style="margin: 0; font-family: 'Space Grotesk', system-ui, sans-serif; font-size: 28px; font-weight: 700">Entrance</h2>
+<span style="color: #9aa3b2">Level start: the full board builds itself.</span>
+</div>
+<div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(348px, 1fr)); gap: 20px">
+<sc-for list="{{entrance}}" as="d" hint-placeholder-count="3">
+<article style="background: #12161f; border: 1px solid #262d3b; border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 12px">
+<div class="stage" style="position: relative; width: 320px; height: 240px; margin: 0 auto; overflow: hidden; border-radius: 4px; background: #000000">
+<div style="position: absolute; left: 0; top: 0; width: 240px; height: 225px; overflow: hidden">
+<div style="position: absolute; left: 76px; top: 40px; width: 88px; height: 101px; {{d.boardCss}}">
+<sc-for list="{{d.cells}}" as="cell" hint-placeholder-count="25">
+<div style="position: absolute; width: 16px; height: 17px; {{cell.css}}"></div>
+</sc-for>
+</div>
+</div>
+<div style="position: absolute; left: 240px; top: 0; width: 80px; height: 240px; background: #0b0e15; border-left: 1px solid #1c2230; box-sizing: border-box"></div>
+<div style="position: absolute; left: 16px; top: 226px; width: 232px; height: 4px; background: #8a8f99"></div>
+<div style="position: absolute; left: 16px; top: 230px; width: 232px; height: 1px; background: repeating-linear-gradient(90deg, #3fd0c0 0 2px, transparent 2px 8px)"></div>
+<div style="position: absolute; left: 16px; top: 231px; width: 232px; height: 3px; background: #3fd0c0; box-shadow: 0 0 6px #3fd0c0"></div>
+<sc-for list="{{imageCells}}" as="ic" hint-placeholder-count="49">
+<div style="position: absolute; width: 8px; height: 7px; {{ic.css}}"></div>
+</sc-for>
+<div style="position: absolute; left: 112px; top: 223px; width: 16px; height: 11px; background: #d6d9e0; border-radius: 4px 4px 1px 1px"></div>
+<div style="position: absolute; left: 118px; top: 219px; width: 4px; height: 5px; background: #d6d9e0"></div>
+</div>
+<div style="height: 3px; background: #1f2532; border-radius: 2px; overflow: hidden"><div style="height: 3px; background: #6b7487; width: {{d.pct}}%"></div></div>
+<div style="display: flex; flex-direction: column; gap: 4px">
+<h3 style="margin: 0; font-family: 'Space Grotesk', system-ui, sans-serif; font-size: 18px; font-weight: 700">{{d.title}}</h3>
+<p style="margin: 0; color: #9aa3b2; font-size: 13px">{{d.desc}}</p>
+</div>
+</article>
+</sc-for>
+</div>
+</section>
+
+<section style="display: flex; flex-direction: column; gap: 20px">
+<div style="display: flex; align-items: baseline; gap: 16px; border-bottom: 1px solid #262d3b; padding-bottom: 12px">
+<span style="font-size: 12px; color: #9aa3b2">02</span>
+<h2 style="margin: 0; font-family: 'Space Grotesk', system-ui, sans-serif; font-size: 28px; font-weight: 700">Success</h2>
+<span style="color: #9aa3b2">The shape matches the target: clear it away.</span>
+</div>
+<div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(348px, 1fr)); gap: 20px">
+<sc-for list="{{success}}" as="d" hint-placeholder-count="2">
+<article style="background: #12161f; border: 1px solid #262d3b; border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 12px">
+<div class="stage" style="position: relative; width: 320px; height: 240px; margin: 0 auto; overflow: hidden; border-radius: 4px; background: #000000">
+<div style="position: absolute; left: 0; top: 0; width: 240px; height: 225px; overflow: hidden">
+<div style="position: absolute; left: 76px; top: 40px; width: 88px; height: 101px; {{d.boardCss}}">
+<sc-for list="{{d.cells}}" as="cell" hint-placeholder-count="25">
+<div style="position: absolute; width: 16px; height: 17px; {{cell.css}}"></div>
+</sc-for>
+</div>
+</div>
+<div style="position: absolute; left: 240px; top: 0; width: 80px; height: 240px; background: #0b0e15; border-left: 1px solid #1c2230; box-sizing: border-box"></div>
+<div style="position: absolute; left: 16px; top: 226px; width: 232px; height: 4px; background: #8a8f99"></div>
+<div style="position: absolute; left: 16px; top: 230px; width: 232px; height: 1px; background: repeating-linear-gradient(90deg, #3fd0c0 0 2px, transparent 2px 8px)"></div>
+<div style="position: absolute; left: 16px; top: 231px; width: 232px; height: 3px; background: #3fd0c0; box-shadow: 0 0 6px #3fd0c0"></div>
+<sc-for list="{{imageCells}}" as="ic" hint-placeholder-count="49">
+<div style="position: absolute; width: 8px; height: 7px; {{ic.css}}"></div>
+</sc-for>
+<div style="position: absolute; left: 112px; top: 223px; width: 16px; height: 11px; background: #d6d9e0; border-radius: 4px 4px 1px 1px"></div>
+<div style="position: absolute; left: 118px; top: 219px; width: 4px; height: 5px; background: #d6d9e0"></div>
+</div>
+<div style="height: 3px; background: #1f2532; border-radius: 2px; overflow: hidden"><div style="height: 3px; background: #6b7487; width: {{d.pct}}%"></div></div>
+<div style="display: flex; flex-direction: column; gap: 4px">
+<h3 style="margin: 0; font-family: 'Space Grotesk', system-ui, sans-serif; font-size: 18px; font-weight: 700">{{d.title}}</h3>
+<p style="margin: 0; color: #9aa3b2; font-size: 13px">{{d.desc}}</p>
+</div>
+</article>
+</sc-for>
+</div>
+</section>
+
+<section style="display: flex; flex-direction: column; gap: 20px">
+<div style="display: flex; align-items: baseline; gap: 16px; border-bottom: 1px solid #262d3b; padding-bottom: 12px">
+<span style="font-size: 12px; color: #9aa3b2">03</span>
+<h2 style="margin: 0; font-family: 'Space Grotesk', system-ui, sans-serif; font-size: 28px; font-weight: 700">Fail</h2>
+<span style="color: #9aa3b2">The board shakes, turns red, and breaks down.</span>
+</div>
+<div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(348px, 1fr)); gap: 20px">
+<sc-for list="{{fail}}" as="d" hint-placeholder-count="3">
+<article style="background: #12161f; border: 1px solid #262d3b; border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 12px">
+<div class="stage" style="position: relative; width: 320px; height: 240px; margin: 0 auto; overflow: hidden; border-radius: 4px; background: #000000">
+<div style="position: absolute; left: 0; top: 0; width: 240px; height: 225px; overflow: hidden">
+<div style="position: absolute; left: 76px; top: 40px; width: 88px; height: 101px; {{d.boardCss}}">
+<sc-for list="{{d.cells}}" as="cell" hint-placeholder-count="25">
+<div style="position: absolute; width: 16px; height: 17px; {{cell.css}}"></div>
+</sc-for>
+</div>
+</div>
+<div style="position: absolute; left: 240px; top: 0; width: 80px; height: 240px; background: #0b0e15; border-left: 1px solid #1c2230; box-sizing: border-box"></div>
+<div style="position: absolute; left: 16px; top: 226px; width: 232px; height: 4px; background: #8a8f99"></div>
+<div style="position: absolute; left: 16px; top: 230px; width: 232px; height: 1px; background: repeating-linear-gradient(90deg, #3fd0c0 0 2px, transparent 2px 8px)"></div>
+<div style="position: absolute; left: 16px; top: 231px; width: 232px; height: 3px; background: #3fd0c0; box-shadow: 0 0 6px #3fd0c0"></div>
+<sc-for list="{{imageCells}}" as="ic" hint-placeholder-count="49">
+<div style="position: absolute; width: 8px; height: 7px; {{ic.css}}"></div>
+</sc-for>
+<div style="position: absolute; left: 112px; top: 223px; width: 16px; height: 11px; background: #d6d9e0; border-radius: 4px 4px 1px 1px"></div>
+<div style="position: absolute; left: 118px; top: 219px; width: 4px; height: 5px; background: #d6d9e0"></div>
+</div>
+<div style="height: 3px; background: #1f2532; border-radius: 2px; overflow: hidden"><div style="height: 3px; background: #6b7487; width: {{d.pct}}%"></div></div>
+<div style="display: flex; flex-direction: column; gap: 4px">
+<h3 style="margin: 0; font-family: 'Space Grotesk', system-ui, sans-serif; font-size: 18px; font-weight: 700">{{d.title}}</h3>
+<p style="margin: 0; color: #9aa3b2; font-size: 13px">{{d.desc}}</p>
+</div>
+</article>
+</sc-for>
+</div>
+</section>
+
+<section style="display: flex; flex-direction: column; gap: 20px">
+<div style="display: flex; align-items: baseline; gap: 16px; border-bottom: 1px solid #262d3b; padding-bottom: 12px">
+<span style="font-size: 12px; color: #9aa3b2">04</span>
+<h2 style="margin: 0; font-family: 'Space Grotesk', system-ui, sans-serif; font-size: 28px; font-weight: 700">Movement during play</h2>
+<span style="color: #9aa3b2">The whole board drifts and spins while you aim.</span>
+</div>
+<div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(348px, 1fr)); gap: 20px">
+<sc-for list="{{motion}}" as="d" hint-placeholder-count="6">
+<article style="background: #12161f; border: 1px solid #262d3b; border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 12px">
+<div class="stage" style="position: relative; width: 320px; height: 240px; margin: 0 auto; overflow: hidden; border-radius: 4px; background: #000000">
+<div style="position: absolute; left: 0; top: 0; width: 240px; height: 225px; overflow: hidden">
+<div style="position: absolute; left: 76px; top: 40px; width: 88px; height: 101px; {{d.boardCss}}">
+<sc-for list="{{d.cells}}" as="cell" hint-placeholder-count="25">
+<div style="position: absolute; width: 16px; height: 17px; {{cell.css}}"></div>
+</sc-for>
+</div>
+</div>
+<div style="position: absolute; left: 240px; top: 0; width: 80px; height: 240px; background: #0b0e15; border-left: 1px solid #1c2230; box-sizing: border-box"></div>
+<div style="position: absolute; left: 16px; top: 226px; width: 232px; height: 4px; background: #8a8f99"></div>
+<div style="position: absolute; left: 16px; top: 230px; width: 232px; height: 1px; background: repeating-linear-gradient(90deg, #3fd0c0 0 2px, transparent 2px 8px)"></div>
+<div style="position: absolute; left: 16px; top: 231px; width: 232px; height: 3px; background: #3fd0c0; box-shadow: 0 0 6px #3fd0c0"></div>
+<sc-for list="{{imageCells}}" as="ic" hint-placeholder-count="49">
+<div style="position: absolute; width: 8px; height: 7px; {{ic.css}}"></div>
+</sc-for>
+<div style="position: absolute; left: 112px; top: 223px; width: 16px; height: 11px; background: #d6d9e0; border-radius: 4px 4px 1px 1px"></div>
+<div style="position: absolute; left: 118px; top: 219px; width: 4px; height: 5px; background: #d6d9e0"></div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 4px">
+<h3 style="margin: 0; font-family: 'Space Grotesk', system-ui, sans-serif; font-size: 18px; font-weight: 700">{{d.title}}</h3>
+<p style="margin: 0; color: #9aa3b2; font-size: 13px">{{d.desc}}</p>
+</div>
+</article>
+</sc-for>
+</div>
+</section>
+
+<section style="display: flex; flex-direction: column; gap: 20px">
+<div style="display: flex; align-items: baseline; gap: 16px; border-bottom: 1px solid #262d3b; padding-bottom: 12px">
+<span style="font-size: 12px; color: #9aa3b2">05</span>
+<h2 style="margin: 0; font-family: 'Space Grotesk', system-ui, sans-serif; font-size: 28px; font-weight: 700">Sidebar tank</h2>
+<span style="color: #9aa3b2">The teal area behaves like a liquid around the target shape.</span>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 8px 24px; font-size: 13px; color: #9aa3b2">
+<span style="display: inline-flex; align-items: center; gap: 8px"><span aria-hidden="true" style="width: 14px; height: 12px; background: #3fd0c0"></span>Liquid</span>
+<span style="display: inline-flex; align-items: center; gap: 8px"><span aria-hidden="true" style="width: 14px; height: 12px; background: #ece9e1"></span>Target shape above the surface</span>
+<span style="display: inline-flex; align-items: center; gap: 8px"><span aria-hidden="true" style="width: 14px; height: 12px; background: #17645e; outline: 1px solid #3fd0c0"></span>Target shape's shadow below it</span>
+</div>
+<div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 542px), 1fr)); gap: 20px">
+<sc-for list="{{tank}}" as="d" hint-placeholder-count="2">
+<article style="background: #12161f; border: 1px solid #262d3b; border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; flex-wrap: wrap; gap: 12px; justify-content: center">
+<div class="stage" style="position: relative; flex: none; width: 320px; height: 240px; overflow: hidden; border-radius: 4px; background: #000000">
+<div style="position: absolute; left: 0; top: 0; width: 240px; height: 225px; overflow: hidden">
+<div style="position: absolute; left: 76px; top: 40px; width: 88px; height: 101px; {{d.boardCss}}">
+<sc-for list="{{d.cells}}" as="cell" hint-placeholder-count="25">
+<div style="position: absolute; width: 16px; height: 17px; {{cell.css}}"></div>
+</sc-for>
+</div>
+<div style="position: absolute; width: 2px; background: #ffffff; box-shadow: 0 0 6px #3fd0c0; {{d.beamCss}}"></div>
+</div>
+<div style="position: absolute; left: 240px; top: 0; width: 80px; height: 240px; background: #0b0e15; border-left: 1px solid #1c2230; box-sizing: border-box"></div>
+<div style="position: absolute; left: 16px; top: 226px; width: 232px; height: 4px; background: #8a8f99"></div>
+<div style="position: absolute; left: 16px; top: 230px; width: 232px; height: 1px; background: repeating-linear-gradient(90deg, #3fd0c0 0 2px, transparent 2px 8px)"></div>
+<div style="position: absolute; left: 16px; top: 231px; width: 232px; height: 3px; background: #3fd0c0; box-shadow: 0 0 6px #3fd0c0"></div>
+<div style="position: absolute; left: 248px; top: 0; overflow: hidden; {{d.tCol}}">
+<div style="position: absolute; left: 0; overflow: hidden; background: #05070b; {{d.tTank}}">
+<div style="position: absolute; left: 0; top: 0; width: 100%; overflow: hidden; {{d.tDryBox}}">
+<sc-for list="{{d.tDry}}" as="c" hint-placeholder-count="16">
+<div style="position: absolute; {{c.css}}"></div>
+</sc-for>
+</div>
+<div style="position: absolute; left: 0; bottom: 0; width: 100%; overflow: hidden; background: #3fd0c0; {{d.tWetBox}}">
+<sc-for list="{{d.tWet}}" as="c" hint-placeholder-count="16">
+<div style="position: absolute; {{c.css}}"></div>
+</sc-for>
+</div>
+<sc-for list="{{d.tWaves}}" as="w" hint-placeholder-count="7">
+<div style="position: absolute; background: #3fd0c0; {{w.css}}"></div>
+</sc-for>
+</div>
+<sc-for list="{{d.tDrops}}" as="p" hint-placeholder-count="16">
+<div style="position: absolute; background: #3fd0c0; {{p.css}}"></div>
+</sc-for>
+<div style="position: absolute; left: 0; top: 0; width: 56px; height: 26px; background: #0b0e15; text-align: center; font-size: 16px; line-height: 26px; font-weight: 600; letter-spacing: 0.08em; {{d.scoreCss}}">{{d.score}}</div>
+</div>
+<div style="position: absolute; top: 223px; width: 16px; height: 11px; background: #d6d9e0; border-radius: 4px 4px 1px 1px; {{d.shipCss}}"></div>
+<div style="position: absolute; top: 219px; width: 4px; height: 5px; background: #d6d9e0; {{d.barrelCss}}"></div>
+</div>
+<div class="stage" style="position: relative; flex: none; width: 180px; height: 240px; overflow: hidden; border-radius: 4px; background: #0b0e15; border: 1px solid #1c2230; box-sizing: border-box">
+<div style="position: absolute; left: 5px; top: 0; overflow: hidden; {{d.zCol}}">
+<div style="position: absolute; left: 0; overflow: hidden; background: #05070b; {{d.zTank}}">
+<div style="position: absolute; left: 0; top: 0; width: 100%; overflow: hidden; {{d.zDryBox}}">
+<sc-for list="{{d.zDry}}" as="c" hint-placeholder-count="16">
+<div style="position: absolute; {{c.css}}"></div>
+</sc-for>
+</div>
+<div style="position: absolute; left: 0; bottom: 0; width: 100%; overflow: hidden; background: #3fd0c0; {{d.zWetBox}}">
+<sc-for list="{{d.zWet}}" as="c" hint-placeholder-count="16">
+<div style="position: absolute; {{c.css}}"></div>
+</sc-for>
+</div>
+<sc-for list="{{d.zWaves}}" as="w" hint-placeholder-count="7">
+<div style="position: absolute; background: #3fd0c0; {{w.css}}"></div>
+</sc-for>
+</div>
+<sc-for list="{{d.zDrops}}" as="p" hint-placeholder-count="16">
+<div style="position: absolute; background: #3fd0c0; {{p.css}}"></div>
+</sc-for>
+</div>
+<div style="position: absolute; left: 8px; top: 6px; font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: #9aa3b2">Tank · 3×</div>
+<div style="position: absolute; right: 8px; top: 6px; font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: #9aa3b2">Score <span style="font-weight: 600; {{d.scoreCss}}">{{d.score}}</span></div>
+</div>
+</div>
+<div style="height: 3px; background: #1f2532; border-radius: 2px; overflow: hidden"><div style="height: 3px; background: #6b7487; width: {{d.pct}}%"></div></div>
+<div style="display: flex; flex-direction: column; gap: 4px">
+<h3 style="margin: 0; font-family: 'Space Grotesk', system-ui, sans-serif; font-size: 18px; font-weight: 700">{{d.title}}</h3>
+<p style="margin: 0; color: #9aa3b2; font-size: 13px">{{d.desc}}</p>
+</div>
+</article>
+</sc-for>
+</div>
+</section>
+
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"boardColor":{"editor":"color","default":"#f0a83c","options":["#f0a83c","#5ad1ff","#7ee06b","#e879f9"]},"failColor":{"editor":"color","default":"#e5484d"},"$preview":{"width":1280,"height":3540}}'>
+const HEART = ['01010', '11111', '11111', '01110', '00100'];
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+const seg = (s, a, b) => clamp((s - a) / (b - a), 0, 1);
+const lerp = (a, b, k) => a + (b - a) * k;
+const eOut = k => 1 - Math.pow(1 - k, 3);
+const eIn = k => k * k * k;
+const eIO = k => k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
+const eBack = k => { const c1 = 1.70158, c3 = c1 + 1; return 1 + c3 * Math.pow(k - 1, 3) + c1 * Math.pow(k - 1, 2); };
+const eBounce = k => { const n = 7.5625, d = 2.75;
+  if (k < 1 / d) return n * k * k;
+  if (k < 2 / d) { k -= 1.5 / d; return n * k * k + 0.75; }
+  if (k < 2.5 / d) { k -= 2.25 / d; return n * k * k + 0.9375; }
+  k -= 2.625 / d; return n * k * k + 0.984375; };
+const rnd = i => { const x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+const tri = u => 2 * Math.abs(2 * (u - Math.floor(u + 0.5))) - 1;
+
+const PX = 18, PY = 21; // css px: 9 pixel column pitch, 17 line row pitch (2 css px a pixel, 1.24 a line)
+const CELLS = [];
+for (let r = 0; r < 5; r++) for (let c = 0; c < 5; c++) {
+  CELLS.push({ i: r * 5 + c, r, c, bx: c * PX, by: r * PY, cx: c * PX - 36, cy: r * PY - 42, d: Math.hypot(c - 2, r - 2), heart: HEART[r][c] === '1' });
+}
+const IMAGE_CELLS = [];
+for (let r = 0; r < 7; r++) for (let c = 0; c < 7; c++) {
+  const inner = r > 0 && r < 6 && c > 0 && c < 6;
+  const lit = !inner || HEART[r - 1][c - 1] === '0';
+  IMAGE_CELLS.push({ css: 'left: ' + (248 + c * 8) + 'px; top: ' + (186 + r * 7) + 'px; background: ' + (lit ? '#3fd0c0' : '#000000') + ';' });
+}
+const isHero = c => c.r === 2 && c.c === 2;
+
+// success 1: random erase order
+const ERASE = {};
+(() => {
+  const lit = CELLS.filter(c => c.heart).sort((a, b) => rnd(a.i * 3 + 1) - rnd(b.i * 3 + 1));
+  lit.forEach((c, k) => { ERASE[c.i] = 0.9 + k * (1.8 / lit.length); });
+})();
+
+// fail 1: random drops that pile up per column (bottom cells go first)
+const DROP = {};
+(() => {
+  for (let col = 0; col < 5; col++) {
+    const lit = CELLS.filter(c => c.heart && c.c === col).sort((a, b) => b.r - a.r);
+    let prev = -1;
+    lit.forEach((c, k) => {
+      let ts = 0.9 + rnd(c.i + 40) * 1.2;
+      if (ts < prev + 0.08) ts = prev + 0.08;
+      prev = ts;
+      DROP[c.i] = { ts, land: 150 - 30 * k - c.by };
+    });
+  }
+})();
+
+const shake = s => ({ x: s > 0.35 && s < 0.85 ? Math.sin(s * 90) * 3 * (1 - seg(s, 0.35, 0.85)) : 0, y: 0, r: 0 });
+const unlitFade = { op: 1 };
+
+const ENTRANCE = [
+  { title: 'Spin & burst', desc: 'A single cell spins onto the screen, then explodes into the full board.', L: 4.2, pattern: 'full',
+    cell: (c, s) => {
+      const B = 1.4, d = c.d;
+      if (isHero(c)) {
+        if (s < B) {
+          const k = eOut(seg(s, 0, 1.1));
+          const pulse = Math.sin(seg(s, 1.1, B) * Math.PI) * 0.25;
+          const sc = lerp(0.4, 1.7, k) + pulse;
+          return { dy: lerp(-150, 0, k), rot: (1 - k) * 1080, sx: sc, sy: sc, glow: s > 1 ? 1 : 0.4 };
+        }
+        const sc = lerp(1.7, 1, eOut(seg(s, B, B + 0.35)));
+        return { sx: sc, sy: sc, glow: 1 - seg(s, B, B + 0.6), white: s < B + 0.12 };
+      }
+      const q = seg(s, B + d * 0.05, B + 0.5 + d * 0.05);
+      if (q <= 0) return { op: 0 };
+      const qe = eBack(q);
+      return { dx: -c.cx * (1 - qe), dy: -c.cy * (1 - qe), rot: (1 - q) * (rnd(c.i) > 0.5 ? 180 : -180),
+        sx: lerp(0.3, 1, q), sy: lerp(0.3, 1, q), op: Math.min(1, q * 5), glow: 1 - q };
+    } },
+  { title: 'Column drop', desc: 'The center column drops from above, then the side columns replicate out from it.', L: 4, pattern: 'full',
+    cell: (c, s) => {
+      if (c.c === 2) {
+        const st = 0.1 + (4 - c.r) * 0.09, q = seg(s, st, st + 0.55);
+        if (q <= 0) return { op: 0 };
+        return { dy: -200 * (1 - eBounce(q)) };
+      }
+      const st = Math.abs(c.c - 2) === 1 ? 1.2 : 1.65, q = seg(s, st, st + 0.4);
+      if (q <= 0) return { op: 0 };
+      return { dx: (c.c < 2 ? PX : -PX) * (1 - eBack(q)), op: Math.min(1, q * 4), glow: (1 - q) * 0.8 };
+    } },
+  { title: 'Row slide', desc: 'The middle row slides in from the side, then replicates out to fill the board.', L: 4, pattern: 'full',
+    cell: (c, s) => {
+      if (c.r === 2) {
+        const st = 0.1 + c.c * 0.04, q = seg(s, st, st + 0.7);
+        if (q <= 0) return { op: 0 };
+        return { dx: 220 * (1 - eBack(q)) };
+      }
+      const st = Math.abs(c.r - 2) === 1 ? 1.2 : 1.65, q = seg(s, st, st + 0.4);
+      if (q <= 0) return { op: 0 };
+      return { dy: (c.r < 2 ? PY : -PY) * (1 - eBack(q)), op: Math.min(1, q * 4), glow: (1 - q) * 0.8 };
+    } },
+];
+
+const SUCCESS = [
+  { title: 'Random erase', desc: 'Cells flash and erase one at a time, in random order.', L: 4, pattern: 'heart', fadeIn: true,
+    cell: (c, s, lit) => {
+      if (!lit) return { op: 1 - seg(s, 0.6, 0.9) };
+      const te = ERASE[c.i], q = seg(s, te, te + 0.2);
+      if (q >= 1) return { op: 0 };
+      if (q <= 0) return {};
+      const sc = q < 0.35 ? 1 + 0.35 * (q / 0.35) : 1.35 * (1 - (q - 0.35) / 0.65);
+      return { sx: sc, sy: sc, white: true, glow: 1 };
+    } },
+  { title: 'Collapse in', desc: 'Cells collapse into the center, outer cells first, and vanish in a flash.', L: 3.6, pattern: 'heart', fadeIn: true,
+    cell: (c, s, lit) => {
+      if (!lit) return { op: 1 - seg(s, 0.6, 0.9) };
+      const pop = seg(s, 1.75, 2.15);
+      if (pop > 0) {
+        if (!isHero(c)) return { op: 0 };
+        const sc = pop < 0.4 ? lerp(0.4, 1.9, pop / 0.4) : 1.9 * (1 - (pop - 0.4) / 0.6);
+        return { sx: sc, sy: sc, white: true, glow: 1.4, op: pop >= 1 ? 0 : 1 };
+      }
+      const d = c.d, st = 0.9 + (2.83 - d) * 0.08, q = eIn(seg(s, st, st + 0.6));
+      return { dx: -c.cx * q, dy: -c.cy * q, rot: q * (rnd(c.i) > 0.5 ? 180 : -180), sx: 1 - 0.6 * q, sy: 1 - 0.6 * q, glow: q };
+    } },
+];
+
+const FAIL = [
+  { title: 'Random drop', desc: 'Cells drop at random, fading out as they fall.', L: 4.2, pattern: 'heart', fadeIn: true, fail: true, board: shake,
+    cell: (c, s, lit) => {
+      if (!lit) return { op: 1 - seg(s, 0.6, 0.9) };
+      const { ts } = DROP[c.i], g = 1100, dt = Math.max(0, s - ts);
+      const k = seg(dt, 0, 0.5), sc = 1 - 0.5 * k;
+      return { dy: 0.5 * g * dt * dt, rot: (rnd(c.i + 9) - 0.5) * 60 * Math.min(1, dt * 3), sx: sc, sy: sc, op: 1 - k };
+    } },
+  { title: 'Row, then line', desc: 'Cells collapse to the center row, then that row collapses to a line and blinks out.', L: 3.6, pattern: 'heart', fadeIn: true, fail: true, board: shake,
+    cell: (c, s, lit) => {
+      if (!lit) return { op: 1 - seg(s, 0.6, 0.9) };
+      const a = eIO(seg(s, 0.9, 1.45)), b = eIO(seg(s, 1.6, 1.95)), k = eIn(seg(s, 2.1, 2.45));
+      return { dy: -c.cy * a, dx: -c.cx * k, sx: lerp(1, 1.13, b) * (1 - 0.8 * k), sy: lerp(1, 0.12, b),
+        white: b > 0.3, glow: b, op: 1 - seg(s, 2.45, 2.7) };
+    } },
+  { title: 'Column, then collapse', desc: 'Cells collapse to the center column, then that column collapses and blinks out.', L: 3.6, pattern: 'heart', fadeIn: true, fail: true, board: shake,
+    cell: (c, s, lit) => {
+      if (!lit) return { op: 1 - seg(s, 0.6, 0.9) };
+      const a = eIO(seg(s, 0.9, 1.45)), b = eIO(seg(s, 1.6, 1.95)), k = eIn(seg(s, 2.1, 2.45));
+      return { dx: -c.cx * a, dy: -c.cy * k, sy: lerp(1, 1.24, b) * (1 - 0.8 * k), sx: lerp(1, 0.25, b),
+        white: b > 0.3, glow: b, op: 1 - seg(s, 2.45, 2.7) };
+    } },
+];
+
+const MOTION = [
+  { title: 'Sway', desc: 'Side to side on a slow sine.', pattern: 'heart',
+    board: s => ({ x: 70 * Math.sin(s * 1.6), y: 0, r: 0 }) },
+  { title: 'Bob', desc: 'Up and down on a slow sine.', pattern: 'heart',
+    board: s => ({ x: 0, y: 30 * Math.sin(s * 2), r: 0 }) },
+  { title: 'Figure eight', desc: 'Sway and bob together at 1:2, tracing a figure eight.', pattern: 'heart',
+    board: s => ({ x: 70 * Math.sin(s * 1.2), y: 28 * Math.sin(s * 2.4), r: 0 }) },
+  { title: 'Sway with quarter spins', desc: 'Every few seconds the board snaps a quarter turn on its own.', pattern: 'heart',
+    board: s => ({ x: 60 * Math.sin(s * 1.6), y: 0, r: 90 * (Math.floor(s / 3) + eBack(seg(s % 3, 2.45, 2.9))) }) },
+  { title: 'Bob with full spin', desc: 'Bobs gently, with an occasional full turn.', pattern: 'heart',
+    board: s => ({ x: 0, y: 26 * Math.sin(s * 2), r: 360 * eIO(seg(s % 4.5, 3.5, 4.3)) }) },
+  { title: 'Patrol', desc: 'Moves back and forth; each time it hits a wall it spins a quarter turn and steps down or up one row.', pattern: 'heart',
+    board: s => {
+      const LEG = 2.4, TRAVEL = 1.9, leg = Math.floor(s / LEG), u = s % LEG, dir = leg % 2 === 0 ? 1 : -1;
+      const lvl = n => [0, 1, 2, 1][n % 4];
+      const turn = seg(u, TRAVEL, LEG);
+      const x = u < TRAVEL ? lerp(-62 * dir, 62 * dir, eIO(u / TRAVEL)) : 62 * dir;
+      const y = -PY + PY * lerp(lvl(leg), lvl(leg + 1), eIO(turn));
+      return { x, y, r: 90 * dir * eBack(turn) + 90 * (leg % 2) };
+    } },
+  { title: 'Wander', desc: 'Drifts in straight lines and bounces off the edges of its area.', pattern: 'heart',
+    board: s => ({ x: 72 * tri(s / 3.1), y: 30 * tri(s / 2.3), r: 0 }) },
+];
+
+// section 05: the sidebar tank. Levels are in tank rows (7 = full); the target sits in the inner 5x5.
+const TEAL = '#3fd0c0', DRY = '#ece9e1', SHADOW = '#17645e';
+const ARROW = ['00100', '01110', '11111', '00100', '00100'];
+const HEART_CELLS = CELLS.filter(c => c.heart);
+const ARROW_CELLS = CELLS.filter(c => ARROW[c.r][c.c] === '1');
+const SHOTS = [[4, 0], [3, 0], [4, 1], [4, 3], [4, 4], [3, 4], [0, 4], [0, 2], [0, 0]];
+const SHOT_AT = {};
+SHOTS.forEach((p, k) => { SHOT_AT[p[0] * 5 + p[1]] = k; });
+const shotT = k => 0.7 + k * 0.6;
+
+const TANK = [
+  { title: 'Drain', desc: 'Each beam the player fires draws liquid out of the tank. As the level drops the target shape surfaces: bone above the waterline, a dark shadow below it.', L: 7.2, pattern: 'full', fadeIn: true,
+    cell: (c, s) => {
+      const k = SHOT_AT[c.i];
+      if (k === undefined || s < shotT(k)) return {};
+      return s < shotT(k) + 0.12 ? { white: true, glow: 1 } : { on: false };
+    },
+    ship: s => {
+      const fired = clamp(Math.floor((s - 0.7) / 0.6) + 1, 0, 9), next = Math.min(fired, 8);
+      const from = fired > 0 ? SHOTS[fired - 1][1] : 2, to = SHOTS[next][1];
+      const col = lerp(from, to, eIO(seg(s, shotT(next) - 0.4, shotT(next) - 0.05)));
+      return { col, beam: fired > 0 && s < shotT(fired - 1) + 0.12 ? SHOTS[fired - 1] : null };
+    },
+    tank: s => {
+      let drained = 0;
+      for (let k = 0; k < 9; k++) drained += eOut(seg(s, shotT(k), shotT(k) + 0.4));
+      return { level: lerp(7 - 0.65 * drained, 7, eIO(seg(s, 6.5, 7.05))), op: 1, pour: null, score: 420,
+        cells: HEART_CELLS.map(c => ({ r: c.r, c: c.c })) };
+    } },
+  { title: 'Dissolve & refill', desc: 'On a match the target melts into the liquid, fresh pixels pour in from the top of the sidebar, and the next target forms under the surface, pushing the level up to the brim. The score at the top is the surplus: it climbs as the target melts, then pays out the pixels that refill the tank.', L: 8.4, pattern: 'heart', fadeIn: true,
+    cell: (c, s, lit) => {
+      if (s > 3) return { on: true, op: seg(s, 5 + c.d * 0.05, 5.4 + c.d * 0.05), glow: 1 - seg(s, 5.3, 5.9) };
+      if (!lit) return { op: 1 - seg(s, 0.5, 0.8) };
+      return { white: s > 0.3 && s < 0.5, glow: s < 0.5 ? seg(s, 0.2, 0.3) : 0, op: 1 - seg(s, 0.6, 1) };
+    },
+    ship: () => ({ col: 2, beam: null }),
+    tank: s => {
+      const cells = [];
+      let melted = 0, formed = 0;
+      HEART_CELLS.forEach(c => {
+        const ms = 0.9 + (4 - c.r) * 0.2 + rnd(c.i + 70) * 0.15, q = seg(s, ms, ms + 0.45);
+        melted += q;
+        if (q < 1) cells.push({ r: c.r, c: c.c, melt: q });
+      });
+      ARROW_CELLS.forEach(c => {
+        const fs = 5.3 + rnd(c.i + 90) * 1.2, q = seg(s, fs, fs + 0.25);
+        formed += q;
+        if (q > 0) cells.push({ r: c.r, c: c.c, flash: q < 1 });
+      });
+      return { level: 1.15 + 1.25 * melted / HEART_CELLS.length + 2.8 * seg(s, 2.9, 5.2) + 1.8 * formed / ARROW_CELLS.length,
+        cells, pour: [2.2, 4.6], score: 420 + 160 * melted / HEART_CELLS.length - 120 * seg(s, 2.2, 4.6), op: seg(s, 0, 0.15) * (1 - seg(s, 7.95, 8.3)) };
+    } },
+];
+
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { t: 0, speed: 1, paused: false };
+  }
+  componentDidMount() {
+    this.last = performance.now();
+    const loop = now => {
+      const dt = Math.min(0.05, (now - this.last) / 1000);
+      this.last = now;
+      const st = this.state || {};
+      if (!st.paused) this.setState({ t: (st.t || 0) + dt * (st.speed || 1) });
+      this.raf = requestAnimationFrame(loop);
+    };
+    this.raf = requestAnimationFrame(loop);
+  }
+  componentWillUnmount() { cancelAnimationFrame(this.raf); }
+
+  build(d, t, color, failColor) {
+    const s = d.L ? t % d.L : t;
+    const b = d.board ? d.board(s) : { x: 0, y: 0, r: 0 };
+    const cells = CELLS.map(c => {
+      const lit = d.pattern === 'full' ? true : c.heart;
+      const v = Object.assign({ dx: 0, dy: 0, rot: 0, sx: 1, sy: 1, op: 1, glow: 0, white: false }, d.cell ? d.cell(c, s, lit) : {});
+      if (d.fadeIn) v.op *= seg(s, 0, 0.15);
+      if (d.L) v.op *= 1 - seg(s, d.L - 0.45, d.L - 0.1);
+      const on = v.on === undefined ? lit : v.on;
+      const base = on ? (d.fail && s > 0.35 ? failColor : color) : '#232a38';
+      const bg = v.white ? '#ffffff' : base;
+      const glow = v.glow > 0.01 ? 'box-shadow: 0 0 ' + Math.round(v.glow * 10) + 'px ' + (v.white ? '#ffffff' : base) + ';' : 'box-shadow: none;';
+      return { css: 'left: ' + c.bx + 'px; top: ' + c.by + 'px; background: ' + bg + '; opacity: ' + clamp(v.op, 0, 1).toFixed(3) +
+        '; transform: translate(' + v.dx.toFixed(1) + 'px, ' + v.dy.toFixed(1) + 'px) rotate(' + v.rot.toFixed(1) + 'deg) scale(' +
+        v.sx.toFixed(3) + ', ' + v.sy.toFixed(3) + '); ' + glow };
+    });
+    return { title: d.title, desc: d.desc, cells,
+      boardCss: 'transform: translate(' + b.x.toFixed(1) + 'px, ' + b.y.toFixed(1) + 'px) rotate(' + b.r.toFixed(1) + 'deg);',
+      pct: d.L ? (s / d.L * 100).toFixed(1) : '0' };
+  }
+
+  buildTank(d, t, color) {
+    const out = this.build(d, t, color, color);
+    const s = t % d.L, sh = d.ship(s), tk = d.tank(s);
+    const x = 76 + sh.col * PX;
+    out.shipCss = 'left: ' + x.toFixed(1) + 'px;';
+    out.barrelCss = 'left: ' + (x + 6).toFixed(1) + 'px;';
+    if (sh.beam) {
+      const top = 40 + sh.beam[0] * PY + 17;
+      out.beamCss = 'left: ' + (x + 7).toFixed(1) + 'px; top: ' + top + 'px; height: ' + (219 - top) + 'px; opacity: 1;';
+    } else out.beamCss = 'left: 0; top: 0; height: 0; opacity: 0;';
+    const rows = Math.round(clamp(tk.level, 0, 7) * 7); // liquid depth, in css px at true scale
+    const score = Math.round(tk.score), was = Math.round(d.tank(Math.max(0, s - 0.08)).score);
+    out.score = String(clamp(score, 0, 9999)).padStart(4, '0');
+    out.scoreCss = 'color: ' + (score > was ? '#ffffff' : score < was ? TEAL : DRY) + ';';
+    const view = (Z, above) => {
+      const px = n => (n * Z).toFixed(1) + 'px';
+      const dry = [], wet = [], waves = [], drops = [];
+      tk.cells.forEach(c => {
+        const m = c.melt || 0;
+        const size = 'left: ' + px((c.c + 1) * 8) + '; width: ' + px(8) + '; height: ' + px(7) + '; ';
+        dry.push({ css: size + 'top: ' + px((c.r + 1) * 7 + eIn(m) * 40) + '; background: ' + (c.flash ? '#ffffff' : m > 0 ? TEAL : DRY) + ';' });
+        wet.push({ css: size + 'bottom: ' + px((5 - c.r) * 7) + '; background: ' + (c.flash ? '#bff5ee' : SHADOW) + '; opacity: ' + (1 - m).toFixed(2) + ';' });
+      });
+      for (let i = 0; i < 7; i++) {
+        const up = rows > 0 && rows < 49 && Math.sin(s * 5 + i * 1.7) > 0.2;
+        waves.push({ css: 'left: ' + px(i * 8) + '; bottom: ' + px(rows) + '; width: ' + px(8) + '; height: ' + px(1) + '; opacity: ' + (up ? 1 : 0) + ';' });
+      }
+      if (tk.pour) for (let p = 0; p < 16; p++) {
+        const u = (s * 260 + rnd(p + 200) * 240) % 240, y = -186 + u, born = s - u / 260;
+        const vis = born > tk.pour[0] && born < tk.pour[1] && y < 49 - rows - 4;
+        drops.push({ css: 'left: ' + px(Math.floor(rnd(p + 300) * 14) * 4) + '; top: ' + px(above + y) + '; width: ' + px(4) + '; height: ' + px(4) + '; opacity: ' + (vis ? 1 : 0) + ';' });
+      }
+      return { col: 'width: ' + px(56) + '; height: ' + px(above + 49) + '; opacity: ' + tk.op.toFixed(2) + ';',
+        tank: 'top: ' + px(above) + '; width: ' + px(56) + '; height: ' + px(49) + ';',
+        dryBox: 'height: ' + px(49 - rows) + ';', wetBox: 'height: ' + px(rows) + ';', dry, wet, waves, drops };
+    };
+    const a = view(1, 186), z = view(3, 85 / 3);
+    return Object.assign(out, { tCol: a.col, tTank: a.tank, tDryBox: a.dryBox, tWetBox: a.wetBox, tDry: a.dry, tWet: a.wet, tWaves: a.waves, tDrops: a.drops,
+      zCol: z.col, zTank: z.tank, zDryBox: z.dryBox, zWetBox: z.wetBox, zDry: z.dry, zWet: z.wet, zWaves: z.waves, zDrops: z.drops });
+  }
+
+  renderVals() {
+    const st = this.state || { t: 0, speed: 1, paused: false };
+    const t = st.t || 0;
+    const color = this.props.boardColor ?? '#f0a83c';
+    const failColor = this.props.failColor ?? '#e5484d';
+    const map = list => list.map(d => this.build(d, t, color, failColor));
+    const speeds = [0.25, 0.5, 1].map(v => ({
+      label: v + '×', pressed: st.speed === v ? 'true' : 'false',
+      css: st.speed === v ? 'background: #ece9e1; color: #0a0c11; font-weight: 600;' : 'background: transparent; color: #ece9e1;',
+      pick: () => this.setState({ speed: v }),
+    }));
+    return {
+      entrance: map(ENTRANCE), success: map(SUCCESS), fail: map(FAIL), motion: map(MOTION),
+      tank: TANK.map(d => this.buildTank(d, t, color)),
+      speeds, imageCells: IMAGE_CELLS,
+      pauseLabel: st.paused ? 'Play' : 'Pause',
+      togglePause: () => this.setState({ paused: !(this.state || {}).paused }),
+      restart: () => this.setState({ t: 0 }),
+    };
+  }
+}
+</script>
+</body>
+</html>

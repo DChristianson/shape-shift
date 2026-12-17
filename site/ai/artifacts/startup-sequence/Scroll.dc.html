@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Scroll directions</title>
+<script src="../dc-runtime.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&amp;family=IBM+Plex+Mono:wght@400;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="width: 1448px; height: 660px; box-sizing: border-box; padding: 48px; background: #101010; color: #e8e8e8; font-family: 'IBM Plex Mono', monospace; display: flex; flex-direction: column; gap: 28px">
+  <div>
+    <div style="font-size: 13px; letter-spacing: 0.12em; color: #86e2bc; text-transform: uppercase">Title loop · 5 scroll directions, live</div>
+    <h1 style="margin: 6px 0 0; font-family: 'Space Grotesk', sans-serif; font-size: 36px; font-weight: 700">How the field moves under SHAPE / SHIFT</h1>
+  </div>
+  <div style="display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 24px">
+    <div style="display: flex; flex-direction: column; gap: 10px">
+      <dc-import name="Screen" start="407" mode="left" box-w="250" box-h="180" hint-size="250px,180px"></dc-import>
+      <div style="display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 2px 8px"><span style="font-family: 'Space Grotesk', sans-serif; font-size: 17px; font-weight: 700">← All left</span><span style="font-size: 12px; color: #86e2bc">cost: low</span></div>
+      <p style="margin: 0; font-size: 12px; line-height: 1.5; color: #b0b0b0">Every row steps one playfield pixel left every 6 frames. One offset into the generated scroll tables for all rows.</p>
+    </div>
+    <div style="display: flex; flex-direction: column; gap: 10px">
+      <dc-import name="Screen" start="407" mode="alternate" box-w="250" box-h="180" hint-size="250px,180px"></dc-import>
+      <div style="display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 2px 8px"><span style="font-family: 'Space Grotesk', sans-serif; font-size: 17px; font-weight: 700">⇄ Alternate rows</span><span style="font-size: 12px; color: #86e2bc">cost: low · pick</span></div>
+      <p style="margin: 0; font-size: 12px; line-height: 1.5; color: #b0b0b0">Even rows left, odd rows right. Same tables, an offset per row. The field visibly shears, which reads as a shift, and the rows stay put vertically, so the words stay on their rows.</p>
+    </div>
+    <div style="display: flex; flex-direction: column; gap: 10px">
+      <dc-import name="Screen" start="407" mode="up" box-w="250" box-h="180" hint-size="250px,180px"></dc-import>
+      <div style="display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 2px 8px"><span style="font-family: 'Space Grotesk', sans-serif; font-size: 17px; font-weight: 700">↑ All up</span><span style="font-size: 12px; color: #f2d264">cost: medium</span></div>
+      <p style="margin: 0; font-size: 12px; line-height: 1.5; color: #b0b0b0">A line every 2 frames. Scrolling itself is just a start offset, but the 6-line gaps between rows drift past the words, so moving the sprites for SHIFT has to happen on a line with playfield: expect a seam.</p>
+    </div>
+    <div style="display: flex; flex-direction: column; gap: 10px">
+      <dc-import name="Screen" start="407" mode="diagonal" box-w="250" box-h="180" hint-size="250px,180px"></dc-import>
+      <div style="display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 2px 8px"><span style="font-family: 'Space Grotesk', sans-serif; font-size: 17px; font-weight: 700">↖ Diagonal</span><span style="font-size: 12px; color: #fc7c7c">cost: high</span></div>
+      <p style="margin: 0; font-size: 12px; line-height: 1.5; color: #b0b0b0">Left and up together. The most motion, with both costs: the tables and the seam.</p>
+    </div>
+    <div style="display: flex; flex-direction: column; gap: 10px">
+      <dc-import name="Screen" start="407" mode="circle" box-w="250" box-h="180" hint-size="250px,180px"></dc-import>
+      <div style="display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 2px 8px"><span style="font-family: 'Space Grotesk', sans-serif; font-size: 17px; font-weight: 700">◯ Circle</span><span style="font-size: 12px; color: #f2d264">cost: medium</span></div>
+      <p style="margin: 0; font-size: 12px; line-height: 1.5; color: #b0b0b0">The whole field drifts slowly round a circle, once every 10 s: 4 playfield pixels across, 26 lines up and down. Horizontally it moves in 4 px steps, vertically line by line. The tables only need 9 offsets, but the gaps wobble past the words, so it shares the vertical seam.</p>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1448,"height":660}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

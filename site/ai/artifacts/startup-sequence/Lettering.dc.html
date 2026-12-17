@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Lettering and kernel budget</title>
+<script src="../dc-runtime.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&amp;family=IBM+Plex+Mono:wght@400;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="width: 1448px; height: 1080px; box-sizing: border-box; padding: 48px; background: #101010; color: #e8e8e8; font-family: 'IBM Plex Mono', monospace; display: flex; flex-direction: column; gap: 32px">
+  <div>
+    <div style="font-size: 13px; letter-spacing: 0.12em; color: #86e2bc; text-transform: uppercase">Lettering · quad-width players + missiles</div>
+    <h1 style="margin: 6px 0 0; font-family: 'Space Grotesk', sans-serif; font-size: 36px; font-weight: 700">SHAPE / SHIFT on four objects</h1>
+  </div>
+  <div style="display: flex; gap: 56px">
+    <div style="width: 600px; flex-shrink: 0; display: flex; flex-direction: column; gap: 36px">
+      <p style="margin: 0; font-size: 13px; line-height: 1.6; color: #b0b0b0">A quad-width player pixel is 4 colour clocks, the same as a playfield pixel, so the title's band font carries over 1:1. P0 and P1 side by side give 16 columns; the missiles, 4 clocks wide, add the last one or two. Bands are 5, 3, 6, 6, 5, 5 lines: 30, exactly one field row.</p>
+      <div style="display: flex; flex-direction: column; gap: 10px">
+        <div style="font-family: 'Space Grotesk', sans-serif; font-size: 20px; font-weight: 700">SHAPE <span style="font-family: 'IBM Plex Mono', monospace; font-size: 12px; font-weight: 400; color: #8a8a8a">18 columns · lines 45–74 · x = 16</span></div>
+        <div style="display: grid; grid-template-columns: repeat(18, 28px); grid-template-rows: 25px 15px 30px 30px 25px 25px; gap: 2px">
+          <sc-for list="{{shape}}" as="c" hint-placeholder-count="108">
+            <div style="background: {{c.bg}}"></div>
+          </sc-for>
+        </div>
+        <div style="display: flex; gap: 2px; font-size: 11px; color: #0c0c0c; font-weight: 600">
+          <div style="width: 238px; height: 22px; background: #86e2bc; display: flex; align-items: center; justify-content: center">P0 · quad</div>
+          <div style="width: 238px; height: 22px; background: #c87c4a; display: flex; align-items: center; justify-content: center">P1 · quad</div>
+          <div style="width: 28px; height: 22px; background: #f2d264; display: flex; align-items: center; justify-content: center">M0</div>
+          <div style="width: 28px; height: 22px; background: #7ca4fc; display: flex; align-items: center; justify-content: center">M1</div>
+        </div>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 10px">
+        <div style="font-family: 'Space Grotesk', sans-serif; font-size: 20px; font-weight: 700">SHIFT <span style="font-family: 'IBM Plex Mono', monospace; font-size: 12px; font-weight: 400; color: #8a8a8a">17 columns · lines 81–110 · x = 76</span></div>
+        <div style="display: grid; grid-template-columns: repeat(18, 28px); grid-template-rows: 25px 15px 30px 30px 25px 25px; gap: 2px">
+          <sc-for list="{{shift}}" as="c" hint-placeholder-count="108">
+            <div style="background: {{c.bg}}"></div>
+          </sc-for>
+        </div>
+        <div style="display: flex; gap: 2px; font-size: 11px; color: #0c0c0c; font-weight: 600">
+          <div style="width: 238px; height: 22px; background: #86e2bc; display: flex; align-items: center; justify-content: center">P0 · quad</div>
+          <div style="width: 238px; height: 22px; background: #c87c4a; display: flex; align-items: center; justify-content: center">P1 · quad</div>
+          <div style="width: 28px; height: 22px; background: #f2d264; display: flex; align-items: center; justify-content: center">M0</div>
+        </div>
+      </div>
+      <p style="margin: 0; font-size: 12px; line-height: 1.5; color: #8a8a8a">Missiles are coloured apart here to show which object draws what. On the console M0 draws in P0's colour and M1 in P1's, so the colour roll covers them too. New glyphs: S, A, P, I in the FHORMENTER band style.</p>
+    </div>
+    <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 22px">
+      <h2 style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-size: 22px; font-weight: 700">Kernel budget</h2>
+      <div style="display: flex; flex-direction: column; gap: 6px">
+        <div style="font-size: 13px; font-weight: 600; color: #86e2bc">A word line, 76 cycles</div>
+        <p style="margin: 0; font-size: 13px; line-height: 1.6; color: #c8c8c8">Asymmetric playfield, 6 stores from the row's table: ~48. WSYNC and loop: ~8. About 20 left over. The letters only change at band edges, so GRP0, GRP1, ENAM0, ENAM1 (immediate values) go on a band's first line and the two colours on the line before it.</p>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 6px">
+        <div style="font-size: 13px; font-weight: 600; color: #86e2bc">Words sit on field rows</div>
+        <p style="margin: 0; font-size: 13px; line-height: 1.6; color: #c8c8c8">SHAPE covers field row 2, SHIFT row 3. The 6 blank lines between them have no playfield to draw, so that's where the players and M0 move to SHIFT's x. This holds while the field scrolls sideways only.</p>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 6px">
+        <div style="font-size: 13px; font-weight: 600; color: #86e2bc">Sideways scroll: ROM tables</div>
+        <p style="margin: 0; font-size: 13px; line-height: 1.6; color: #c8c8c8">Each row is a 42-column ring of 7 shapes. Generated per row and offset: 5 rows × 42 offsets × 5 cell rows × 6 bytes ≈ 6.3 KB. Alternate rows use the same tables with an offset per row.</p>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 6px">
+        <div style="font-size: 13px; font-weight: 600; color: #86e2bc">A spinning shape: 30 bytes of RAM</div>
+        <p style="margin: 0; font-size: 13px; line-height: 1.6; color: #c8c8c8">Its row is composed in RAM in vblank (5 cell rows × 6 bytes) and read in place of the table. It turns a full circle in quarter steps, so it ends where it started and only one row is ever live.</p>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 6px">
+        <div style="font-size: 13px; font-weight: 600; color: #86e2bc">Carriers and sign</div>
+        <p style="margin: 0; font-size: 13px; line-height: 1.6; color: #c8c8c8">One 48 pixel kernel band: person (8 × 16), sign (32 × 16, 3 × 5 font), robot (8 × 16), 2 lines a row. All six copies share one colour a line, so the group is a gold-to-orange lockup. Walking in from the left: copies still off the left edge would wrap to the right, so their pointers go to a blank. Sliding needs a variable-delay entry to the kernel, or 3 pixel steps. The band has no time for playfield, so while the bottom row overlaps it the two flicker on alternate frames (about 30 frames), and the sign breaks into playfield debris.</p>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 6px">
+        <div style="font-size: 13px; font-weight: 600; color: #86e2bc">PRESS START</div>
+        <p style="margin: 0; font-size: 13px; line-height: 1.6; color: #c8c8c8">The title's 48 pixel kernel uses the whole line, so the field leaves it a black strip (lines 155–172).</p>
+      </div>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1448,"height":1080}}'>
+const GL = {
+  S: ['###', '...', '#..', '###', '..#', '###'],
+  H: ['#.#', '..#', '#.#', '###', '#.#', '#.#'],
+  A: ['###', '..#', '#.#', '###', '#.#', '#.#'],
+  P: ['###', '..#', '#.#', '###', '#..', '#..'],
+  E: ['##', '..', '#.', '##', '#.', '##'],
+  I: ['#', '.', '#', '#', '#', '#'],
+  F: ['###', '...', '#..', '##.', '#..', '#..'],
+  T: ['###', '...', '.#.', '.#.', '.#.', '.#.']
+};
+const ON = ['#86e2bc', '#c87c4a', '#f2d264', '#7ca4fc'];
+const OFF = ['#1b3129', '#33251b', '#333020', '#1f2638'];
+const cells = (word) => {
+  const rows = Array(6).fill('');
+  [...word].forEach((ch, i) => { for (let k = 0; k < 6; k++) rows[k] += (i ? '.' : '') + GL[ch][k]; });
+  const width = rows[0].length, out = [];
+  for (let k = 0; k < 6; k++) for (let c = 0; c < 18; c++) {
+    const obj = c < 8 ? 0 : c < 16 ? 1 : c === 16 ? 2 : 3;
+    if (c >= width) { out.push({ bg: 'transparent' }); continue; }
+    out.push({ bg: rows[k][c] === '#' ? ON[obj] : OFF[obj] });
+  }
+  return out;
+};
+const SHAPE = cells('SHAPE'), SHIFT = cells('SHIFT');
+class Component extends DCLogic {
+  renderVals() {
+    return { shape: SHAPE, shift: SHIFT };
+  }
+}
+</script>
+</body>
+</html>

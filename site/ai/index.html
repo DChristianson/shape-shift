@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>How Shape / Shift was made</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+<nav>
+  <a href="../">Play</a>
+  <a href="./" aria-current="page">How it was made</a>
+  <a href="sessions.html">Sessions</a>
+  <a href="tank.html">The power tank</a>
+</nav>
+
+<h1>How Shape / Shift was made</h1>
+<p>Shape / Shift is the first game where I made real use of AI tools. This section covers how that went: what I asked for, what worked, and where I had to steer.</p>
+
+<h2>2025: the proof of concept</h2>
+<div class="duo">
+<figure>
+  <img src="images/original-kernel.png" alt="The 2025 version: a 5 by 5 board of white blocks with one dark block, and the ship below">
+  <figcaption>The original kernel, 2025.</figcaption>
+</figure>
+<figure>
+  <img class="smooth" src="images/grid-visualizer.png" alt="A matplotlib plot of the 5 by 5 grid rotated 75 degrees, each cell labeled with its column">
+  <figcaption>The grid visualizer in <code>scripts/grid.py</code>, showing the board at 75° with each cell labeled by its column.</figcaption>
+</figure>
+</div>
+<p>I started the game in October 2025 after playing Kachi's Pond on the GameTank at PRGE. I really enjoyed the mechanics of the game and wanted to explore them further, and AI tools had gotten to the point where I felt they could meaningfully assist in the development process.
+  At the time AI coding tools weren't much help with 2600 kernels, but they were reasonably good at Python. I worked with Copilot on the Python that calculates sprite positions for each rotation of the board, and wrote the kernels myself. 
+  Every rotation of the board wound up having its own custom kernel to handle the drawing and interactions correctly.</p>
+<p>By the end of November 2025 I had the core of the game: the unrotated 5×5 board drawn with a 48-pixel kernel, rotation kernels using all five objects, shooting, matching, and success and fail states, with a small set of hand-coded shapes. Then it sat for a year.</p>
+
+<h2>2026: building the rest with Claude</h2>
+<p>By the time I came back to it in late November 2026, I had been using AI tools heavily in other projects, and I knew Claude Opus in particular could work with Atari 2600 kernels. I picked the game back up to finish it and add some visual flair. I didn't plan it all out up front. The idea was to iterate freely in my spare time.</p>
+<p>Over about three weeks almost everything else was built with Claude Code: the melt and drips, the power tank and rail, board transitions, movement patterns, the power economy, shifts and bosses, sound, the title sequence, and color.</p>
+<p>The way I worked settled into a pattern:</p>
+<ol>
+  <li><strong>Plan.</strong> Describe what I want and get a task list with RAM and ROM budgets before any code changes. The startup plan below is the result of one of these.</li>
+  <li><strong>Visualize.</strong> For anything visual, have Claude draw it first as an animated page at the 2600's resolution, and comment on that page until it looks right.</li>
+  <li><strong>Build.</strong> Turn the design into kernel code, one PR at a time. For one big stretch, four agents worked in parallel on screens, text, entrances and exits, with a coordinator keeping them out of each other's code and RAM.</li>
+  <li><strong>Check.</strong> Claude wrote a small headless 2600 emulator in Python to count scanlines, measure timing and render frames. I tested in Stella myself.</li>
+</ol>
+
+<h2>What I learned</h2>
+<ul>
+  <li>It is good at the bookkeeping that makes 2600 work slow: tracking cycle counts on every line, finding a spare RAM byte, generating tables, and checking a change against hundreds of board positions.</li>
+  <li>It needs a way to check its own work. The headless harness caught a lot of 263-line frames before I ever saw them. It also had its own bugs: its timer was off by a line for a while, so its counts were wrong until I measured in Stella and reported the real numbers.</li>
+  <li>Its emulator shares its assumptions. When I asked whether the harness was cycle-accurate, Claude said it wasn't, and that a misunderstanding of the TIA could pass both the kernel and the check. Stella stayed the final word.</li>
+  <li>The emulator was a bit of an experiment, and in hindsight we didn't need to write it. I had already done a lot of emulator work with Claude on another hobby project, but I kept the Shape / Shift sessions separate from all that shared context. That probably cost me time: with it, a good number of bugs would have been flagged sooner.</li>
+  <li>The design was still mine to steer. Several of the best decisions came from pushing back: drawing the pour as its own screen after the board leaves, refilling exactly what the next board needs, turning only near the center of the screen, and the final layout of the tank and rail.</li>
+  <li>It sometimes reads a request too narrowly or too broadly. It skipped the pour entirely once, committed my uncommitted experiments once, and made a branch I didn't ask for. Saying so plainly fixed it, and some of these became standing rules for later sessions.</li>
+</ul>
+
+<h2>Read more</h2>
+<div class="cards">
+  <div class="card"><h3><a href="sessions.html">Sessions</a></h3><p>A summary of each working session, from re-reading the 2025 kernel to the new title sequence.</p></div>
+  <div class="card"><h3><a href="tank.html">The power tank</a></h3><p>Connecting the tank to the power rail, and the back and forth to find the cycles.</p></div>
+</div>
+
+<h2>Artifacts</h2>
+<p>Pages Claude made along the way, for planning, design and review. They are copies of the originals, so they show the game's earlier name, Shape Shooter.</p>
+<div class="cards">
+  <div class="card"><h3><a href="artifacts/startup-plan/">Startup plan</a></h3><p>The build plan: tasks, ROM use per bank, a byte-by-byte RAM map with each variable's lifespan, and the decisions made.</p></div>
+  <div class="card"><h3><a href="artifacts/board-transitions/">Board transitions</a></h3><p>Animated sketches of how a board enters, leaves on a match or a fail, and moves during play.</p></div>
+  <div class="card"><h3><a href="artifacts/sounds/">Sounds</a></h3><p>Every sound effect, rendered from a model of the TIA sound chip, with what it is for and its size in the cartridge.</p></div>
+  <div class="card"><h3><a href="artifacts/startup-sequence/">Startup sequence</a></h3><p>The title sequence designed beat by beat at 2600 resolution, with scroll options and the lettering budget.</p></div>
+  <div class="card"><h3><a href="artifacts/tank-review/">Tank-low strobe review</a></h3><p>A reconstruction of one turn on the tank wall that made every frame a line too long.</p></div>
+</div>
+</main>
+</body>
+</html>

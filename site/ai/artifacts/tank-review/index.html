@@ -1,0 +1,317 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Tank-Low Strobe Review</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Condensed:wght@500;600&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap">
+<style>
+/* Layout: one reading column with a monospace margin rail for times; code and the scanline diagram break out wider. */
+:root {
+  --bg: #f3f5f4;
+  --surface: #ffffff;
+  --fg: #1b2423;
+  --muted: #5b6a68;
+  --rule: #d5dddb;
+  --accent: #1f7f79;      /* the tank's teal */
+  --accent-soft: #dcefed;
+  --warn: #a5561b;
+  --warn-soft: #f7e8dc;
+  --code-bg: #e9eeed;
+  --display: "IBM Plex Sans Condensed", "Arial Narrow", system-ui, sans-serif;
+  --body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #121817; --surface: #19211f; --fg: #e3eae8; --muted: #93a3a0; --rule: #2c3836;
+    --accent: #5cc3ba; --accent-soft: #173733; --warn: #e3a16b; --warn-soft: #3a2a1c; --code-bg: #1e2826;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #121817; --surface: #19211f; --fg: #e3eae8; --muted: #93a3a0; --rule: #2c3836;
+  --accent: #5cc3ba; --accent-soft: #173733; --warn: #e3a16b; --warn-soft: #3a2a1c; --code-bg: #1e2826;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--fg);
+  font: 16px/1.6 var(--body);
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.page { max-width: 760px; margin: 0 auto; padding-block: 48px 72px; display: flex; flex-direction: column; gap: 40px; }
+h1, h2, h3 { font-family: var(--display); text-wrap: balance; line-height: 1.15; margin: 0; }
+h1 { font-size: clamp(2rem, 5vw, 2.75rem); font-weight: 600; letter-spacing: -0.01em; }
+h2 { font-size: 1.6rem; font-weight: 600; }
+h3 { font-size: 1.2rem; font-weight: 600; }
+p, ul { margin: 0; max-width: 65ch; }
+ul { padding-left: 1.2em; display: flex; flex-direction: column; gap: 6px; }
+a { color: var(--accent); }
+code { font-family: var(--mono); font-size: 0.88em; background: var(--code-bg); padding: 1px 5px; border-radius: 3px; }
+.eyebrow { font: 500 0.75rem/1.4 var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+header { display: flex; flex-direction: column; gap: 14px; }
+.lede { font-size: 1.1rem; color: var(--muted); }
+.facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 1px; background: var(--rule); border: 1px solid var(--rule); border-radius: 6px; overflow: hidden; }
+.facts div { background: var(--surface); padding: 10px 14px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.facts dt { font: 500 0.7rem/1.3 var(--mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.facts dd { margin: 0; font: 500 0.92rem/1.4 var(--mono); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+section { display: flex; flex-direction: column; gap: 16px; }
+.step { display: grid; grid-template-columns: 76px minmax(0, 1fr); gap: 4px 20px; padding-top: 22px; border-top: 1px solid var(--rule); }
+.step .time { font: 500 0.85rem/1.5 var(--mono); color: var(--muted); font-variant-numeric: tabular-nums; padding-top: 3px; }
+.step .time b { display: block; font-size: 1.05rem; color: var(--fg); font-weight: 500; }
+.step .body { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.step-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 12px; }
+.chip { font: 500 0.72rem/1 var(--mono); padding: 5px 8px; border-radius: 99px; white-space: nowrap; }
+.chip.ok { background: var(--accent-soft); color: var(--accent); }
+.chip.bad { background: var(--warn-soft); color: var(--warn); }
+.chip.neutral { background: var(--code-bg); color: var(--muted); }
+pre { margin: 0; background: var(--code-bg); border-radius: 6px; padding: 14px 16px; overflow-x: auto; font: 0.82rem/1.55 var(--mono); }
+pre .c { color: var(--muted); }
+pre .k { color: var(--accent); font-weight: 500; }
+blockquote { margin: 0; padding: 4px 0 4px 16px; border-left: 3px solid var(--accent); color: var(--fg); font-style: italic; max-width: 65ch; }
+blockquote.bad { border-left-color: var(--warn); }
+blockquote cite { display: block; font: normal 500 0.75rem/1.5 var(--mono); color: var(--muted); margin-top: 4px; }
+.table-wrap { overflow-x: auto; border: 1px solid var(--rule); border-radius: 6px; background: var(--surface); }
+table { border-collapse: collapse; width: 100%; font-size: 0.9rem; font-variant-numeric: tabular-nums; }
+th, td { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--rule); vertical-align: top; }
+th { font: 500 0.72rem/1.3 var(--mono); letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted); }
+tr:last-child td { border-bottom: 0; }
+td.m { font-family: var(--mono); font-size: 0.85rem; white-space: nowrap; }
+figure { margin: 0; display: flex; flex-direction: column; gap: 10px; }
+.diagram { overflow-x: auto; background: var(--surface); border: 1px solid var(--rule); border-radius: 6px; padding: 12px 8px; }
+.diagram svg { display: block; min-width: 640px; width: 100%; height: auto; }
+figcaption { font-size: 0.88rem; color: var(--muted); max-width: 65ch; }
+figcaption b { color: var(--fg); font-weight: 600; }
+.shot { background: #000; border: 1px solid var(--rule); border-radius: 6px; overflow: hidden; }
+.shot img { display: block; width: 100%; height: auto; }
+.shot.pix img { image-rendering: pixelated; }
+.pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 20px; }
+.pair figure { min-width: 0; }
+.note { background: var(--surface); border: 1px solid var(--rule); border-radius: 6px; padding: 16px 18px; display: flex; flex-direction: column; gap: 10px; }
+.obs { display: grid; gap: 14px; }
+.obs div { display: flex; flex-direction: column; gap: 4px; }
+.obs h3 { font-size: 1.05rem; }
+footer { font-size: 0.85rem; color: var(--muted); border-top: 1px solid var(--rule); padding-top: 18px; display: flex; flex-direction: column; gap: 8px; }
+@media (max-width: 560px) {
+  .step { grid-template-columns: minmax(0, 1fr); }
+  .step .time b { display: inline; margin-right: 8px; }
+}
+</style>
+
+<main class="page">
+  <header>
+    <span class="eyebrow">Session review · shape-shooter · Atari 2600</span>
+    <h1>How the tank wall got placed: RESP0, RESP1 and RESM0 in the tank-low build</h1>
+    <p class="lede">One Claude Code turn moved the tank's top to line 183 and added a left wall drawn with missile 0. Its first way of placing the wall made every frame a line too long. This page reconstructs what it tried, from the session transcript and the exact files at each step.</p>
+    <dl class="facts">
+      <div><dt>Prompt</dt><dd>"yes build it, stacked on #38"</dd></div>
+      <div><dt>Started</dt><dd>2026-12-12 22:50 UTC</dd></div>
+      <div><dt>Branch</dt><dd>tank-low, from eaedb9b</dd></div>
+      <div><dt>Committed</dt><dd>3913f02 at 23:39 UTC</dd></div>
+    </dl>
+  </header>
+
+  <section>
+    <h2>What the record holds</h2>
+    <p>Every edit in the turn was a Python search-and-replace script run through Bash, and the transcript keeps each script whole. Replaying them in order on the starting commit gives the files at each step. The replayed end state is byte-identical to the session's own commit <code>3913f02</code> in all 8 files it changed, so the in-between versions are what was on disk, not approximations.</p>
+    <p>The reasoning is thinner. The session saved thinking as short progress notes (display mode <code>"updates"</code>): 18 of the turn's 45 thinking blocks have text, and two mention the strobes. No compaction happened during the turn, so it ran with its full context.</p>
+  </section>
+
+  <section>
+    <h2>The four steps</h2>
+
+    <article class="step">
+      <div class="time"><b>22:37</b>14:37 PST</div>
+      <div class="body">
+        <div class="step-head"><h3>1. The starting point</h3><span class="chip neutral">commit eaedb9b</span></div>
+        <p><code>draw_return</code> in bank 0 placed objects with back-to-back calls to <code>resp_obj</code>, the general positioning routine: a divide loop that ends in <code>sta RESP0,x</code>. Each call returns at cycle 69, so the next call's <code>WSYNC</code> ends the line. Every call costs a scanline.</p>
+<pre><span class="k">ldx</span> #1 / <span class="k">lda</span> #IMAGE_X  / <span class="k">jsr</span> resp_obj   <span class="c">; image (P1)</span>
+<span class="k">ldx</span> #0 / <span class="k">lda</span> player_x  / <span class="k">jsr</span> resp_obj   <span class="c">; ship (P0)</span>
+<span class="k">sta</span> WSYNC / <span class="k">sta</span> HMOVE                   <span class="c">; line 181</span></pre>
+      </div>
+    </article>
+
+    <article class="step">
+      <div class="time"><b>23:07</b>15:07 PST</div>
+      <div class="body">
+        <div class="step-head"><h3>2. A third resp_obj call for the wall</h3><span class="chip bad">263-line frames · top on 184</span></div>
+        <blockquote>Bank 0's tank top can stay at line 183 if the left wall is placed by one more <code>resp_obj</code> call, since the six empty lines above the tank pay for that extra line.<cite>thinking, 22:54:39</cite></blockquote>
+<pre><span class="k">ldx</span> #1 / <span class="k">lda</span> #IMAGE_X     / <span class="k">jsr</span> resp_obj   <span class="c">; image (P1)</span>
+<span class="k">ldx</span> #2 / <span class="k">lda</span> #TANK_WALL_X / <span class="k">jsr</span> resp_obj   <span class="c">; tank's left wall (M0), new</span>
+<span class="k">ldx</span> #0 / <span class="k">lda</span> player_x     / <span class="k">jsr</span> resp_obj   <span class="c">; ship (P0)</span>
+<span class="k">sta</span> WSYNC / <span class="k">sta</span> HMOVE / JMP_LBL tank_play  <span class="c">; far jump to bank 6</span></pre>
+        <p>Bank 0 had 39 bytes free, so the tank and track code moved out to a shared macro (<code>TANK_TAIL</code> / <code>TANK_TRACK</code>) reached by a 25-cycle far jump. The first build at 23:05 failed twice: <code>_pour.asm</code> still called the removed <code>CHROME_TRACK</code>, and bank 3's timed code "would move: the code above it is 250 bytes too long". The copies moved to banks 4 and 6, and it built at 23:07.</p>
+        <p>The session's line test ran at 23:08. It found 526 frames that were not 262 lines, and the tank's top on line 184 instead of 183.</p>
+        <blockquote class="bad">The extra positioning call pushed the wall's line count up by one, so 526 frames came out 263 lines long.<cite>thinking, 23:11:03</cite></blockquote>
+        <p>The assumption at 22:54 didn't hold: the extra call added a line to the frame instead of using one of the empty lines above the tank.</p>
+      </div>
+    </article>
+
+    <article class="step">
+      <div class="time"><b>23:11</b>15:11 PST</div>
+      <div class="body">
+        <div class="step-head"><h3>3. Direct strobes for the fixed objects</h3><span class="chip ok">262 lines · top on 183</span></div>
+        <blockquote>I'm moving the wall and image to direct RESM0/RESP1 writes on line 177 and adding a fine-position adjust, which frees two lines so the move lands at 183.<cite>thinking, 23:11:03</cite></blockquote>
+        <p>The wall and the image never move, so they don't need a computed position. A strobe at a fixed cycle puts each object at a fixed pixel, and HMOVE's fine motion corrects the rest. Only the ship, whose x varies, still goes through <code>resp_obj</code>.</p>
+<pre><span class="k">SLEEP</span> 19                <span class="c">;19 59</span>
+<span class="k">sta</span> RESM0               <span class="c">; 3 62  wall lands at pixel 122</span>
+<span class="k">sta</span> RESP1               <span class="c">; 3 65  image lands at pixel 132</span>
+<span class="k">lda</span> #TANK_WALL_HM       <span class="c">; 2 67  $e0</span>
+<span class="k">sta</span> HMM0                <span class="c">; 3 70  wall 2 right: 124</span>
+<span class="k">lda</span> #IMAGE_HM           <span class="c">; 2 72  $40</span>
+<span class="k">sta</span> HMP1                <span class="c">; 3 75  image 4 left: 128</span>
+<span class="k">ldx</span> #0 / <span class="k">lda</span> player_x / <span class="k">jsr</span> resp_obj   <span class="c">; the ship</span>
+REPEAT TANK_PAD_LINES      <span class="c">; 2 lines of WSYNC, down to the HMOVE line</span>
+<span class="k">sta</span> WSYNC / <span class="k">sta</span> HMOVE   <span class="c">; line 183</span></pre>
+        <p>The shared <code>CHROME_TAIL</code> in <code>_chrome.asm</code> got the same change, with an <code>HMCLR</code> first and <code>SLEEP 23</code> instead of 19 to land on the same cycles. The 23:11 test reported no frames off 262 lines, with the tank's top on line 183.</p>
+      </div>
+    </article>
+
+    <figure>
+      <div class="diagram">
+        <svg viewBox="0 0 720 250" role="img" aria-label="Scanline diagram: RESM0 written at cycle 62 lands missile 0 at pixel 122, then HMM0 moves it 2 right to 124. RESP1 written at cycle 65 lands player 1 at pixel 132, then HMP1 moves it 4 left to 128.">
+          <style>
+            .ax { stroke: var(--muted); stroke-width: 1; fill: none; }
+            .tk { stroke: var(--rule); stroke-width: 1; fill: none; }
+            .lbl { fill: var(--muted); font: 10px var(--mono); }
+            .row { fill: var(--muted); font: 500 10px var(--mono); letter-spacing: .05em; }
+            .name { fill: var(--fg); font: 500 11px var(--mono); }
+            .m0 { fill: var(--warn); }
+            .p1 { fill: var(--accent); }
+            .ghost { fill: none; stroke-width: 1.5; stroke-dasharray: 3 2; }
+            .arr { stroke-width: 1.5; fill: none; }
+            .arr.w { stroke: var(--warn); }
+            .arr.a { stroke: var(--accent); }
+            .hw { fill: var(--warn); }
+            .ha { fill: var(--accent); }
+          </style>
+          <!-- x = 40 + (pixel - 96) * 10 ; pixel = 3 * cycle - 68 -->
+          <text class="row" x="0" y="16">CPU CYCLE</text>
+          <g>
+            <line class="ax" x1="40" y1="34" x2="680" y2="34"/>
+            <line class="tk" x1="50" y1="28" x2="50" y2="34"/><text class="lbl" x="50" y="24" text-anchor="middle">55</text>
+            <line class="tk" x1="140" y1="28" x2="140" y2="34"/><text class="lbl" x="140" y="24" text-anchor="middle">58</text>
+            <line class="tk" x1="230" y1="28" x2="230" y2="34"/><text class="lbl" x="230" y="24" text-anchor="middle">61</text>
+            <line class="ax" x1="260" y1="26" x2="260" y2="34"/><text class="name" x="260" y="22" text-anchor="middle" style="fill:var(--warn)">62</text>
+            <line class="ax" x1="350" y1="26" x2="350" y2="34"/><text class="name" x="350" y="22" text-anchor="middle" style="fill:var(--accent)">65</text>
+            <line class="tk" x1="410" y1="28" x2="410" y2="34"/><text class="lbl" x="410" y="24" text-anchor="middle">67</text>
+            <line class="tk" x1="500" y1="28" x2="500" y2="34"/><text class="lbl" x="500" y="24" text-anchor="middle">70</text>
+            <line class="tk" x1="590" y1="28" x2="590" y2="34"/><text class="lbl" x="590" y="24" text-anchor="middle">73</text>
+            <line class="tk" x1="680" y1="28" x2="680" y2="34"/><text class="lbl" x="680" y="24" text-anchor="middle">76</text>
+          </g>
+          <text class="lbl" x="262" y="50">sta RESM0 → beam at 118</text>
+          <text class="lbl" x="352" y="64">sta RESP1 → beam at 127</text>
+
+          <text class="row" x="0" y="104">STROBE</text>
+          <!-- landing: M0 at 122 (x=300, 4px wide), P1 at 132 (x=400, first 8 px of a quad-width player shown) -->
+          <path class="arr w" d="M260 36 L298 86"/><path class="hw" d="M300 90 L293 83 L299 81 Z"/>
+          <path class="arr a" d="M350 36 L398 86"/><path class="ha" d="M400 90 L393 83 L399 81 Z"/>
+          <text class="lbl" x="266" y="82" text-anchor="end">+4 (missile)</text>
+          <text class="lbl" x="388" y="82">+5 (player)</text>
+          <rect class="m0" x="300" y="92" width="40" height="18"/>
+          <rect class="p1" x="400" y="92" width="80" height="18"/>
+          <text class="name" x="320" y="124" text-anchor="middle">M0 at 122</text>
+          <text class="name" x="440" y="124" text-anchor="middle">P1 at 132</text>
+
+          <text class="row" x="0" y="174">AFTER HMOVE</text>
+          <rect class="ghost" x="300" y="160" width="40" height="18" style="stroke:var(--warn)"/>
+          <rect class="ghost" x="400" y="160" width="80" height="18" style="stroke:var(--accent)"/>
+          <path class="arr w" d="M302 152 L318 152"/><path class="hw" d="M324 152 L316 148 L316 156 Z"/>
+          <path class="arr a" d="M398 152 L366 152"/><path class="ha" d="M360 152 L368 148 L368 156 Z"/>
+          <text class="lbl" x="300" y="146" text-anchor="end">HMM0 $e0: 2 right</text>
+          <text class="lbl" x="400" y="146">HMP1 $40: 4 left</text>
+          <rect class="m0" x="320" y="160" width="40" height="18"/>
+          <rect class="p1" x="360" y="160" width="80" height="18" opacity=".9"/>
+          <text class="name" x="340" y="194" text-anchor="middle">124 = TANK_WALL_X</text>
+          <text class="name" x="400" y="208" text-anchor="start">128 = IMAGE_X</text>
+
+          <text class="row" x="0" y="236">PIXEL</text>
+          <line class="ax" x1="40" y1="222" x2="680" y2="222"/>
+          <g class="lbl" text-anchor="middle">
+            <line class="tk" x1="40" y1="222" x2="40" y2="228"/><text class="lbl" x="40" y="240" text-anchor="middle">96</text>
+            <line class="tk" x1="120" y1="222" x2="120" y2="228"/><text class="lbl" x="120" y="240" text-anchor="middle">104</text>
+            <line class="tk" x1="200" y1="222" x2="200" y2="228"/><text class="lbl" x="200" y="240" text-anchor="middle">112</text>
+            <line class="tk" x1="280" y1="222" x2="280" y2="228"/><text class="lbl" x="280" y="240" text-anchor="middle">120</text>
+            <line class="tk" x1="360" y1="222" x2="360" y2="228"/><text class="lbl" x="360" y="240" text-anchor="middle">128</text>
+            <line class="tk" x1="440" y1="222" x2="440" y2="228"/><text class="lbl" x="440" y="240" text-anchor="middle">136</text>
+            <line class="tk" x1="520" y1="222" x2="520" y2="228"/><text class="lbl" x="520" y="240" text-anchor="middle">144</text>
+            <line class="tk" x1="600" y1="222" x2="600" y2="228"/><text class="lbl" x="600" y="240" text-anchor="middle">152</text>
+            <line class="tk" x1="680" y1="222" x2="680" y2="228"/><text class="lbl" x="680" y="240" text-anchor="middle">160</text>
+          </g>
+        </svg>
+      </div>
+      <figcaption>Line 177, step 3. A strobe ending at cycle <i>c</i> puts the beam at pixel 3<i>c</i> − 68; a missile starts 4 pixels later, a player 5. The HM values then move each object at the HMOVE on line 183. Only the first 8 pixels of the quad-width image are drawn.</figcaption>
+    </figure>
+
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Object</th><th>Strobe cycle</th><th>Lands at</th><th>HM value</th><th>Moves</th><th>Ends at</th><th>Target</th></tr></thead>
+        <tbody>
+          <tr><td>M0, the wall</td><td class="m">62</td><td class="m">186 − 68 + 4 = 122</td><td class="m">$e0 (−2)</td><td>2 right</td><td class="m">124</td><td class="m">TANK_WALL_X = 124</td></tr>
+          <tr><td>P1, the image</td><td class="m">65</td><td class="m">195 − 68 + 5 = 132</td><td class="m">$40 (+4)</td><td>4 left</td><td class="m">128</td><td class="m">IMAGE_X = 128</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>The arithmetic checks out against the usual TIA rule. What isn't recorded is why it chose cycles 62 and 65 over other pairs, or how the two freed lines and the two pad lines add up to exactly line 183. The constants' comments are the only explanation the session wrote down.</p>
+
+    <article class="step">
+      <div class="time"><b>23:39</b>15:39 PST</div>
+      <div class="body">
+        <div class="step-head"><h3>4. Page crossings, a tie, a checker</h3><span class="chip ok">commit 3913f02</span></div>
+        <p>The strobe code doesn't change after step 3. What changed from 23:23 to 23:32:</p>
+        <ul>
+          <li><strong>Page crossings.</strong> A branch that crosses a page costs a cycle, and the tank's lines have none to spare. Across the three tank copies (17, 16 and 16 branches) some crossed. It found the smallest padding before each: <code>TANK_PLAY_PAD = 30</code>, <code>TANK_CHROME_PAD = 111</code>, <code>TANK_POUR_PAD = 0</code>. The pour first needed 87, then none once the chrome copy's padding shifted it.</li>
+          <li><strong>A checker.</strong> A dasm check can't see individual branches, so it wrote <code>scripts/harness/tank_pages.py</code>, which fails when any branch in the copies crosses a page.</li>
+          <li><strong>A tie.</strong> One track tie showed through the image at pixels 132–135 when the bottom row was dry. <code>PF2</code> on the ties line went from <code>$02</code> to <code>0</code>.</li>
+          <li><strong>Tests.</strong> Random play on NTSC and PAL60 had no frames off 262 lines. The pour's vblank went from 32 to 27. <code>sweep.py</code> now waits for play to start, which comes later than before.</li>
+        </ul>
+      </div>
+    </article>
+  </section>
+
+  <section>
+    <h2>Request, plan, result</h2>
+    <p>This turn built items 3 and 4 of a seven-item request made at 22:01. Items 0, 1, 2, 5 and 6 had already shipped as #38.</p>
+    <blockquote>3. if possible, before we reach the rail perform an asymmetric playfield value + color transition to have two colors of the tank "walls" to blend into the rail even better<br><br>4. move the player up one scanline, and make it so the lowest fluid level we show is below the midpoint of the player. keep the top of the tank as defined by colubk at the same height as now, but keep the total height of the fluid level the same. This does mean we have tank fluid drawing overlapping with the rail, so let's make sure to plan carefully.<cite>request, 22:01:07</cite></blockquote>
+    <p>Item 3 asked for an asymmetric playfield write and a colour change. The plan swapped that method for missile 0 as the left wall, to avoid a second background write in the line that would tint the first 5 pixels inside the tank on dry lines. The plan named the swap, and the reply "yes build it" approved it. That choice is why the session needed RESM0 at all.</p>
+
+    <figure>
+      <div class="shot"><img src="images/approved-mock-2242.png" alt="Two frames side by side: on the left the game before the change, on the right the proposed tank with an empty grey top, a lighter left wall, light grey dry shape bars and teal fluid running down past the ship's middle onto the rail."></div>
+      <figcaption><b>The approved mock, 22:42.</b> Left: the frame before. Right: the proposal, built from a real frame with 6 lines of water left and edited by hand. The session called it approximate.</figcaption>
+    </figure>
+
+    <div class="pair">
+      <figure>
+        <div class="shot pix"><img src="images/session-render-2329.png" alt="The session's own render of the play screen after the build: the board's grid of blocks, the ship on the track, and the tank at the lower right with a teal frame and two grey bars."></div>
+        <figcaption><b>The session's render, 23:29.</b> From its own emulator harness, one of the frames it checked before reporting "All screen types render as planned."</figcaption>
+      </figure>
+      <figure>
+        <div class="shot"><img src="images/result-screenshot.png" alt="Screenshot of the built game: the board's 5 by 5 grid of white blocks, the ship on the track at the bottom, and the tank at the lower right with a grey left wall, a teal frame and two dark grey bars."></div>
+        <figcaption><b>The result, as the requester saw it.</b> Their assessment: not what they asked for, ideally.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section>
+    <h2>Observations</h2>
+    <div class="obs">
+      <div><h3>Testing caught the one failed idea, not planning</h3><p>Step 2's premise was stated with confidence and was wrong. The session's own line test found it within a minute of the first good build, and the fix followed three minutes later.</p></div>
+      <div><h3>The strobe fix is the standard technique for fixed objects</h3><p>Its arithmetic is right. The session used it only after the general routine cost a line.</p></div>
+      <div><h3>Space shaped the design more than the strobes did</h3><p>Most of the turn's change, about 1,080 diff lines from step 1 to step 2, is moving the tank code out of bank 0 (39 bytes free) and then out of bank 3 (250 bytes over).</p></div>
+      <div><h3>It guarded against its own failure modes</h3><p>Build-time page checks and <code>tank_pages.py</code> make a later edit fail loudly instead of silently costing a cycle.</p></div>
+      <div><h3>The reasoning record is thin</h3><p>With thinking saved only as progress notes, any alternatives it weighed aren't visible: other strobe cycles, or keeping the wall on <code>resp_obj</code> and moving the tank down a line.</p></div>
+    </div>
+  </section>
+
+  <section class="note">
+    <h3>How this was put together</h3>
+    <p>Source: the Claude Code session transcript. The files at each step were rebuilt by running the session's 12 recorded edit scripts against commit <code>eaedb9b</code>, and the end state was checked byte for byte against <code>3913f02</code>.</p>
+  </section>
+
+  <footer>
+    <span>Times are UTC unless marked PST (UTC−8).</span>
+  </footer>
+</main>
+
+</body></html>

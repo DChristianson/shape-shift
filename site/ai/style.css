@@ -1,0 +1,45 @@
+:root { color-scheme: dark; }
+body {
+  margin: 0;
+  background: #111;
+  color: #ddd;
+  font: 16px/1.6 system-ui, sans-serif;
+}
+main { max-width: 760px; margin: 0 auto; padding: 1.5rem 1rem 4rem; }
+nav { display: flex; gap: 1rem; flex-wrap: wrap; font-size: 0.95rem; margin-bottom: 1.5rem; }
+nav a[aria-current="page"] { color: #fff; text-decoration: none; font-weight: 600; }
+h1 { margin: 0 0 0.5rem; font-size: 1.7rem; line-height: 1.25; color: #fff; }
+h2 { margin: 2.5rem 0 0.5rem; font-size: 1.3rem; color: #fff; }
+h3 { margin: 1.75rem 0 0.25rem; font-size: 1.05rem; color: #fff; }
+p, ul, ol, table { margin: 0.6rem 0; }
+li { margin: 0.25rem 0; }
+a { color: #6cd; }
+code { font: 0.9em ui-monospace, monospace; background: #1c1c1c; padding: 0.05em 0.3em; border-radius: 3px; }
+.meta { color: #999; font-size: 0.9rem; margin: 0; }
+blockquote {
+  margin: 0.6rem 0;
+  padding: 0.1rem 0 0.1rem 0.9rem;
+  border-left: 3px solid #3a5a60;
+  color: #bbb;
+  font-style: italic;
+}
+table { border-collapse: collapse; width: 100%; font-size: 0.95rem; }
+th, td { text-align: left; padding: 0.3rem 0.8rem 0.3rem 0; border-bottom: 1px solid #2a2a2a; vertical-align: top; }
+th { color: #fff; font-weight: 600; }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 0.8rem; margin: 0.8rem 0; }
+.card { background: #1a1a1a; border: 1px solid #2c2c2c; border-radius: 6px; padding: 0.8rem 0.9rem; }
+.card h3 { margin: 0 0 0.3rem; }
+.card p { margin: 0; font-size: 0.92rem; color: #bbb; }
+.session { border-top: 1px solid #2a2a2a; padding-top: 0.4rem; }
+figure { margin: 1rem 0; }
+figure img { max-width: 100%; image-rendering: pixelated; border: 1px solid #2c2c2c; }
+figcaption { color: #999; font-size: 0.9rem; }
+.pair { display: grid; grid-template-columns: 2fr 1fr; gap: 0.8rem; align-items: start; }
+.pair figure { margin: 1rem 0; }
+.pair img { width: 100%; }
+@media (max-width: 560px) { .pair { grid-template-columns: 1fr; } }
+.duo { display: flex; flex-wrap: wrap; gap: 0.8rem; align-items: flex-start; margin: 1rem 0; }
+.duo figure { margin: 0; flex: 0 1 auto; max-width: 100%; }
+.duo img { display: block; height: 240px; width: auto; max-width: 100%; object-fit: contain; }
+.duo figcaption { max-width: 320px; }
+img.smooth { image-rendering: auto; }

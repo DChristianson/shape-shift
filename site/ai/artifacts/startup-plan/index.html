@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shape Shooter startup plan</title>
+<meta name="claude:search" content="Build plan and status for the Shape Shooter Atari 2600 game on a 32K F4 cartridge: which tasks are built and which remain, ROM use per bank, a byte-by-byte zero page RAM map with each variable's lifespan and the code that writes and reads it, the RAM overlays, the shift table and the decisions made. A technical status document with tables, bars and a coloured memory grid.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@600;700&display=swap" rel="stylesheet">
+<style>
+/* layout: one reading column of sections; wide tables and the 16-column memory grid scroll in their own boxes */
+:root{
+  --bg:#f4f5f3; --panel:#ffffff; --ink:#1b2126; --muted:#5a666e; --line:#d5dad8; --accent:#0d7a70;
+  --c-session:#b9cdea; --c-game:#a6dccf; --c-frame:#f2d08a; --c-scratch:#dcc2ea; --c-code:#c3c8cc; --c-stack:#f0b3a8; --c-free:#ffffff; --c-new:#b7e58c;
+  --on-chip:#1b2126; --bar:#0d7a70; --bar2:#c3c8cc;
+  --display:'IBM Plex Sans Condensed','Arial Narrow',Arial,sans-serif;
+  --body:'IBM Plex Sans',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --mono:'IBM Plex Mono',ui-monospace,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark;
+    --bg:#12171a; --panel:#1a2125; --ink:#e6ebea; --muted:#9aa8ae; --line:#303b41; --accent:#4fd0c0;
+    --c-session:#4d6f9e; --c-game:#2f8576; --c-frame:#a3812e; --c-scratch:#7d5a96; --c-code:#566068; --c-stack:#a3564a; --c-free:#1a2125; --c-new:#5f9a2e;
+    --on-chip:#ffffff; --bar:#4fd0c0; --bar2:#566068;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#12171a; --panel:#1a2125; --ink:#e6ebea; --muted:#9aa8ae; --line:#303b41; --accent:#4fd0c0;
+  --c-session:#4d6f9e; --c-game:#2f8576; --c-frame:#a3812e; --c-scratch:#7d5a96; --c-code:#566068; --c-stack:#a3564a; --c-free:#1a2125; --c-new:#5f9a2e;
+  --on-chip:#ffffff; --bar:#4fd0c0; --bar2:#566068;
+}
+*{box-sizing:border-box;min-width:0}
+html{-webkit-text-size-adjust:100%;scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--body);font-size:16px;line-height:1.55;overflow-x:clip}
+main{max-width:1080px;margin:0 auto;padding:40px 20px 72px;display:flex;flex-direction:column;gap:48px}
+header{display:flex;flex-direction:column;gap:12px}
+.status-line{font-size:14px;color:var(--muted)}
+h1{font-family:var(--display);font-size:40px;line-height:1.1;margin:0;text-wrap:balance}
+h2{font-family:var(--display);font-size:26px;line-height:1.2;margin:0;text-wrap:balance}
+h3{font-family:var(--display);font-size:18px;margin:0}
+p{margin:0;max-width:68ch}
+section{display:flex;flex-direction:column;gap:16px}
+code,.mono{font-family:var(--mono);font-size:.9em}
+.lead{font-size:18px}
+.muted{color:var(--muted)}
+nav.scroll{display:flex;gap:6px;flex-wrap:nowrap;padding:4px 0}
+nav.scroll a{flex:none;font-size:14px;color:var(--accent);text-decoration:none;padding:6px 10px;border:1px solid var(--line);border-radius:4px;background:var(--panel)}
+@media(min-width:900px){nav.scroll{position:sticky;top:0;z-index:2;background:var(--bg)}}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+.fact{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:14px 16px;display:flex;flex-direction:column;gap:4px}
+.fact b{font-family:var(--mono);font-size:22px;font-weight:600;font-variant-numeric:tabular-nums}
+.fact span{font-size:14px;color:var(--muted)}
+.scroll{overflow-x:auto}
+.box{border:1px solid var(--line);border-radius:6px;background:var(--panel)}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;vertical-align:top;padding:8px 12px;border-bottom:1px solid var(--line)}
+th{font-weight:600;font-size:13px;color:var(--muted);white-space:nowrap;background:var(--panel)}
+tr:last-child td{border-bottom:0}
+td.num,th.num{text-align:right;font-family:var(--mono);font-variant-numeric:tabular-nums;white-space:nowrap}
+td.addr{font-family:var(--mono);white-space:nowrap;font-variant-numeric:tabular-nums}
+td.name{font-family:var(--mono);font-weight:500;white-space:nowrap}
+.chip{display:inline-block;padding:1px 8px;border-radius:3px;font-size:12px;font-weight:500;color:var(--on-chip);white-space:nowrap}
+.k-session{background:var(--c-session)}.k-game{background:var(--c-game)}.k-frame{background:var(--c-frame)}.k-scratch{background:var(--c-scratch)}
+.k-code{background:var(--c-code)}.k-stack{background:var(--c-stack)}.k-new{background:var(--c-new)}
+.k-free{background:var(--c-free);color:var(--ink);outline:1px dashed var(--muted);outline-offset:-1px}
+.done{background:var(--c-game)}.open{background:var(--c-frame)}.dropped{background:var(--c-code)}
+.legend{display:flex;flex-wrap:wrap;gap:8px 16px;font-size:13px}
+.legend div{display:flex;gap:8px;align-items:center}
+.map{display:grid;grid-template-columns:44px repeat(16,minmax(38px,1fr));gap:2px;min-width:700px;padding:12px;font-family:var(--mono);font-size:11px}
+.map .hd{color:var(--muted);text-align:center;padding:2px 0}
+.map .row{color:var(--muted);display:flex;align-items:center}
+.seg{height:34px;border-radius:3px;display:flex;align-items:center;padding:0 5px;color:var(--on-chip);overflow:hidden;white-space:nowrap;line-height:1.1}
+.bars{display:flex;flex-direction:column;gap:10px;padding:14px 16px}
+.bar{display:grid;grid-template-columns:minmax(0,15em) minmax(0,1fr) 7.5em;gap:12px;align-items:center;font-size:14px}
+.track{height:18px;border-radius:3px;background:var(--line);display:flex;overflow:hidden}
+.track i{display:block;height:100%}
+.track .u{background:var(--bar)}.track .p{background:var(--bar2)}
+.bar .v{font-family:var(--mono);font-size:13px;text-align:right;font-variant-numeric:tabular-nums}
+@media(max-width:600px){.bar{grid-template-columns:minmax(0,1fr) 6.5em}.bar .track{grid-column:1/-1;grid-row:2}}
+.filters{display:flex;flex-wrap:wrap;gap:6px}
+.filters button{font:inherit;font-size:14px;min-height:44px;padding:6px 14px;border-radius:4px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+.filters button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--bg);font-weight:600}
+.filters button:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.sub{font-size:12px;font-weight:500;color:var(--muted);white-space:nowrap}
+ol,ul{margin:0;padding-left:22px;max-width:70ch;display:flex;flex-direction:column;gap:6px}
+.note{border-left:3px solid var(--accent);padding:4px 0 4px 14px}
+pre{margin:0;padding:12px 14px;font-family:var(--mono);font-size:13px;line-height:1.45;overflow-x:auto}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 12px;padding-inline-start:calc(8em + 12px);text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--muted)}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<main>
+
+<header>
+<div class="status-line">Shape Shooter · Atari 2600 · status on 12 December 2026</div>
+<h1>The plan is built: all 31 tasks done or dropped</h1>
+<p class="lead">The cart boots through a load screen, static and the logo to play. A game is ten shifts of 8 shapes and a moving boss; the last two bosses are harder than the library and cycle through four movements each, and beating the last one ends the game on a win screen. Power is a tank that carries across the shift. Every transition has its sound. What remains is playtesting and tuning, not plan work.</p>
+<div class="facts">
+<div class="fact"><b>32K F4</b><span>8 banks, no Superchip</span></div>
+<div class="fact"><b>128 of 128</b><span>bytes of RAM in use: none spare</span></div>
+<div class="fact"><b>25,016 bytes</b><span>of ROM used (76%); 7,003 free at the banks' ends</span></div>
+<div class="fact"><b>5 timer units</b><span>the tightest overscan, on frames that load a shape after a fail</span></div>
+</div>
+</header>
+
+<nav class="scroll" aria-label="Sections">
+<a href="#tasks">Tasks</a><a href="#left">What is left</a><a href="#rom">ROM</a><a href="#ram">RAM map</a><a href="#overlays">Overlays</a><a href="#shifts">Shift table</a><a href="#power">Power</a><a href="#decided">Decisions</a><a href="#checks">Checks</a>
+</nav>
+
+<section id="tasks">
+<h2>Tasks: every one built or dropped</h2>
+<p>The original 31, with what became of each, and the work added along the way. Where: the pull requests that built them, all merged to <code>main</code>.</p>
+<div class="filters" id="filters" role="group" aria-label="Filter tasks"></div>
+<div class="box"><table class="stack" id="tasktable">
+<thead><tr><th class="num">#</th><th>Task</th><th>Subsystem</th><th>Status</th><th>Where</th></tr></thead>
+<tbody></tbody></table></div>
+</section>
+
+<section id="left">
+<h2>What is left: playtesting and tuning</h2>
+<p>Nothing on the plan is open. These came up along the way and are worth doing next:</p>
+<ul>
+<li><b>Playtest the difficulty.</b> More shots may not mean harder once the board moves; the shift table's movements and costs, and the final bosses, want tuning from play.</li>
+<li><b>Play the latest in Stella:</b> the new order and its sounds (#36), the final bosses' cycles and the win screen (#37).</li>
+<li><b>Watch the overscan.</b> Frames that load a shape after a fail have 5 timer units left; more per-frame logic or sound there needs care.</li>
+<li><b>Regenerating the library</b> with today's <code>shapes.py</code> would reorder the shapes within their tiers (its time estimates moved). <code>_shape_shots.asm</code> reads the committed tables, so nothing breaks, but a regeneration is a deliberate change.</li>
+<li><b>Silent on purpose so far:</b> the pour has only its drone on channel 1; channel 0 is free there.</li>
+</ul>
+</section>
+
+<section id="rom">
+<h2>ROM: three quarters used, room left in banks 4 to 7</h2>
+<p>Used bytes in each 4K bank, then padding inside it (alignment and the pinned timing sections), then what is free at its end. Bank 0 has only 39 bytes free at its end; its padding includes about 49 usable bytes before the pinned overscan section. Banks 4, 5 and 7 have the most room.</p>
+<div class="box bars" id="rombars"></div>
+<div class="box scroll"><table>
+<thead><tr><th>Bank</th><th>Holds</th><th class="num">Used</th><th class="num">Padding</th><th class="num">Free at end</th></tr></thead>
+<tbody id="romtable"></tbody>
+<tfoot><tr><td>All</td><td></td><td class="num">25,016</td><td class="num">749</td><td class="num">7,003</td></tr></tfoot>
+</table></div>
+</section>
+
+<section id="ram">
+<h2>RAM map: every byte used</h2>
+<p>All 128 bytes, <code>$80–$FF</code>. Colour is lifespan: how long a byte must keep its value. The four bytes the score held now drive the movement and the turn gate, and <code>anim_state</code> sits in what was stack headroom. The stack itself never goes deeper than 4 bytes; the harness checks that on every run.</p>
+<div class="legend" id="legend"></div>
+<div class="box scroll"><div class="map" id="map" role="img" aria-label="RAM map, listed in full in the table below"></div></div>
+<h3>Every location</h3>
+<div class="box"><table class="stack" id="ramtable">
+<thead><tr><th>Address</th><th>Name</th><th class="num">Bytes</th><th>Lifespan</th><th>What it holds</th><th>Written by</th><th>Read by</th></tr></thead>
+<tbody></tbody></table></div>
+</section>
+
+<section id="overlays">
+<h2>Overlays: who borrows what, and when</h2>
+<p>These names share addresses with the variables above. Each is safe because the owner is dead or rebuilt at that time.</p>
+<div class="box"><table class="stack">
+<thead><tr><th>Borrower</th><th>When</th><th>Addresses</th><th>Borrowed from</th><th>Why it is safe</th></tr></thead>
+<tbody>
+<tr><td class="name">title_mask, load_rows, load_noise_l/r, load_tmp</td><td>Load screen, static and title (bank 1)</td><td class="addr">$8C–$CE</td><td><code>target_row</code> through <code>board_pos</code></td><td>Play reloads all of it first: <code>load_shape</code>, <code>refill_grid</code>, <code>load_gfx</code> and the per-frame rebuild.</td></tr>
+<tr><td class="name">title_step … title_lane</td><td>Title screen</td><td class="addr">$DC–$F4</td><td>RAM kernel</td><td><code>draw_line_copy</code> rewrites the RAM kernel every play frame.</td></tr>
+<tr><td class="name">txt_ofs, txt_dig, txt_tmp, txt_k, txt_tread, txt_line_*</td><td>Instructions, boss, game over (bank 5)</td><td class="addr">$8C–$91, $A4–$A6, $C8–$CF</td><td>Per-frame play variables, <code>grid_copy</code>, <code>board_pos</code>, <code>hm_vars</code></td><td>No board is drawn; play rebuilds them. <code>target_shape</code> and the tank are left alone.</td></tr>
+<tr><td class="name">enter_ptr, enter_bot, enter_h / enter_end, enter_tread</td><td>Spin &amp; burst entrance (bank 3)</td><td class="addr">$A4–$A8</td><td><code>grid_copy</code></td><td>No rotation, match test or power rail runs during it.</td></tr>
+<tr><td class="name">pour_ptr, pour_head, pour_tail, pour_tread, pour_img, pour_filled, pour_gain</td><td>Pour and form (bank 4)</td><td class="addr">$8C–$93, $C8–$CC</td><td>Beam and board variables, <code>board_pos</code></td><td>The board is gone; play rebuilds them before it reads them.</td></tr>
+<tr><td class="name">pour_water, pour_crest, pour_wptr, pour_kernel_b</td><td>Pour, within a frame</td><td class="addr">$CD–$D1</td><td><code>hm_vars</code></td><td>Only the rotated kernels use <code>hm_vars</code>, and they don't run then.</td></tr>
+<tr><td class="name">image_grp1, image_dots</td><td>Play kernel, after the board's last line</td><td class="addr">$96–$97</td><td><code>stream_ptr</code></td><td>The board kernel is done with the stream by then.</td></tr>
+<tr><td class="name">power_pf</td><td>Play: late vblank until the track is drawn</td><td class="addr">$A4–$A8</td><td><code>grid_copy</code></td><td>Rotation and match testing finish earlier in vblank.</td></tr>
+<tr><td class="name">power_a, jx_player_input</td><td>Play vblank</td><td class="addr">$CD–$CE</td><td><code>hm_vars</code></td><td>Dead outside the rotated kernels.</td></tr>
+<tr><td class="name">audio_ptr</td><td>Overscan, every mode</td><td class="addr">$CF–$D0</td><td><code>hm_vars + 2</code></td><td>The kernels and vblank are done with <code>hm_vars</code> by then; the title's masks end at <code>hm_vars + 1</code>.</td></tr>
+<tr><td class="name">move_cycle</td><td>Play</td><td class="addr">$F9</td><td><code>anim_state</code></td><td>Only the exits use <code>anim_state</code>; entrances leave it alone, and <code>move_tick</code> clears it as a board enters.</td></tr>
+<tr><td class="name">tank_lines</td><td>From overscan to the next frame's kernel</td><td class="addr">$D8</td><td><code>move_tmp</code></td><td><code>move_tmp</code> is scratch inside <code>move_tick</code> only; <code>logic_tick</code> writes <code>tank_lines</code> after it.</td></tr>
+</tbody></table></div>
+</section>
+
+<section id="shifts">
+<h2>The shift table: one line a shift</h2>
+<p>In <code>shape-shooter.asm</code>. Each bank builds the columns it reads, so a shift is tuned on its line. Shapes come from the shift's tier (two shifts a tier, 8 shapes each); each boss up to shift 7 is one of the next tier's 4 spare shapes. Shapes are still for shifts 0 and 1 and then move as the boss two shifts before them did.</p>
+<div class="box"><pre>          shapes       boss         shot turn name
+SHIFT_ROW MOVE_NONE,   MOVE_BOB,    1,   1,   0    ; 0 FHLANGE
+SHIFT_ROW MOVE_NONE,   MOVE_SWAY,   1,   1,   1    ; 1 KOG
+SHIFT_ROW MOVE_BOB,    MOVE_EIGHT,  1,   1,   2    ; 2 FHERRULE
+SHIFT_ROW MOVE_SWAY,   MOVE_QSPIN,  1,   1,   3    ; 3 KLINKER
+SHIFT_ROW MOVE_EIGHT,  MOVE_FSPIN,  1,   1,   4    ; 4 BAFHLE
+SHIFT_ROW MOVE_QSPIN,  MOVE_PATROL, 1,   1,   5    ; 5 MANIFHOLD
+SHIFT_ROW MOVE_FSPIN,  MOVE_WANDER, 1,   1,   6    ; 6 KRUCIBLE
+SHIFT_ROW MOVE_PATROL, MOVE_QSPIN,  1,   1,   7    ; 7 FHLYWHEEL
+SHIFT_ROW MOVE_WANDER, MOVE_CYCLE_A, 1,  1,   8    ; 8 KATALYST
+SHIFT_ROW MOVE_QSPIN,  MOVE_CYCLE_B, 1,  1,   9    ; 9 FHURNACE
+
+MOVE_CYCLES
+  A: patrol, figure eight, quarter spins, sway  ; KATALYST
+  B: wander, full spin, bob, figure eight       ; FHURNACE</pre></div>
+<p>Shifts 8 and 9's bosses are the final bosses (shapes 100 and 101, <code>scripts/final_bosses.py</code>): 9 cells in pieces, spanning the board, 16 shots and 3 turns. Each runs its cycle a pattern at a time, changing every 4.3 s.</p>
+</section>
+
+<section id="power">
+<h2>Power: a tank in quarter lines</h2>
+<p><code>tank_dry</code> is a fixed-point count of dry quarter lines: the line in its high bits, the quarter in its low 2. It runs from 0 (full) to 144 (empty) in the 36-line target image.</p>
+<div class="box"><table class="stack">
+<thead><tr><th>Event</th><th>Effect on the tank</th></tr></thead>
+<tbody>
+<tr><td>Beam charging</td><td>A quarter of the shift's shot cost at charge frames 1, 15, 29 and 43 of 56: a full charge costs the shot cost in lines. Letting go halves the charge, so charging again pays again.</td></tr>
+<tr><td>Turn taken</td><td>The shift's turn cost in lines, with a white flash of the power rail. Only within 12 pixels and 3 lines of the board's place.</td></tr>
+<tr><td>Turn refused</td><td>A quarter line, with a red flash.</td></tr>
+<tr><td>Match</td><td>The old target dissolves, then the pour puts back the next board's blocks to shoot plus 4 turns, at the shift's costs, capped at full (up to 20 lines, for a final boss). A shift's first board gets a full tank: its title shows over the tank as it was left, then the pour fills it. A new game starts with 4 lines of water.</td></tr>
+<tr><td>Empty</td><td>Play goes on at exactly empty, so a charge already paid for still lands. The tank's bottom border turns grey only then.</td></tr>
+<tr><td>Dry</td><td>A cost the tank can't pay. After 5 frames for the match test, the board fails, then game over and the title.</td></tr>
+</tbody></table></div>
+</section>
+
+<section id="decided">
+<h2>Decisions made</h2>
+<ul>
+<li><b>Cart:</b> 32K F4, no Superchip.</li>
+<li><b>Score:</b> no visible score. The sidebar is slate; the tank is the only power store.</li>
+<li><b>Tank image:</b> the shape is positive above the waterline and negative below; the top border goes with the water.</li>
+<li><b>Tank size:</b> stays 36 lines. No header tank, and no taller tank: the lowest turning board line (175) sets its top.</li>
+<li><b>Order after a match:</b> the board leaves, the target dissolves, the next shift's title (at a shift's start), the pour fills the tank, the next target forms, the board enters (a boss: its announcement first). A new game: the title over a near-empty tank, the fill, the target, the board drops.</li>
+<li><b>Pour:</b> a stream with a 2-line wave where it lands. Its length (about 3.1 s) is fine.</li>
+<li><b>Shifts:</b> 10, of 8 shapes and a boss. Beating the last boss ends the game: ALL SHIFTS / FHORMED / WELL DONE, then the title.</li>
+<li><b>Final bosses:</b> 16 shots and 3 turns; in pieces but spanning the board (a target short of an edge could be formed a cell off and never match). Each cycles through four movements.</li>
+<li><b>Power units:</b> quarter lines. The beam pays as it charges; a refused turn costs a quarter line. The tank's bottom shows grey only when it is empty.</li>
+<li><b>Sound:</b> a stateless driver (no RAM): every effect is timed by a clock the game already keeps. Every transition, the dissolve, the form and the titles have their own sound; the drip, start and match echo. Sounds are defined in <code>scripts/sfx.py</code>.</li>
+<li><b>Bosses:</b> the first bobs, the second sways; every boss moves; the final two cycle.</li>
+<li><b>Turns:</b> the player turns only near the board's place, and every turn holds the movement still until it ends.</li>
+<li><b>Fail:</b> the same shape comes back; power spent stays spent.</li>
+<li><b>Play kernels:</b> changed rarely and carefully, with the timing checks each time.</li>
+</ul>
+</section>
+
+<section id="checks">
+<h2>How each change is checked</h2>
+<p>The headless harness in <code>scripts/harness</code> runs every build on NTSC and PAL60. A change goes in when every frame is 262 lines, the stack stays at 4 bytes, the timer headroom stays positive, and its pixels match the build before it where nothing should have changed. The tightest spots today: play vblank 1 timer unit; overscan on frames that load a shape after a fail, 5 (the sound's sources cost about 2 units since the driver arrived); the pour's vblank 32; the text screens' 35. The sound has its own check: <code>audio_trace.py</code> prints what each channel plays, frame by frame.</p>
+</section>
+
+</main>
+<script>
+{
+const K={session:'Whole session',game:'Across frames in a game',frame:'One frame: vblank to kernel',scratch:'Scratch within a phase',code:'RAM kernel code',stack:'Stack'};
+// [address, bytes, name, lifespan, what, written by, read by]
+const RAM=[
+[0x80,1,'frame','session','Frame counter.','newFrame and the screens bank, every frame','Beam and drip timing, match-test slot, pour waves, title animation'],
+[0x81,1,'power_head','game','Power rail: playfield pixels the lit strip has run in from each edge.','Power rail build (vblank); a turn\'s flash (bank 6)','Power rail build'],
+[0x82,1,'power_level','game','Power rail brightness, $0C full, 0 dark.','Power rail build; a turn\'s flash','Track lines (kernel)'],
+[0x83,1,'level_counter','game','Shift (high nibble) and position (low; 8 is the boss).','New game (bank 1); the dispatcher\'s NEXT_SHAPE (bank 3)','load_shape, the shift table\'s readers, text screens, entrances, pour'],
+[0x84,1,'game_mode','session','Current mode, GM_*.','set_mode, far_start, screen modes, tank_tick (dry fail)','Everything'],
+[0x85,1,'mode_timer','session','Frames left in a timed mode; 0 is untimed.','set_mode, far_start; counted down in overscan','Overscan; transitions use it as their clock'],
+[0x86,1,'test_rot','game','Quarter turns given to grid_test; bit 7 while the win search runs.','test_game, win_align','win_align'],
+[0x87,1,'player_input','session','Last frame\'s input, for debounce.','End of input handling','Next frame\'s input, tank_tick, move_tick'],
+[0x88,1,'player_x','session','Ship position.','Ship movement (vblank)','Target column, track, kernels'],
+[0x89,1,'player_fire','game','Beam charge: frames fire has been held (halves on release).','jx_game_fire, jx_game_no_fire, load_shape_return','Beam and melt, tank_tick\'s charge steps'],
+[0x8A,1,'shape_rot_dir','game','Direction of the turn in progress.','move_tick (a taken turn, the engine\'s), win_align, rotation step','Rotation, fire gate, movement hold'],
+[0x8B,1,'shape_rot','game','Angle step of the turn in progress; 0 at rest.','Rotation step, load_shape_return','board_kernel (picks the kernel), movement hold'],
+[0x8C,1,'target_row','frame','Board row the beam would hit.','Target calculation (vblank)','DRAW_BOARD_0, jx_game_fire'],
+[0x8D,1,'target_col','frame','Board column under the ship.','Target calculation (vblank)','Beam setup, jx_game_fire'],
+[0x8E,1,'ball_slot','frame','4 × the column the ball draws: its RAM-kernel slot.','Board setup (vblank)','DRAW_BOARD_0'],
+[0x8F,1,'board_color','game','Board colour: white or dimmed in play (turn range), green, red, or an exit\'s.','move_tint (bank 6), set_board_color, exits','Board kernels, the turn gate'],
+[0x90,1,'beam_fire','frame','2 on a beam frame, else 0.','Beam logic (vblank)','DRAW_BOARD_0, image lines'],
+[0x91,1,'beam_enabl','frame','ENABL for the lines under the target.','Beam logic; DRAW_BOARD_0','DRAW_BOARD_0'],
+[0x92,1,'beam_hmbl','frame','HMBL that moves the ball off the target block.','Beam logic (vblank)','DRAW_BOARD_0'],
+[0x93,1,'melt_y','frame','Target block lines below this are melted.','Beam logic (vblank)','DRAW_BOARD_0'],
+[0x94,1,'drip_state','game','Row and frames left for falling drips; $FF none.','Beam and drip logic, load_shape_return','Beam and drip logic'],
+[0x95,1,'stream_row','frame','First row of this frame\'s beam or drip stream.','Beam logic (vblank)','DRAW_BOARD_0'],
+[0x96,2,'stream_ptr','frame','Pointer into the drip or beam table; then image_grp1, image_dots.','Beam logic; DRAW_BOARD_0','DRAW_BOARD_0; the image lines'],
+[0x98,1,'ball_l0','frame','Bits or\'d into the ball\'s slot on the next row\'s first line.','Beam logic; DRAW_BOARD_0','DRAW_BOARD_0'],
+[0x99,5,'target_shape','game','The shape to form, a byte a column.','load_shape (bank 2), once a shape','Target image, test_grid_copy, entrances, pour'],
+[0x9E,1,'target_match','game','Match result for each quarter turn, 2 bits each; a slot tested a frame.','test_game, load_shape_return','test_game, tank_tick (dry fail)'],
+[0x9F,5,'grid','game','The board: a bit a cell, a byte a column.','refill_grid, rotate_grid, jx_game_fire','test_grid_copy, load_gfx, target row'],
+[0xA4,5,'grid_copy','scratch','Scratch for rotate_grid and test_grid_match; between them power_pf, the rail\'s playfield bytes.','rotate_grid, test_grid_match, load_shape, rail build','The same; track lines'],
+[0xA9,5,'grid_test','game','Copy of the board being turned for the match test.','test_grid_copy, test_grid_match','test_grid_match, win_align'],
+[0xAE,25,'grid_gfx','game','Sprite byte for each of the 25 cells.','load_gfx, jx_game_fire, exits and entrances','draw_line_copy, DRAW_BOARD_0'],
+[0xC7,1,'board_mirror','frame','Bit 7: the kernel is drawn mirrored.','board_setup (vblank)','board_header, overscan'],
+[0xC8,5,'board_pos','frame','X position of each of the five board objects.','board_setup (vblank)','Rotated kernels\' positioning'],
+[0xCD,5,'hm_vars','frame','HMOVE amounts for the rotated kernels; scratch elsewhere (hm_vars + 2–3: audio_ptr in overscan).','board_header; DRAW_BOARD_0\'s top; audio_tick','Rotated kernels; image countdown; the audio driver'],
+[0xD2,1,'board_ball_x','frame','Ball X for the 0° kernel.','Ball position (vblank)','DRAW_BOARD_0'],
+[0xD3,1,'board_ctrlpf','frame','CTRLPF for the board (the ball\'s width).','Board setup (vblank)','Sidebar lines, board kernels'],
+[0xD4,1,'stream_hmbl','frame','HMBL for the stream\'s first row.','Beam logic (vblank)','DRAW_BOARD_0'],
+[0xD5,1,'board_x','game','Board offset, pixels right.','move_tick, exits','Every board kernel'],
+[0xD6,1,'board_y','game','Board offset, lines down.','move_tick, exits','Every board kernel'],
+[0xD7,1,'move_t','game','Frames into play: the movement pattern\'s clock (holds during turns).','move_tick','move_tick'],
+[0xD8,1,'move_tmp','scratch','move_tick\'s scratch; then tank_lines, the tank\'s dry lines for the kernels.','move_tick; logic_tick (tank_dry ÷ 4)','Play kernel image, CHROME_TAIL, track bottom border'],
+[0xD9,1,'turn_req','frame','A turn the player pressed, for bank 6 to take or refuse.','Stick handler (vblank)','move_tick (overscan)'],
+[0xDA,1,'rail_hue','game','The power rail\'s hue: teal, or a turn flash\'s white or red.','move_tick','Track lines (kernel)'],
+[0xDB,1,'tank_dry','game','Power used, in quarter lines: 0 full, 144 empty, past it dry.','tank_tick, move_tick, pour, new game','logic_tick, pour, next_board_mode'],
+[0xDC,29,'grid_draw_line','code','The line-drawing routine, run from RAM so the kernels can patch it.','draw_line_copy every play vblank; kernels patch it','Every board kernel, by jsr'],
+[0xF9,3,'anim_state','game','An exit\'s own state (erase order, drop timers…); in play, its first byte is move_cycle, the final bosses\' movement count.','Exits (bank 6); move_tick in play and as a board enters','The same'],
+[0xFC,4,'stack','stack','Two jsr levels at most, plus bank-switch returns.','Calls','Returns']
+];
+const TASKS=[
+[1,'F6 to F4, 8 banks, harness F4 support','platform','done','#3'],
+[2,'RAM reclaim in bank 0','platform','done','#4'],
+[3,'Mode dispatcher','platform','done','#5'],
+[4,'Per-frame logic and audio far call','platform','done','#6'],
+[5,'Shared chrome macro for transition and text banks','platform','done','#7'],
+[6,'Board offset in the play kernel (board_x, board_y)','gameplay','done','#8'],
+[7,'Tank waterline in the target image (then: shape positive above, negative below)','score','done','#9, #19'],
+[8,'Score band over the sidebar','score','dropped','built (#10), then removed (#21)'],
+[9,'Load screen: mosaic of shapes','menus','done','#13'],
+[10,'Static blasts over the load screen','menus','done','#15'],
+[11,'Logo through the static, then PRESS START','menus','done','#15'],
+[12,'Start press: black hold, new-game setup','menus','done','#15'],
+[13,'Text kernel and pre-rendered lines','menus','done','#15'],
+[14,'Instructions: SHIFT n / FHORM 0x8 SHAPES','menus','done','#15'],
+[15,'Boss announcement: SHIFT SHAPE / INCOMING / name','menus','done','#15'],
+[16,'Game over, then the title','menus','done','#15'],
+[17,'Entrances: column drop, row slide','animations','done','#15'],
+[18,'Success: random erase','animations','done','#15'],
+[19,'Success: collapse in','animations','done','#15'],
+[20,'Fail: shake and red, random drop','animations','done','#15'],
+[21,'Fail: row then line, column then collapse','animations','done','#15'],
+[22,'Tank drain; dissolve, pour with waves, refill, form','animations','done','#15, #20'],
+[23,'Movement engine: sway, bob, eight, spins, patrol, wander','gameplay','done','#23'],
+[24,'Power economy','gameplay','done','#26, #29, #31'],
+[25,'Shift flow: 8 shapes, announcement, moving boss','gameplay','done','#27'],
+[26,'Shift table','level','done','#28'],
+[27,'Final bosses: two shapes harder than the library (16 shots, 3 turns, in pieces) for shifts 8 and 9, each cycling through four movements','level','done','#37'],
+[28,'The 10 boss names as text lines','level','done','#15'],
+[29,'Audio driver: stateless; effects on channel 0, drones on channel 1','sound','done','#32'],
+[30,'Sound data, from scripts/sfx.py, with previews','sound','done','#33, #36'],
+[31,'Sound triggers: a source for every mode','sound','done','#34, #36'],
+['+','Turn gate: turns only near the board\'s place, rail flashes, dim board out of range','gameplay','done','#24'],
+['+','Pour refills the next board\'s need; full tank each shift','gameplay','done','#29'],
+['+','Quarter-line power; beam pays as it charges; empty tank shows grey','gameplay','done','#31'],
+['+','Harness scripts for the rules, in scripts/harness','platform','done','#11, #31'],
+['+','Shift order: dissolve, title, fill, form, enter; a new game over a near-empty tank','gameplay','done','#36'],
+['+','A sound for each exit, entrance, the dissolve, the form and the titles','sound','done','#36'],
+['+','Win screen after the last shift','menus','done','#37']
+];
+const ROM=[
+[0,'Play kernel, frame loop',3715,342,39],
+[1,'Power on, load screen, static, title',3803,39,254],
+[2,'Shapes, final bosses, rotated kernels, load_shape',3901,8,187],
+[3,'Dispatcher, spin & burst entrance',3826,46,224],
+[4,'Dissolve, pour and form',1908,44,2144],
+[5,'Text screens: titles, boss, game over, win',2162,254,1680],
+[6,'Logic: movement and cycles, tank, exits, entrances, shift table',3147,8,941],
+[7,'Audio: driver, sources, 23 effects, 2 drones',2554,8,1534]
+];
+const $=id=>document.getElementById(id);
+const hex=n=>'$'+n.toString(16).toUpperCase();
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=n=>n.toLocaleString('en-US');
+
+$('legend').innerHTML=Object.keys(K).map(k=>`<div><span class="chip k-${k}">&nbsp;&nbsp;&nbsp;</span><span>${K[k]}</span></div>`).join('');
+
+let m='<div class="hd"></div>'+[...Array(16).keys()].map(c=>`<div class="hd">${c.toString(16).toUpperCase()}</div>`).join('');
+for(let row=0;row<8;row++){
+  const base=0x80+row*16;
+  m+=`<div class="row" style="grid-column:1;grid-row:${row+2}">${hex(base)}</div>`;
+  for(const r of RAM){
+    const s=Math.max(r[0],base),e=Math.min(r[0]+r[1],base+16);
+    if(e<=s)continue;
+    const n=e-s,label=(n>=3||(n>=2&&r[2].length<=9))?r[2]:'';
+    m+=`<div class="seg k-${r[3]}" title="${hex(r[0])}${r[1]>1?'–'+hex(r[0]+r[1]-1):''}  ${esc(r[2])}" style="grid-row:${row+2};grid-column:${s-base+2} / span ${n}">${esc(label)}</div>`;
+  }
+}
+$('map').innerHTML=m;
+
+$('ramtable').querySelector('tbody').innerHTML=RAM.map(r=>`<tr><td class="addr">${hex(r[0])}${r[1]>1?'–'+hex(r[0]+r[1]-1):''}</td><td class="name">${esc(r[2])}</td><td class="num">${r[1]}</td><td><span class="chip k-${r[3]}">${K[r[3]]}</span></td><td>${esc(r[4])}</td><td>${esc(r[5])}</td><td>${esc(r[6])}</td></tr>`).join('');
+
+$('rombars').innerHTML=ROM.map(b=>`<div class="bar"><span>Bank ${b[0]}: ${esc(b[1])}</span><span class="track" aria-hidden="true"><i class="u" style="width:${b[2]/40.96}%"></i><i class="p" style="width:${b[3]/40.96}%"></i></span><span class="v">${fmt(b[2])} used</span></div>`).join('');
+$('romtable').innerHTML=ROM.map(b=>`<tr><td class="addr">${b[0]}</td><td>${esc(b[1])}</td><td class="num">${fmt(b[2])}</td><td class="num">${fmt(b[3])}</td><td class="num">${fmt(b[4])}</td></tr>`).join('');
+
+const ST={done:'Built',open:'To do',dropped:'Dropped'};
+const tb=$('tasktable').querySelector('tbody');
+const drawTasks=f=>{tb.innerHTML=TASKS.filter(t=>f==='all'||t[3]===f).map(t=>`<tr><td class="num">${t[0]}</td><td>${esc(t[1])}</td><td class="sub">${esc(t[2])}</td><td><span class="chip ${t[3]}">${ST[t[3]]}</span></td><td>${esc(t[4])}</td></tr>`).join('');};
+const subs=[['all','All'],['done','Built'],['dropped','Dropped']];
+$('filters').innerHTML=subs.map((s,i)=>`<button type="button" id="filter-${s[0]}" aria-pressed="${i===0}">${s[1]}</button>`).join('');
+$('filters').addEventListener('click',e=>{
+  const b=e.target.closest('button'); if(!b)return;
+  for(const x of $('filters').children)x.setAttribute('aria-pressed',String(x===b));
+  drawTasks(b.id.slice(7));
+});
+drawTasks('all');
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Startup storyboard</title>
+<script src="../dc-runtime.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&amp;family=IBM+Plex+Mono:wght@400;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="width: 1448px; height: 960px; box-sizing: border-box; padding: 48px; background: #101010; color: #e8e8e8; font-family: 'IBM Plex Mono', monospace; display: flex; flex-direction: column; gap: 28px">
+  <div>
+    <div style="font-size: 13px; letter-spacing: 0.12em; color: #86e2bc; text-transform: uppercase">Storyboard · 8 keyframes</div>
+    <h1 style="margin: 6px 0 0; font-family: 'Space Grotesk', sans-serif; font-size: 36px; font-weight: 700">From the carriers to the title loop</h1>
+  </div>
+  <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 32px 24px">
+    <div style="display: flex; flex-direction: column; gap: 10px">
+      <dc-import name="Screen" t="100" box-w="320" box-h="230" hint-size="320px,230px"></dc-import>
+      <div style="font-size: 12px; color: #86e2bc">1 · 1.7 s</div>
+      <div style="font-family: 'Space Grotesk', sans-serif; font-size: 17px; font-weight: 700">Carriers walk in</div>
+      <p style="margin: 0; font-size: 12px; line-height: 1.5; color: #b0b0b0">Along the bottom, in profile, from the left: the robot leads, walking backward; the person follows, walking forward. All one 48 px band.</p>
+    </div>
+    <div style="display: flex; flex-direction: column; gap: 10px">
+      <dc-import name="Screen" t="200" box-w="320" box-h="230" hint-size="320px,230px"></dc-import>
+      <div style="font-size: 12px; color: #86e2bc">2 · 3.3 s</div>
+      <div style="font-family: 'Space Grotesk', sans-serif; font-size: 17px; font-weight: 700">Hold the sign</div>
+      <p style="margin: 0; font-size: 12px; line-height: 1.5; color: #b0b0b0">AI ASSIST in the 3 × 5 font, playfield, 2 lines a row. The robot blinks twice.</p>
+    </div>
+    <div style="display: flex; flex-direction: column; gap: 10px">
+      <dc-import name="Screen" t="252" box-w="320" box-h="230" hint-size="320px,230px"></dc-import>
+      <div style="font-size: 12px; color: #86e2bc">3 · 4.2 s</div>
+      <div style="font-family: 'Space Grotesk', sans-serif; font-size: 17px; font-weight: 700">Shapes shift in</div>
+      <p style="margin: 0; font-size: 12px; line-height: 1.5; color: #b0b0b0">Even rows from the left, odd from the right, a row every 12 frames, top first, a playfield pixel every 2 frames.</p>
+    </div>
+    <div style="display: flex; flex-direction: column; gap: 10px">
+      <dc-import name="Screen" t="276" box-w="320" box-h="230" hint-size="320px,230px"></dc-import>
+      <div style="font-size: 12px; color: #86e2bc">4 · 4.6 s</div>
+      <div style="font-family: 'Space Grotesk', sans-serif; font-size: 17px; font-weight: 700">Jump clear</div>
+      <p style="margin: 0; font-size: 12px; line-height: 1.5; color: #b0b0b0">They let go, hop, and drop out the bottom. The sign stays put on the band.</p>
+    </div>
+    <div style="display: flex; flex-direction: column; gap: 10px">
+      <dc-import name="Screen" t="320" box-w="320" box-h="230" hint-size="320px,230px"></dc-import>
+      <div style="font-size: 12px; color: #86e2bc">5 · 5.3 s</div>
+      <div style="font-family: 'Space Grotesk', sans-serif; font-size: 17px; font-weight: 700">Smash</div>
+      <p style="margin: 0; font-size: 12px; line-height: 1.5; color: #b0b0b0">The bottom row hits the sign and knocks it apart into playfield debris. Until it hits, band and row flicker on alternate frames.</p>
+    </div>
+    <div style="display: flex; flex-direction: column; gap: 10px">
+      <dc-import name="Screen" t="363" box-w="320" box-h="230" hint-size="320px,230px"></dc-import>
+      <div style="font-size: 12px; color: #86e2bc">6 · 6.0 s</div>
+      <div style="font-family: 'Space Grotesk', sans-serif; font-size: 17px; font-weight: 700">Lock</div>
+      <p style="margin: 0; font-size: 12px; line-height: 1.5; color: #b0b0b0">Every row lands. The field flashes for 5 frames: a good place for a low thud.</p>
+    </div>
+    <div style="display: flex; flex-direction: column; gap: 10px">
+      <dc-import name="Screen" t="386" box-w="320" box-h="230" hint-size="320px,230px"></dc-import>
+      <div style="font-size: 12px; color: #86e2bc">7 · 6.4 s</div>
+      <div style="font-family: 'Space Grotesk', sans-serif; font-size: 17px; font-weight: 700">Stamp the words</div>
+      <p style="margin: 0; font-size: 12px; line-height: 1.5; color: #b0b0b0">SHAPE, then SHIFT 12 frames later, band by band: white for 2 frames, then colour. The field dims under them.</p>
+    </div>
+    <div style="display: flex; flex-direction: column; gap: 10px">
+      <dc-import name="Screen" t="470" box-w="320" box-h="230" hint-size="320px,230px"></dc-import>
+      <div style="font-size: 12px; color: #86e2bc">8 · 7.8 s on</div>
+      <div style="font-family: 'Space Grotesk', sans-serif; font-size: 17px; font-weight: 700">Title loop</div>
+      <p style="margin: 0; font-size: 12px; line-height: 1.5; color: #b0b0b0">Rows scroll, one shape spins a full turn every 50 frames, colour rolls down the letters, PRESS START blinks.</p>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1448,"height":960}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>
