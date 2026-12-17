@@ -38,3 +38,8 @@ figcaption { color: #999; font-size: 0.9rem; }
 .pair figure { margin: 1rem 0; }
 .pair img { width: 100%; }
 @media (max-width: 560px) { .pair { grid-template-columns: 1fr; } }
+.duo { display: flex; flex-wrap: wrap; gap: 0.8rem; align-items: flex-start; margin: 1rem 0; }
+.duo figure { margin: 0; flex: 0 1 auto; max-width: 100%; }
+.duo img { display: block; height: 240px; width: auto; max-width: 100%; object-fit: contain; }
+.duo figcaption { max-width: 320px; }
+img.smooth { image-rendering: auto; }

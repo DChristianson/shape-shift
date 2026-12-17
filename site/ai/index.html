@@ -19,18 +19,20 @@
 <p>Shape / Shift is the first game where I made real use of AI tools. This section covers how that went: what I asked for, what worked, and where I had to steer.</p>
 
 <h2>2025: the proof of concept</h2>
-<p>I started the game in October 2025 after playing Kachi's Pond on the GameTank at PRGE. I really enjoyed the mechanics of the game and wanted to explore them further, and AI tools had gotten to the point where I felt they could meaningfully assist in the development process.
-  At the time AI coding tools weren't much help with 2600 kernels, but they were reasonably good at Python. I worked with Copilot on the Python that calculates sprite positions for each rotation of the board, and wrote the kernels myself. 
-  Every rotation of the board wound up having its own custom kernel to handle the drawing and interactions correctly.</p>
-<p>By the end of November 2025 I had the core of the game: the unrotated 5×5 board drawn with a 48-pixel kernel, rotation kernels using all five objects, shooting, matching, and success and fail states, with a small set of hand-coded shapes. Then it sat for a year.</p>
+<div class="duo">
 <figure>
   <img src="images/original-kernel.png" alt="The 2025 version: a 5 by 5 board of white blocks with one dark block, and the ship below">
   <figcaption>The original kernel, 2025.</figcaption>
 </figure>
 <figure>
-  <img src="images/grid-visualizer.png" alt="A matplotlib plot of the 5 by 5 grid rotated 75 degrees, each cell labeled with its column">
+  <img class="smooth" src="images/grid-visualizer.png" alt="A matplotlib plot of the 5 by 5 grid rotated 75 degrees, each cell labeled with its column">
   <figcaption>The grid visualizer in <code>scripts/grid.py</code>, showing the board at 75° with each cell labeled by its column.</figcaption>
 </figure>
+</div>
+<p>I started the game in October 2025 after playing Kachi's Pond on the GameTank at PRGE. I really enjoyed the mechanics of the game and wanted to explore them further, and AI tools had gotten to the point where I felt they could meaningfully assist in the development process.
+  At the time AI coding tools weren't much help with 2600 kernels, but they were reasonably good at Python. I worked with Copilot on the Python that calculates sprite positions for each rotation of the board, and wrote the kernels myself. 
+  Every rotation of the board wound up having its own custom kernel to handle the drawing and interactions correctly.</p>
+<p>By the end of November 2025 I had the core of the game: the unrotated 5×5 board drawn with a 48-pixel kernel, rotation kernels using all five objects, shooting, matching, and success and fail states, with a small set of hand-coded shapes. Then it sat for a year.</p>
 
 <h2>2026: building the rest with Claude</h2>
 <p>By the time I came back to it in late November 2026, I had been using AI tools heavily in other projects, and I knew Claude Opus in particular could work with Atari 2600 kernels. I picked the game back up to finish it and add some visual flair. I didn't plan it all out up front. The idea was to iterate freely in my spare time.</p>
