@@ -1,0 +1,62 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  DASM_VERSION: 2.20.14.1
+  DASM_SHA256: c2546d7a3a5c06f2642c8303ce5fb3e747493700f0c14a5b6c14e7719183b262
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install dasm
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/dasm.tgz" \
+            "https://github.com/dasm-assembler/dasm/releases/download/${DASM_VERSION}/dasm-${DASM_VERSION}-linux-x64.tar.gz"
+          echo "${DASM_SHA256}  $RUNNER_TEMP/dasm.tgz" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/dasm"
+          tar xzf "$RUNNER_TEMP/dasm.tgz" -C "$RUNNER_TEMP/dasm" dasm
+          echo "$RUNNER_TEMP/dasm" >> "$GITHUB_PATH"
+
+      - name: Build ROMs and site
+        run: make site
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: roms
+          path: |
+            roms/*.a26
+            roms/*.sym
+            roms/*.lst
+
+      - uses: actions/upload-pages-artifact@v3
+        if: github.ref == 'refs/heads/main'
+        with:
+          path: site
+
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
