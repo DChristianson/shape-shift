@@ -34,7 +34,7 @@ There are ten shifts of eight Fhorms, each ending with a boss. Bosses move aroun
 
 ## Inspiration and credits
 
-Shape/Shift is inspired by **Kachi's Pond** for the [GameTank](https://gametank.zone/emulator/web/?game=44), which is itself inspired by Sega's [Katachidasu](https://www.youtube.com/watch?v=IWKJxhQ3Gpg)
+Shape/Shift is inspired by **Kachi's Pond** for the [GameTank](https://gametank.zone/emulator/web/?game=44), which I played at PRGE 2025. The core idea, shooting away blocks to carve a target shape, comes from it. Kachi's Pond is itself inspired by Sega's [Katachidasu](https://www.youtube.com/watch?v=IWKJxhQ3Gpg).
 
 This work would not be possible without the [AtariAge forums](https://www.atariage.com/forums) and all the tools and resources developed by the Atari 2600 homebrew community.
 
