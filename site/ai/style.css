@@ -34,3 +34,7 @@ th { color: #fff; font-weight: 600; }
 figure { margin: 1rem 0; }
 figure img { max-width: 100%; image-rendering: pixelated; border: 1px solid #2c2c2c; }
 figcaption { color: #999; font-size: 0.9rem; }
+.pair { display: grid; grid-template-columns: 2fr 1fr; gap: 0.8rem; align-items: start; }
+.pair figure { margin: 1rem 0; }
+.pair img { width: 100%; }
+@media (max-width: 560px) { .pair { grid-template-columns: 1fr; } }

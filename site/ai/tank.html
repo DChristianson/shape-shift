@@ -43,10 +43,16 @@
 </ul>
 <p>It passed 14,000 random frames and every board position at 262 lines (<a href="https://github.com/DChristianson/shape-shift/pull/39">#39</a>). I then asked about the costs rather than taking the result. Claude was frank: bank 6 went from 941 to 291 bytes free, 141 bytes went to padding, the alignment is fragile, and the handoff between banks depends on an unwritten agreement about cycles and registers.</p>
 
+<div class="pair">
 <figure>
   <img src="artifacts/tank-review/images/approved-mock-2242.png" alt="Two mock frames of the track and tank, before and after">
   <figcaption>The mock I approved: the current track and tank on the left, the planned layout on the right.</figcaption>
 </figure>
+<figure>
+  <img src="images/tank-walls-ingame.png" alt="The tank in game after the walls went in, with the rail running under it">
+  <figcaption>How it appeared in game.</figcaption>
+</figure>
+</div>
 
 <h3>My own experiment</h3>
 <p>I tried doubling missile 0 to draw both walls, and asked for advice only. Claude pointed out that the setting is shared with the ship, so the ship doubles too. I also wanted the teal ties on the rail gone, which Claude first read as changing their pattern. I meant removing those lines from the kernel entirely. With two lines freed, the ship had nowhere to draw two of its rows, so the freed lines stayed in the track as grey rail and the ship draws over the bottom rail too.</p>
@@ -69,8 +75,8 @@
 </table>
 
 <figure>
-  <img src="artifacts/tank-review/images/result-screenshot.png" alt="The game screen with the board, the track and the tank">
-  <figcaption>The tank and track after the walls went in.</figcaption>
+  <img src="images/tank-final.png" alt="The final tank: grey walls, teal fluid around a dark shape, and the rails meeting its sides">
+  <figcaption>How it wound up. The rail no longer shows through the tank.</figcaption>
 </figure>
 </main>
 </body>
