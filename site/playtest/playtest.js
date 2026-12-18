@@ -1,0 +1,411 @@
+// Shape / Shift playtest: runs the game in Stellerator (the 6502.ts fork's
+// frame-tagged-ram build, vendored in ../vendor/6502ts: each video frame comes
+// with the RAM of the same instant), picks each board's shape by writing it
+// into RAM, and records play as a log of RAM changes.
+//
+// The override (checked on the headless harness: scripts/playtest/poke_check.py):
+// whenever the target forms or a board enters (study.modes.override), write
+// the shape into target_shape and grid_test, clear test_rot, set
+// level_counter to (shift << 4) | 1 (never a shift's first board or its boss)
+// and fill the tank. Only bytes that differ are written, and the writes are
+// idempotent, so it doesn't matter where in a frame they land.
+//
+// The log (session.log): one row per frame where a logged field changed,
+// [n, ms, frame, k, v, k, v, ...]: n counts the RAM snapshots the page got,
+// ms is since the session started, frame is the game's frame counter (a gap
+// in it is a frame the display dropped), and each k, v is a byte of the
+// fields in study.fields, flattened, and its new value. Row 0 has every byte.
+// scripts/playtest/analyze.py reads it.
+(function () {
+  'use strict';
+
+  const ROM = '../roms/shape-shift_NTSC.a26';
+  const WORKER = '../vendor/6502ts/stellerator.js';
+  const SAVE_PREFIX = 'shape-shift-playtest:';
+  const MAX_ATTEMPTS = 3;
+  const params = new URLSearchParams(location.search);
+  const SHIFT = Math.max(0, Math.min(9, parseInt(params.get('shift') || '0', 10) || 0));
+
+  const $ = (id) => document.getElementById(id);
+  const Stellerator = $6502.Stellerator;
+
+  let study = null;
+  let stellerator = null;
+  let session = null;
+  let queue = [];
+  let qi = 0;               // the board being played (index into queue)
+  let attempt = null;       // the attempt in play, or null
+  let attemptsHere = 0;     // attempts at queue[qi] so far
+  let offsets = null;       // study.fields flattened: RAM offset of each logged byte
+  let prev = null;          // last logged values
+  let prevMode = -1;
+  let n = 0;
+  let t0 = 0;
+  let poking = false;
+  let ramIO = null;         // peek and poke, once the emulator runs
+  let paused = false;
+  let ended = false;
+
+  // ------------------------------------------------------------ setup
+
+  async function load() {
+    study = await (await fetch('study.json', { cache: 'no-cache' })).json();
+    offsets = [];
+    for (const f of study.fields) {
+      for (let k = 0; k < f.size; k++) offsets.push(f.offset + k);
+    }
+    const saved = savedKeys();
+    $('download').disabled = saved.length === 0;
+    if (saved.length) {
+      $('loadnote').textContent =
+        'This browser has results from an earlier session: "Download results so far" saves the most recent.';
+    }
+  }
+
+  function off(name, k) {
+    const f = study.fields.find((x) => x.name === name);
+    return (f ? f.offset : study.ram[name]) + (k || 0);
+  }
+
+  function mulberry32(seed) {
+    return function () {
+      seed |= 0;
+      seed = (seed + 0x6d2b79f5) | 0;
+      let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  function shuffled(items, rand) {
+    const a = items.slice();
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(rand() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  }
+
+  async function sha256(bytes) {
+    try {
+      const d = await crypto.subtle.digest('SHA-256', bytes);
+      return Array.from(new Uint8Array(d), (b) => b.toString(16).padStart(2, '0')).join('');
+    } catch (e) {
+      return null;
+    }
+  }
+
+  async function begin() {
+    blur();
+    $('begin').disabled = true;
+    const rom = new Uint8Array(await (await fetch(ROM, { cache: 'no-cache' })).arrayBuffer());
+    const seed = (Math.random() * 2 ** 32) >>> 0;
+    queue = study.warmups.map((s) => ({ kind: 'warmup', shape: s }))
+      .concat(shuffled(study.study, mulberry32(seed)).map((s) => ({ kind: 'study', shape: s })));
+    session = {
+      format: 1,
+      study_hash: study.study_hash,
+      rom: ROM,
+      rom_sha256: await sha256(rom),
+      player: $('player').value.trim(),
+      started: new Date().toISOString(),
+      ended: null,
+      complete: false,
+      user_agent: navigator.userAgent,
+      shift: SHIFT,
+      seed,
+      max_attempts: MAX_ATTEMPTS,
+      fields: study.fields,
+      queue: queue.map((q) => ({ kind: q.kind, id: q.shape.id })),
+      attempts: [],
+      events: [],
+      log: [],
+    };
+    t0 = performance.now();
+
+    if (!stellerator) {
+      stellerator = new Stellerator($('canvas'), WORKER, {
+        scalingMode: Stellerator.ScalingMode.qis,
+        tvEmulation: Stellerator.TvEmulation.composite,
+        phosphorLevel: 0.5,
+        scanlineLevel: 0.2,
+      });
+      window.addEventListener('resize', () => stellerator.isFullscreen() || stellerator.resize());
+    }
+    await stellerator.run(rom, Stellerator.TvMode.ntsc, { cartridgeType: 'bankswitch_32k_F4' });
+    ramIO = ramAccess(stellerator);
+    if (!ramIO || !(await tapFrames(stellerator, onRam))) {
+      await stellerator.stop();
+      $('loadnote').textContent = 'This emulator build has no RAM access, so nothing could be recorded.';
+      return;
+    }
+    $('intro').hidden = true;
+    $('download').disabled = false;
+    event('start', {});
+    progress();
+  }
+
+  // ------------------------------------------------------------ RAM access
+  // The embedded API has no RAM access: the fork has it behind private fields
+  // (as pitfall-revizited reaches it; safe because the bundle is vendored).
+
+  function ramAccess(s) {
+    const service = s._emulationService;
+    if (!service || typeof service.poke !== 'function') return null;
+    return {
+      peek: (address) => service.peek(address),
+      poke: (address, value) => service.poke(address, value & 0xff),
+    };
+  }
+
+  // Calls onRam with each delivered frame's RAM ($80-$FF). The video proxy is
+  // bound once the emulator runs; returns false if this build has no
+  // frame-tagged RAM.
+  async function tapFrames(s, onRamFrame) {
+    for (let i = 0; i < 100 && !(s._videoDriver && s._videoDriver._video); i++) {
+      await new Promise((r) => setTimeout(r, 50));
+    }
+    const proxy = s._videoDriver && s._videoDriver._video;
+    if (!proxy || typeof proxy.getFrameRam !== 'function') return false;
+    proxy.newFrame.addHandler(() => {
+      const ram = proxy.getFrameRam();
+      if (ram) onRamFrame(ram);
+    });
+    return true;
+  }
+
+  // ------------------------------------------------------------ each frame
+
+  function onRam(ram) {
+    if (ended) return;
+    const frame = ram[study.ram.frame];
+    const ms = Math.round(performance.now() - t0);
+    const vals = offsets.map((o) => ram[o]);
+    const row = [n, ms, frame];
+    for (let k = 0; k < vals.length; k++) {
+      if (!prev || prev[k] !== vals[k]) row.push(k, vals[k]);
+    }
+    if (row.length > 3) session.log.push(row);
+    prev = vals;
+
+    const mode = ram[off('game_mode')];
+    if (queue[qi] && study.modes.override.includes(mode)) override(ram, queue[qi].shape);
+    if (mode !== prevMode) modeChange(prevMode, mode, ram);
+    prevMode = mode;
+    n++;
+  }
+
+  function override(ram, shape) {
+    if (poking) return;
+    const want = [];
+    const level = (SHIFT << 4) | 1;
+    for (let k = 0; k < 5; k++) {
+      want.push([off('target_shape', k), shape.cols[k]]);
+      want.push([study.ram.grid_test + k, shape.cols[k]]);
+    }
+    want.push([study.ram.test_rot, 0], [off('level_counter'), level], [off('tank_dry'), 0]);
+    const writes = want.filter(([o, v]) => ram[o] !== v);
+    if (!writes.length) return;
+    poking = true;
+    Promise.all(writes.map(([o, v]) => ramIO.poke(0x80 + o, v)))
+      .catch((e) => event('poke_error', { error: String(e) }))
+      .finally(() => { poking = false; });
+  }
+
+  function targetMatches(ram, shape) {
+    for (let k = 0; k < 5; k++) {
+      if (ram[off('target_shape', k)] !== shape.cols[k]) return false;
+    }
+    return true;
+  }
+
+  function modeChange(from, to, ram) {
+    const M = study.modes;
+    const q = queue[qi];
+    if (to === M.shape && !attempt && q) {
+      attemptsHere++;
+      attempt = {
+        kind: q.kind,
+        id: q.shape.id,
+        index: qi,
+        attempt: attemptsHere,
+        shift: ram[off('level_counter')] >> 4,
+        start_n: n,
+        start_ms: Math.round(performance.now() - t0),
+        target_ok: targetMatches(ram, q.shape),
+        tank_start: ram[off('tank_dry')],
+      };
+      if (!attempt.target_ok) event('override_missed', { id: q.shape.id });
+    } else if (attempt && from === M.shape && (to === M.win || to === M.fail || to === M.gameover)) {
+      attempt.outcome = to === M.win ? 'win' : to === M.fail ? 'fail' : 'dry';
+      attempt.end_n = n;
+      attempt.end_ms = Math.round(performance.now() - t0);
+      attempt.tank_end = ram[off('tank_dry')];
+      session.attempts.push(attempt);
+      const done = attempt;
+      attempt = null;
+      if (done.outcome === 'win') {
+        askRating(done);
+      } else if (attemptsHere >= MAX_ATTEMPTS) {
+        message('Moving on', 'That was three tries at this shape. On to the next one.', () => next());
+      } else if (done.outcome === 'dry') {
+        message('The tank ran dry', 'Press fire on the title screen to carry on with the same shape.', null);
+      }
+      save();
+    }
+  }
+
+  function next() {
+    qi++;
+    attemptsHere = 0;
+    progress();
+    save();
+    if (qi >= queue.length) finish();
+  }
+
+  // ------------------------------------------------------------ overlays
+
+  async function pause() {
+    paused = true;
+    await stellerator.pause();
+  }
+
+  async function resume() {
+    paused = false;
+    blur();
+    await stellerator.resume();
+  }
+
+  async function askRating(done) {
+    await pause();
+    $('rate-title').textContent = done.kind === 'warmup' ? 'Practice shape cleared' : 'Shape cleared';
+    $('rate').hidden = false;
+  }
+
+  function rate(value) {
+    if ($('rate').hidden) return;
+    $('rate').hidden = true;
+    const last = session.attempts[session.attempts.length - 1];
+    last.rating = value;
+    event('rating', { id: last.id, rating: value });
+    next();
+    if (!ended) resume();
+  }
+
+  async function message(title, text, then) {
+    if (stellerator && !paused) await pause();
+    $('message-title').textContent = title;
+    $('message-text').textContent = text;
+    $('message').hidden = false;
+    $('message-ok').onclick = () => {
+      $('message').hidden = true;
+      if (then) then();
+      if (!ended) resume();
+    };
+  }
+
+  async function finish() {
+    ended = true;
+    session.ended = new Date().toISOString();
+    session.complete = true;
+    event('end', {});
+    save();
+    if (!paused) await pause();
+    $('done').hidden = false;
+  }
+
+  function progress() {
+    const q = queue[qi];
+    if (!q) {
+      $('progress').textContent = 'Finished';
+      return;
+    }
+    const warm = queue.filter((x) => x.kind === 'warmup').length;
+    $('progress').textContent = q.kind === 'warmup'
+      ? `Practice ${qi + 1} of ${warm}`
+      : `Shape ${qi - warm + 1} of ${queue.length - warm}`;
+  }
+
+  function blur() {
+    if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+  }
+
+  // ------------------------------------------------------------ saving
+
+  function event(type, data) {
+    if (!session) return;
+    session.events.push(Object.assign({ n, ms: Math.round(performance.now() - t0), type }, data));
+  }
+
+  function savedKeys() {
+    const keys = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k.startsWith(SAVE_PREFIX)) keys.push(k);
+    }
+    return keys.sort();
+  }
+
+  function save() {
+    if (!session) return;
+    try {
+      localStorage.setItem(SAVE_PREFIX + session.started, JSON.stringify(session));
+    } catch (e) {
+      // full: the download still has everything
+    }
+  }
+
+  function download() {
+    blur();
+    let data = session;
+    if (!data) {
+      const keys = savedKeys();
+      if (!keys.length) return;
+      data = JSON.parse(localStorage.getItem(keys[keys.length - 1]));
+    }
+    const name = (data.player || 'anon').replace(/[^A-Za-z0-9_-]+/g, '_');
+    const stamp = data.started.replace(/[:.]/g, '-');
+    const blob = new Blob([JSON.stringify(data)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `shape-shift-playtest-${name}-${stamp}.json`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }
+
+  // ------------------------------------------------------------ wiring
+
+  $('begin').addEventListener('click', begin);
+  $('download').addEventListener('click', download);
+  $('download-done').addEventListener('click', download);
+  document.querySelectorAll('[data-rating]').forEach((b) =>
+    b.addEventListener('click', () => rate(parseInt(b.dataset.rating, 10))));
+  document.addEventListener('keydown', (e) => {
+    if (!$('rate').hidden && e.key >= '1' && e.key <= '5') {
+      e.preventDefault();
+      rate(parseInt(e.key, 10));
+    }
+  });
+  window.addEventListener('beforeunload', save);
+
+  // ?debug=1: state and the emulator for automated checks of this page
+  if (params.get('debug') === '1') {
+    window.__playtest = {
+      get session() { return session; },
+      get stellerator() { return stellerator; },
+      get study() { return study; },
+      get qi() { return qi; },
+      get mode() { return prevMode; },
+      get attempt() { return attempt; },
+      get paused() { return paused; },
+      get ended() { return ended; },
+      ramOffset: (name, k) => off(name, k),
+      poke: (address, value) => ramIO.poke(address, value),
+    };
+  }
+
+  load().catch((e) => {
+    $('loadnote').textContent = 'Could not load the study: ' + e;
+    $('begin').disabled = true;
+  });
+})();

@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Shape / Shift playtest</title>
+<style>
+  :root { color-scheme: dark; }
+  body {
+    margin: 0;
+    background: #111;
+    color: #ddd;
+    font: 16px/1.5 system-ui, sans-serif;
+  }
+  main { max-width: 860px; margin: 0 auto; padding: 1.5rem 1rem 3rem; }
+  h1 { margin: 0 0 0.25rem; font-size: 1.6rem; }
+  h2 { font-size: 1.15rem; margin: 1.5rem 0 0.5rem; }
+  p { margin: 0.5rem 0; }
+  a { color: #6cd; }
+  .screen {
+    position: relative;
+    aspect-ratio: 4 / 3;
+    margin: 1rem 0;
+    background: #000;
+  }
+  #canvas { display: block; width: 100%; height: 100%; }
+  .overlay {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1rem;
+    padding: 1rem;
+    background: rgba(0, 0, 0, 0.78);
+    text-align: center;
+  }
+  .overlay[hidden] { display: none; }
+  .overlay p { max-width: 32rem; }
+  .overlay .big { font-size: 1.3rem; color: #fff; }
+  button {
+    font: inherit;
+    padding: 0.35rem 0.9rem;
+    background: #222;
+    color: #ddd;
+    border: 1px solid #444;
+    border-radius: 4px;
+    cursor: pointer;
+  }
+  button:hover, button:focus-visible { border-color: #6cd; color: #fff; }
+  .primary { border-color: #6cd; color: #fff; font-size: 1.1rem; padding: 0.5rem 1.4rem; }
+  .ratings { display: flex; gap: 0.5rem; }
+  .ratings button { width: 3rem; font-size: 1.2rem; }
+  .scale { display: flex; justify-content: space-between; width: 17rem; font-size: 0.85rem; color: #999; }
+  input[type=text] {
+    font: inherit;
+    padding: 0.3rem 0.5rem;
+    background: #1a1a1a;
+    color: #fff;
+    border: 1px solid #444;
+    border-radius: 4px;
+  }
+  .bar { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; }
+  .progress { color: #aaa; font-variant-numeric: tabular-nums; }
+  table { border-collapse: collapse; margin: 0.5rem 0; }
+  td { padding: 0.15rem 1rem 0.15rem 0; vertical-align: top; }
+  td:first-child { color: #fff; white-space: nowrap; }
+  .note { color: #999; font-size: 0.9rem; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Shape / Shift playtest</h1>
+  <p>Thanks for playing. This page records how you play a set of shapes, to learn which ones are hard and why. Nothing is sent anywhere: at the end you download a file and send it back.</p>
+
+  <div class="screen">
+    <canvas id="canvas"></canvas>
+
+    <div class="overlay" id="intro">
+      <p class="big">About 20 minutes: 2 practice shapes, then 30 to play.</p>
+      <p>Play the way you normally would. Speed doesn't matter much, so take the time you need. After each shape you'll rate how hard it was. The tank is refilled for every shape, so you can't run out of power.</p>
+      <p><label>Your name or initials (only goes in the file):
+        <input type="text" id="player" maxlength="40" autocomplete="off"></label></p>
+      <button class="primary" id="begin">Start</button>
+      <p class="note" id="loadnote"></p>
+    </div>
+
+    <div class="overlay" id="rate" hidden>
+      <p class="big" id="rate-title">Shape cleared</p>
+      <p>How hard was that one?</p>
+      <div class="ratings">
+        <button data-rating="1">1</button>
+        <button data-rating="2">2</button>
+        <button data-rating="3">3</button>
+        <button data-rating="4">4</button>
+        <button data-rating="5">5</button>
+      </div>
+      <div class="scale"><span>easy</span><span>hard</span></div>
+      <p class="note">Keys 1 to 5 work too.</p>
+    </div>
+
+    <div class="overlay" id="message" hidden>
+      <p class="big" id="message-title"></p>
+      <p id="message-text"></p>
+      <button class="primary" id="message-ok">Continue</button>
+    </div>
+
+    <div class="overlay" id="done" hidden>
+      <p class="big">All done. Thank you!</p>
+      <p>Download your results and send the file back.</p>
+      <button class="primary" id="download-done">Download results</button>
+    </div>
+  </div>
+
+  <div class="bar">
+    <span class="progress" id="progress"></span>
+    <button id="download">Download results so far</button>
+  </div>
+
+  <h2>Keys</h2>
+  <table>
+    <tr><td>Arrows / WASD</td><td>Left and right move the pod, up and down turn the board</td></tr>
+    <tr><td>Space / V</td><td>Fire: hold to melt the nearest block above the pod</td></tr>
+    <tr><td>P</td><td>Pause</td></tr>
+  </table>
+  <p>A gamepad works too. Melt every block that isn't part of the shape shown beside the board, which matches at any rotation. Melting a block the shape needs fails the board; you get three tries before it moves on.</p>
+  <p class="note">Your results are also saved in this browser as you go. If the page is closed partway through, open it again and the download button still has them.</p>
+</main>
+
+<script src="../vendor/6502ts/stellerator-embedded.js"></script>
+<script src="playtest.js"></script>
+</body>
+</html>
