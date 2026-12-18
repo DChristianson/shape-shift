@@ -79,11 +79,11 @@
   <p>
     How to play, source and ROM downloads:
     <a href="https://github.com/DChristianson/shape-shift">github.com/DChristianson/shape-shift</a>.
-    Emulation by <a href="https://github.com/6502ts/6502.ts">Stellerator</a> (<a href="licenses/6502.ts-LICENSE.txt">MIT license</a>).
+    Emulation by <a href="https://github.com/6502ts/6502.ts">Stellerator</a> (<a href="vendor/6502ts/6502ts-LICENSE.md">MIT license</a>), from a <a href="https://github.com/DChristianson/6502.ts">fork</a> that can read RAM.
   </p>
 </main>
 
-<script src="stellerator/stellerator-embedded.js"></script>
+<script src="vendor/6502ts/stellerator-embedded.js"></script>
 <script>
 (function () {
   const Stellerator = $6502.Stellerator;
@@ -98,7 +98,7 @@
 
   async function run() {
     if (!stellerator) {
-      stellerator = new Stellerator(canvas, 'stellerator/stellerator.js', {
+      stellerator = new Stellerator(canvas, 'vendor/6502ts/stellerator.js', {
         scalingMode: Stellerator.ScalingMode.qis,
         tvEmulation: Stellerator.TvEmulation.composite,
         phosphorLevel: 0.5,

@@ -31,21 +31,16 @@ $(ROMS): $(ASMS) $(INCS)
 clean:
 	rm $(ROMDIR)/*
 
-# the play site (site/): the ROMs and the Stellerator embedded emulator
-# (6502.ts), pinned to a release and checked against its hash
+# the play site (site/): the ROMs, and the playtest page's study file (the
+# RAM fields it logs and the shapes it serves, from the NTSC symbols and the
+# library). Stellerator (6502.ts) is vendored in site/vendor/6502ts: the
+# fork's frame-tagged-ram build, which gives the page RAM (see its README)
 SITEDIR = site
-STELLERATOR_VERSION = 1.1.2
-STELLERATOR_SHA256 = c9d423154665ac3ef3d290c6bb529e486875a2ce4cff44989992d573a8f6aa51
-STELLERATOR_DIR = $(SITEDIR)/stellerator
 
-.PHONY: site
-site: all $(STELLERATOR_DIR)/stellerator.js
+.PHONY: site playtest
+site: all
 	mkdir -p $(SITEDIR)/roms
 	cp $(ROMS) $(SITEDIR)/roms/
+	python3 scripts/playtest/build_study.py $(ROMDIR)/shape-shift_NTSC.sym _shapes.asm $(SITEDIR)/playtest/study.json
 
-$(STELLERATOR_DIR)/stellerator.js:
-	mkdir -p $(STELLERATOR_DIR)
-	curl -fsSL -o $(STELLERATOR_DIR)/stellerator-embedded.zip https://github.com/6502ts/6502.ts/releases/download/$(STELLERATOR_VERSION)/stellerator-embedded.zip
-	echo "$(STELLERATOR_SHA256)  $(STELLERATOR_DIR)/stellerator-embedded.zip" | shasum -a 256 -c -
-	unzip -oq $(STELLERATOR_DIR)/stellerator-embedded.zip -d $(STELLERATOR_DIR)
-	rm $(STELLERATOR_DIR)/stellerator-embedded.zip
+playtest: site
