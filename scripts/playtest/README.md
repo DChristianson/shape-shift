@@ -35,9 +35,11 @@ checks.
 | `e2e_playtest.mjs URL [SESSION_OUT]` | The playtest page in headless Chrome (`URL`: `/playtest/?debug=1`): the override on every board, a win, three fails and moving on, ratings by click and key, and RAM frames without gaps. |
 | `e2e_play.mjs URL STUDY` | The play page in headless Chrome: every key in its table, checked through RAM. |
 | `analyze.py STUDY SESSION... [--out DIR]` | `attempts.csv`, `decisions.csv`, `shapes.csv`, and a summary: errors by kind, idle time by angle to the target image, per-shape correlation with `shapes.py`'s estimate, and the split-half reliability across sessions. |
+| `shape_features.py [--study STUDY] [--out CSV] [--outcomes SHAPES_CSV]` | Each shape solved exactly (frames, power, turns), and the features that might explain play: puzzle structure, recognition, order planning. Writes one row a shape, keyed by library id; prints which features move together on these shapes, and with `analyze.py`'s `shapes.csv` their rank correlation with each outcome. |
 
 The browser tests need the site served (`python3 -m http.server 8765 -d
 site`, after `make site`), Node 22 or later, and Chrome (`CHROME` names
 another binary).
 
-The measures are described at the top of `analyze.py`.
+The measures are described at the top of `analyze.py`, the features at the
+top of `shape_features.py`.
