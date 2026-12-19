@@ -40,6 +40,10 @@ Shape/Shift is inspired by **Kachi's Pond** for the [GameTank](https://gametank.
 
 This work would not be possible without the [AtariAge forums](https://www.atariage.com/forums) and all the tools and resources developed by the Atari 2600 homebrew community.
 
-## License
+## Licensing
 
-MIT. See [LICENSE](LICENSE).
+The Shape/Shift source code is released under the [MIT License](LICENSE).
+
+The Shape/Shift name, logo, visual identity, original artwork, sprites, and other creative assets are Copyright © 2025-2026 DChristianson. These are not separately licensed for reuse. All rights reserved. [NOTICE](NOTICE) lists the files and data they cover: the title graphics, the font and the player sprite.
+
+The MIT License does not grant rights to use the Shape/Shift name or branding as the name or branding of derivative projects. Forks and derivatives are welcome, but should use their own names and visual identities.
