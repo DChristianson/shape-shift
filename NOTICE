@@ -1,0 +1,30 @@
+Shape/Shift
+Copyright (c) 2025-2026 DChristianson
+
+The Shape/Shift source code is released under the MIT License (see LICENSE),
+except the creative assets below.
+
+The Shape/Shift name, logo, visual identity, original artwork, sprites, and
+other creative assets are Copyright (c) 2025-2026 DChristianson. These are
+not separately licensed for reuse. All rights reserved. They include:
+
+  Title graphics
+    assets/assist.aseprite
+    the pixel art in scripts/title.py (the SHAPE / SHIFT lettering and
+      PRESS START)
+    _title.asm, generated from them
+
+  Font
+    the FONT table in scripts/text.py
+    the glyph data in _text_data.asm, generated from it
+
+  Player sprite
+    the ship's graphics in SHIP_TABLES in shape-shift.asm (its four tread
+      frames)
+
+The built ROMs contain these assets.
+
+The MIT License does not grant rights to use the Shape/Shift name or
+branding as the name or branding of derivative projects. Forks and
+derivatives are welcome, but should use their own names and visual
+identities.
