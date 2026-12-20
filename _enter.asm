@@ -259,6 +259,7 @@ FAR_VBLANK_LO
     byte <(pour_vblank - 1)         ; GM_FORM
     byte <(pour_vblank - 1)         ; GM_SINK
     byte <(text_vblank - 1)         ; GM_VICTORY
+    byte <(text_vblank - 1)         ; GM_HOWTO
 FAR_VBLANK_HI
     byte >(enter_vblank - 1)        ; GM_ENTER
     byte >(text_vblank - 1)         ; GM_INSTRUCT
@@ -275,6 +276,7 @@ FAR_VBLANK_HI
     byte >(pour_vblank - 1)         ; GM_FORM
     byte >(pour_vblank - 1)         ; GM_SINK
     byte >(text_vblank - 1)         ; GM_VICTORY
+    byte >(text_vblank - 1)         ; GM_HOWTO
 FAR_VBLANK_BANK
     byte enter_vblank_BANK          ; GM_ENTER
     byte text_vblank_BANK           ; GM_INSTRUCT
@@ -291,6 +293,7 @@ FAR_VBLANK_BANK
     byte pour_vblank_BANK           ; GM_FORM
     byte pour_vblank_BANK           ; GM_SINK
     byte text_vblank_BANK           ; GM_VICTORY
+    byte text_vblank_BANK           ; GM_HOWTO
 FAR_FRAMES
     byte ENTER_FRAMES               ; GM_ENTER
     byte INSTRUCT_FRAMES            ; GM_INSTRUCT: 5 s (half speed: _text.asm)
@@ -307,6 +310,7 @@ FAR_FRAMES
     byte FORM_FRAMES                ; GM_FORM
     byte POUR_B_AT                  ; GM_SINK
     byte VICTORY_FRAMES             ; GM_VICTORY: 8 s (half speed)
+    byte HOWTO_FRAMES               ; GM_HOWTO: 4 s a page (half speed)
 FAR_COLOR
     byte 0                          ; GM_ENTER
     byte WHITE                      ; GM_INSTRUCT
@@ -323,6 +327,7 @@ FAR_COLOR
     byte WHITE                      ; GM_FORM
     byte WHITE                      ; GM_SINK
     byte WHITE                      ; GM_VICTORY
+    byte WHITE                      ; GM_HOWTO
 FAR_NEXT
     byte GM_SHAPE                   ; GM_ENTER
     byte GM_POUR                    ; GM_INSTRUCT: then the pour fills the tank
@@ -339,6 +344,7 @@ FAR_NEXT
     byte NEXT_ENTRANCE              ; GM_FORM
     byte NEXT_LEVEL                 ; GM_SINK: the next level, its title or pour
     byte GM_TITLE                   ; GM_VICTORY
+    byte NEXT_HOWTO                 ; GM_HOWTO: its next page, or the first shift
     IF FAR_NEXT - FAR_COLOR != GM_LAST - GM_FAR + 1
         ECHO "the dispatcher's tables: a line per transition, GM_FAR to GM_LAST"
         ERR
@@ -390,6 +396,8 @@ ENTER_SHIFT_HUE
 ._far_next_screen
             JMP_LBL screen_start            ; a screen mode: the screens bank's loop
 ._far_next_special
+            cmp #NEXT_HOWTO
+            beq ._far_next_howto
             cmp #NEXT_ENTRANCE
             beq ._far_next_entrance
             cmp #NEXT_LEVEL
@@ -424,5 +432,32 @@ ENTER_SHIFT_HUE
             jmp far_start
 ._far_next_load
             JMP_LBL timeout_load
+; the how-to pages: the next, if any (easy mode skips the last, the power's:
+; its tank stays full), then the first shift's title, or from the title's
+; idle (OPT_ATTRACT) the title again. Fire skips the rest (text_vblank:
+; how_page past them)
+._far_next_howto
+            inc how_page
+            lda game_opts
+            and #OPT_EASY
+            eor #$ff
+            sec
+            adc #HOW_PAGES                  ; the pages shown: HOW_PAGES - easy
+            ldx #GM_HOWTO
+            cmp how_page
+            beq ._far_howto_done
+            bcc ._far_howto_done
+            jmp far_start                   ; another page
+._far_howto_done
+            lda game_opts
+            and #OPT_ATTRACT
+            beq ._far_howto_play
+            eor game_opts                   ; (clears it)
+            sta game_opts
+            ldx #GM_TITLE
+            JMP_LBL screen_start
+._far_howto_play
+            ldx #GM_INSTRUCT
+            jmp far_start
 ._far_next_entrance
             JMP_LBL next_board_mode

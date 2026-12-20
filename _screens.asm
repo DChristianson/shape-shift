@@ -52,14 +52,12 @@ screen_frame
             ora #$80
 ._screen_fire_down
             tay
-            ; a fresh fire press on the title (not one held over) fades it
-            bmi ._screen_input_save
+            ; the title's input: fire, the mode (title_input, keeps Y)
             lda game_mode
             cmp #GM_TITLE
             bne ._screen_input_save
-            bit player_input
-            bpl ._screen_input_save
-            sta title_unform                ; A = GM_TITLE: nonzero
+            jsr title_input
+            ds 5, $ea                       ; (nop: the kernels below stay put)
 ._screen_input_save
             sty player_input
 
@@ -152,6 +150,11 @@ SCROLL_MASK       = 7       ; the rows drift a pixel every 8 frames
 SHIFT_AT          = 12      ; SHIFT stamps this long after SHAPE
 STAMP_FRAMES      = 4       ; a word's white
 PRESS_AT          = 40      ; PRESS START shows
+; the title's idle timer (a quarter speed: 4 frames a count). Left this
+; long it shows how to play; the strip shows the mode while its bit 4 is
+; clear: PRESS START first, the mode at once after a pick
+TITLE_IDLE_FRAMES = $fe     ; 17 s
+TITLE_PICK_FRAMES = $ee     ; a pick: the mode for 16 counts, then on
 
 BAND_GX           = 55      ; where the carriers stop: the band's x
 BAND_WALK_FROM    = 47      ; their x at the walk's start: -this
@@ -1094,8 +1097,10 @@ press_kernel
 ._press_color
             sta COLUP0
             sta COLUP1
-            ldy #PRESS_LINES - 1
-            sty screen_line
+            lda press_msg                   ; the message: its lines, top first
+            clc
+            adc #PRESS_LINES - 1
+            sta screen_line
 
             ; the 48 pixel loop: GRP0 d0, GRP1 d1, GRP0 d2 before P0's first
             ; copy; then d3 d4 d5 and a last write, 3 cycles apart, each as
@@ -1118,8 +1123,10 @@ press_kernel
             stx GRP0                        ;3 48
             sta GRP1                        ;3 51
             sta GRP0                        ;3 54
-            dec screen_line                  ;5 59
-            bpl ._press_loop                ;3 62
+            lda screen_line                  ;3 57
+            dec screen_line                  ;5 62
+            cmp press_msg                    ;3 65  its last line drawn
+            bne ._press_loop                ;3 68
 
             sta WSYNC
             lda #0
@@ -1144,7 +1151,7 @@ press_kernel
 
 ; per screen mode, from GM_STARTUP (the startup's is its vblank's)
 SCREEN_TIMER
-    byte LOAD_LOGO_FRAMES + 1, 0, MODE_FRAMES
+    byte LOAD_LOGO_FRAMES + 1, TITLE_IDLE_FRAMES, MODE_FRAMES
 
 ; per field row: its first cell, its colours, the word over it
 ROW_FIRST
@@ -1181,6 +1188,15 @@ screen_timeout
             lda game_mode
             cmp #GM_INTRO
             beq ._timeout_new_game
+            cmp #GM_TITLE                   ; the title left idle: how to play
+            bne ._timeout_title             ; (a new game's pages), then the
+            lda game_opts                   ; title again (OPT_ATTRACT)
+            ora #OPT_ATTRACT
+            sta game_opts
+            lda #GM_INTRO                   ; as the intro's end
+            sta game_mode
+            bne ._timeout_new_game          ; always
+._timeout_title
             lda #GM_TITLE
             jsr screen_set_mode
             jmp ._screen_overscan_wait
@@ -1249,3 +1265,50 @@ screen_set_mode
 ._start_mode
             jsr screen_set_mode
             jmp ._screen_overscan_wait
+
+; the title's input and idle, in vblank before title_update: Y = this
+; frame's input (kept), player_input last frame's. A fresh fire press (not
+; one held over) fades the title; a fresh stick left or right picks the
+; other mode (OPT_EASY), shown in the strip at once. The idle timer
+; (mode_timer) runs a quarter speed, and holds once fire is pressed; the
+; strip shows PRESS START and the mode by turns, on it (press_msg)
+title_input
+            tya
+            bmi ._title_fire_up
+            bit player_input
+            bpl ._title_fire_up             ; held over
+            sta title_unform                ; (A: the stick, never all 4: nonzero)
+._title_fire_up
+            lda title_unform
+            bne ._title_no_pick             ; fire pressed: the pick is made
+            tya
+            eor #$ff
+            and player_input
+            and #$0c                        ; left or right, pressed this frame
+            beq ._title_no_pick
+            lda game_opts
+            eor #OPT_EASY
+            sta game_opts
+            lda #TITLE_PICK_FRAMES
+            sta mode_timer
+._title_no_pick
+            lda title_unform
+            bne ._title_idle_hold
+            lda frame
+            and #3
+            beq ._title_idle_ok
+._title_idle_hold
+            inc mode_timer                  ; (the overscan's countdown undone)
+._title_idle_ok
+            ldx #PRESS_MSG_PRESS_START
+            lda mode_timer
+            and #$10
+            bne ._title_msg
+            ldx #PRESS_MSG_NORMAL
+            lda game_opts
+            lsr                             ; OPT_EASY
+            bcc ._title_msg
+            ldx #PRESS_MSG_EASY
+._title_msg
+            stx press_msg
+            rts

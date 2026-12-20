@@ -106,7 +106,7 @@ TANK_PAD_LINES = 2    ; lines after the ship's, to the HMOVE line (183)
 ; bytes before each TANK_TAIL copy so that no branch in it crosses a page
 ; (a crossing costs a cycle the lines don't have): found and checked by
 ; scripts/harness/tank_pages.py (run it after changing code before them)
-TANK_PLAY_PAD = 32
+TANK_PLAY_PAD = 21
 TANK_CHROME_PAD = 4
 TANK_POUR_PAD = 76
 ; the ship's rows' colours, and the rails' (SHIP_TABLES, TANK_TRACK)
@@ -273,6 +273,16 @@ SHIFT_COL SET {1}
 ; match test (a turn a frame) answers a final shot that wins before the
 ; board fails for want of power (tank_tick)
 TANK_DRY_WAIT = 5
+
+; the player's options (game_opts): easy mode, picked on the title (stick
+; left or right), keeps the tank full in play and tints the block above the
+; pod: TINT_SAFE's hue if shooting it leaves a turn of the target that
+; still fits the board, TINT_UNSAFE's if it would fail the board (tint_tick)
+OPT_EASY    = $01
+OPT_ATTRACT = $02 ; the how-to pages came from the title's idle: back to it
+OPT_FLAGS   = $0f
+TINT_SAFE   = $00 ; grey
+TINT_UNSAFE = HUE_RED
 MAX_PLAYER_X = SIDEBAR_X - 10 ; the ship stops short of the sidebar
 AUDIO_VOLUME = 8
 SHAPE_ROT_MAX = 5 << 2
@@ -322,17 +332,24 @@ GM_SINK    = 19 ; after a win's exit: the target dissolves into the tank (bank 4
                ; the pour fills the tank
 GM_VICTORY = 20 ; the last shift's boss beaten: the win screen (bank 5, text),
                ; then the title
-GM_LAST    = 20
+GM_HOWTO   = 21 ; how to play: HOW_PAGES text pages (bank 5), before a new
+               ; game's first shift, or from the title left idle (attract)
+GM_LAST    = 21
 ; the text screens' timers (half speed: _text.asm), for the dispatcher
 ; and the audio
 INSTRUCT_FRAMES = 150 ; 5 s
 BOSS_FRAMES = 120     ; 4 s
 GAMEOVER_FRAMES = 180 ; 6 s
 VICTORY_FRAMES = 240  ; 8 s
+HOWTO_FRAMES = 120    ; 4 s a page
+HOWTO_SKIP_AFTER = 15 ; fire skips the pages once a page has shown this long
+                      ; (a fire still held from the title skips nothing)
 ; a transition's next mode (FAR_NEXT, bank 3) can also be one of these
 NEXT_LEVEL = $80    ; on a position (or a shift): its title (a shift's first), or the pour
 SAME_SHAPE = $81    ; load this shape again (as a fail's), then it enters
 NEXT_ENTRANCE = $82 ; this board enters: next_board_mode (bank 6) picks how
+NEXT_HOWTO = $83    ; the next how-to page, or after the last the first
+                    ; shift's title (the title again, from the attract loop)
 ; Board transitions: a transition whose FAR_VBLANK is anim_vblank (bank 6)
 ; is drawn by the game bank's own kernels: anim_vblank runs its ANIM_STEP
 ; routine (which edits grid_gfx, board_x, board_y, board_color, tank_dry,
@@ -522,6 +539,13 @@ grid_draw_line ds __grid_draw_line_code_size
 anim_state    ds 3 ; a board transition's own (the one running); in play,
 move_cycle    = anim_state ; the final bosses' pattern count (move_tick); the screens bank's
                    ; and text screens' borrowed RAM never includes these
+how_page      = anim_state ; the how-to page showing (GM_HOWTO)
+press_msg     = anim_state ; the title's strip: its message's first line (PRESS_MSG_*)
+game_opts     ds 1 ; the player's options (OPT_*, low nibble), kept from game
+                   ; to game (CleanStart clears them). Its high nibble is the
+                   ; easy mode's tint for the block above the pod: the play
+                   ; kernel eors the whole byte into that block's colour
+                   ; (the TIA ignores bit 0, and the others are clear in play)
     IF . > $FC
         ECHO "RAM runs into the stack ($FC-$FF: 4 bytes, two jsr levels)"
         ERR
@@ -531,8 +555,16 @@ grid_draw_col_1 = grid_draw_line + __grid_draw_col_1_offset
 grid_draw_col_2 = grid_draw_line + __grid_draw_col_2_offset
 grid_draw_col_3 = grid_draw_line + __grid_draw_col_3_offset
 grid_draw_col_4 = grid_draw_line + __grid_draw_col_4_offset
-grid_draw_reg_0 = grid_draw_line + __grid_draw_reg_0_offset
-grid_draw_reg_4 = grid_draw_line + __grid_draw_reg_4_offset
+; DRAW_BOARD_0 draws from ROM: a row's line 0 writes its objects from these
+; (P0, P1, M0, M1, BL: column k's, the ball the target's; see board_header).
+; At 0 degrees vblank copies no routine to RAM, so these share its bytes,
+; and the rest (grid_draw_line + 5 on) is free until the board turns (a
+; turn's frames copy the routine over it)
+board_obj_0 = grid_draw_line
+board_obj_1 = grid_draw_line + 1
+board_obj_2 = grid_draw_line + 2
+board_obj_3 = grid_draw_line + 3
+board_obj_4 = grid_draw_line + 4
 
 
 ; ----------------------------------
@@ -842,31 +874,29 @@ jx_game_player_move_lr
             sta NUSIZ1
             sta CTRLPF                      ; the ball 8 clocks: the fifth column
 
-; setup board
-            jsr draw_line_copy
-
-; target column is drawn by the ball (0 degree board only)
-; swap the store registers of the target column's slot and slot 4
-; (draw_line_copy restores the routine every frame)
+; setup board: the rotated kernels draw each line with the routine in RAM.
+; DRAW_BOARD_0 draws from ROM (board_obj shares the routine's bytes)
             ldx #4
             lda shape_rot
             and #$fc
-            bne ._swap_save
+            beq ._ball_col
+            jsr draw_line_copy
+            ldx #4
+            bne ._ball_slot_save            ; always
+
+; target column is drawn by the ball (0 degree board only): board_header
+; swaps that column with column 4 in grid_gfx (overscan swaps them back), so
+; the ball (board_obj_4) draws it and the column's object draws column 4
+._ball_col
             lda target_col
-            bmi ._swap_save
+            bmi ._ball_slot_save
             tax
-._swap_save
+._ball_slot_save
             txa
             asl
             asl
             sta ball_slot
-            tay
-            lda #ENABL
-            sta.w grid_draw_reg_0,y
-            txa
-            clc
-            adc #GRP0
-            sta grid_draw_reg_4
+            jsr blind_build                 ; easy mode's blinds (0 degrees)
 
 ; beam: fire held and the board not rotating. Firing melts the target block
 ; from the bottom up as the charge builds, and drips fall from under it while
@@ -1184,10 +1214,14 @@ overscanStart
             ; 27 lines (with vblank's 45: 262 in all), timed so the column swap fits
             lda #OVERSCAN_TIMER
             sta TIM64T
-            ; undo the mirrored column swap so grid_gfx is in board order
+            ; undo the mirrored column swap, or the ball's (bit 6: neither
+            ; changes V), so grid_gfx is in board order
             bit board_mirror
-            bpl ._overscan_mode
+            bpl ._overscan_ball
             jsr swap_gfx_cols
+._overscan_ball
+            bvc ._overscan_mode
+            jsr swap_ball_col
 ._overscan_mode
             ; timed modes count down to their next mode (here, not in vblank,
             ; so loading a shape has the time it needs)
@@ -1208,6 +1242,8 @@ waitOnOverscan
 
             jmp newFrame
 
+
+    include "_blinds_kernel.asm"            ; (in the gap before the next timed code)
 
     TIMED_AT $553
     ; position object (x) at position (a)
@@ -1320,6 +1356,7 @@ test_game
             ldx #MATCH_UNTESTED
             lda shape_rot
             bne ._test_save
+            jsr blind_gather                ; (easy) this turn's cells, if it fits
             jsr test_grid_match             ; A: 0 match, 1-5 not yet, -1 never
             ldx #MATCH_YES
             tay
@@ -1458,6 +1495,8 @@ jx_game_move
 OBJ_BY_SLOT_4
     byte 0, 0, 0, 0, 1, 0, 0, 0, 2, 0, 0, 0, 3, 0, 0, 0, 4
 
+    include "_blinds.asm"
+
     ;
     ; Lookup tables for graphics
     ;
@@ -1586,6 +1625,7 @@ POWER_GE_SELF
     TANK_TAIL target_shape, TANK_SHIP_GFX, 1, tank_play_track
     IN_ONE_PAGE 32 + 8 + 3
     SHIP_TABLES TANK_SHIP_GFX, TANK_SHIP_COLOR, TANK_RAIL_COLOR
+    include "_easy.asm"                     ; (after the tank: it moves nothing)
     END_BANK
 
 ;-----------------------------------------------------------------------

@@ -15,9 +15,13 @@
             lda game_mode
             cmp #GM_POUR
             beq ._next_board_start
-            ldx #GM_INSTRUCT
-            cmp #GM_INTRO
-            beq ._next_board_start
+            cmp #GM_INTRO                   ; a new game: how to play first
+            bne ._next_board_play           ; (then the first shift's title)
+            ldx #GM_HOWTO
+            lda #0
+            sta how_page
+            beq ._next_board_start          ; always
+._next_board_play
             ldx #GM_GAMEOVER                ; the tank ran dry (tank_tick):
             lda tank_dry                    ; the shift is lost (empty, after
             cmp #TANK_EMPTY                 ; a fail: nothing left to shoot)

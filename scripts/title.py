@@ -86,14 +86,23 @@ HUES_PAL = [0x2c, 0x4c, 0x6c, 0x8c, 0xac, 0xcc, 0x9c, 0x7c]
 # the hop and the drop: rows down by frame (negative: up)
 JUMP = [round(-(1.0 * j - 0.09 * j * j)) for j in range(60)]
 
-PRESS = "PRESS START"
-FONT = {  # 3 x 5
+# the strip's messages, each PRESS_LINES lines: PRESS START, then the
+# modes the stick picks on the title (PRESS_MSG_*, _screens.asm)
+PRESS = ["PRESS START", "< NORMAL >", "< EASY >"]
+FONT = {  # 3 x 5 (M 5 wide, N 4)
     'P': ["###", "#.#", "###", "#..", "#.."],
     'R': ["##.", "#.#", "##.", "#.#", "#.#"],
     'E': ["###", "#..", "##.", "#..", "###"],
     'S': ["###", "#..", "###", "..#", "###"],
     'T': ["###", ".#.", ".#.", ".#.", ".#."],
     'A': [".#.", "#.#", "###", "#.#", "#.#"],
+    'N': ["#..#", "##.#", "#.##", "#..#", "#..#"],
+    'O': ["###", "#.#", "#.#", "#.#", "###"],
+    'M': ["#...#", "##.##", "#.#.#", "#...#", "#...#"],
+    'L': ["#..", "#..", "#..", "#..", "###"],
+    'Y': ["#.#", "#.#", ".#.", ".#.", ".#."],
+    '<': ["..#", ".#.", "#..", ".#.", "..#"],
+    '>': ["#..", ".#.", "..#", ".#.", "#.."],
     ' ': ["...", "...", "...", "...", "..."],
 }
 PRESS_ROW_LINES = 2
@@ -307,18 +316,24 @@ def words():
 
 
 def press():
-    text = [""] * 5
-    for i, ch in enumerate(PRESS):
-        for r in range(5):
-            text[r] += ("." if i else "") + FONT[ch][r]
-    width = len(text[0])
-    assert width <= 48
-    pad = (48 - width) // 2
-    text = [("." * pad + t).ljust(48, ".") for t in text]
-    lines = [t for t in text for _ in range(PRESS_ROW_LINES)][::-1]
+    lines = []
+    for msg in PRESS:
+        text = [""] * 5
+        for i, ch in enumerate(msg):
+            for r in range(5):
+                text[r] += ("." if i else "") + FONT[ch][r]
+        width = len(text[0])
+        assert width <= 48, (msg, width)
+        pad = (48 - width) // 2
+        text = [("." * pad + t).ljust(48, ".") for t in text]
+        lines += [t for t in text for _ in range(PRESS_ROW_LINES)][::-1]
     print(f"PRESS_LINES = {5 * PRESS_ROW_LINES}")
+    for m, msg in enumerate(PRESS):
+        name = "".join(c for c in msg if c.isalpha() or c == " ").strip().replace(" ", "_")
+        print(f"PRESS_MSG_{name} = {m * 5 * PRESS_ROW_LINES}")
     for k in range(6):
         col = [int(t[k * 8:(k + 1) * 8].replace("#", "1").replace(".", "0"), 2) for t in lines]
+        print(f"    IN_ONE_PAGE {len(col)}")
         emit_table(f"PRESS_{k}", col)
     print()
 

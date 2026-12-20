@@ -111,6 +111,10 @@ TEXT_GAP_3 = 175 - 36 - TEXT_GAP_0 - TEXT_GAP_1 - TEXT_GAP_2 - 3 * (1 + TEXT_LIN
             adc txt_tmp                     ; (carry clear: shift < 16)
             tax
             lda game_mode
+            cmp #GM_HOWTO
+            bne ._text_not_howto
+            jmp ._text_howto                ; (out of a branch's reach)
+._text_not_howto
             cmp #GM_VICTORY
             bne ._text_not_victory
             jmp ._text_victory              ; (out of a branch's reach)
@@ -127,9 +131,11 @@ TEXT_GAP_3 = 175 - 36 - TEXT_GAP_0 - TEXT_GAP_1 - TEXT_GAP_2 - 3 * (1 + TEXT_LIN
             sta txt_line_dig
             lda #TEXT_FHORM_0X8
             sta txt_line_ofs + 1
+            lda #TEXT_FHORM_0X8_C4
             sta txt_line_dig + 1
             lda #TEXT_SHAPES
             sta txt_line_ofs + 2
+            lda #TEXT_SHAPES_C4
             sta txt_line_dig + 2
             lda #ENERGY_COLOR
             sta txt_line_col
@@ -142,13 +148,15 @@ TEXT_GAP_3 = 175 - 36 - TEXT_GAP_0 - TEXT_GAP_1 - TEXT_GAP_2 - 3 * (1 + TEXT_LIN
 ._text_boss
             lda #TEXT_SHIFT_SHAPE
             sta txt_line_ofs
+            lda #TEXT_SHIFT_SHAPE_C4
             sta txt_line_dig
             lda #TEXT_INCOMING
             sta txt_line_ofs + 1
+            lda #TEXT_INCOMING_C4
             sta txt_line_dig + 1
             jsr text_boss_name
             sta txt_line_ofs + 2
-            sta txt_line_dig + 2
+            stx txt_line_dig + 2
             lda #WHITE
             sta txt_line_col
             lda frame
@@ -167,6 +175,7 @@ TEXT_GAP_3 = 175 - 36 - TEXT_GAP_0 - TEXT_GAP_1 - TEXT_GAP_2 - 3 * (1 + TEXT_LIN
 ._text_gameover
             lda #TEXT_GAME_OVER
             sta txt_line_ofs
+            lda #TEXT_GAME_OVER_C4
             sta txt_line_dig
             lda #TEXT_SHIFT_N
             sta txt_line_ofs + 1
@@ -190,7 +199,7 @@ TEXT_GAP_3 = 175 - 36 - TEXT_GAP_0 - TEXT_GAP_1 - TEXT_GAP_2 - 3 * (1 + TEXT_LIN
 ._text_gameover_boss
             jsr text_boss_name
             sta txt_line_ofs + 2
-            sta txt_line_dig + 2
+            stx txt_line_dig + 2
 ._text_gameover_color
             lda #RED
             sta txt_line_col
@@ -203,12 +212,15 @@ TEXT_GAP_3 = 175 - 36 - TEXT_GAP_0 - TEXT_GAP_1 - TEXT_GAP_2 - 3 * (1 + TEXT_LIN
 ._text_victory
             lda #TEXT_ALL_SHIFTS
             sta txt_line_ofs
+            lda #TEXT_ALL_SHIFTS_C4
             sta txt_line_dig
             lda #TEXT_FHORMED
             sta txt_line_ofs + 1
+            lda #TEXT_FHORMED_C4
             sta txt_line_dig + 1
             lda #TEXT_WELL_DONE
             sta txt_line_ofs + 2
+            lda #TEXT_WELL_DONE_C4
             sta txt_line_dig + 2
             lda #WHITE
             sta txt_line_col
@@ -223,7 +235,47 @@ TEXT_GAP_3 = 175 - 36 - TEXT_GAP_0 - TEXT_GAP_1 - TEXT_GAP_2 - 3 * (1 + TEXT_LIN
             sta txt_line_col + 1
             jmp text_vblank_end
 
-; A = the shift's boss's line (its name: the shift table's)
+
+;; GM_HOWTO: the page's 3 lines (the target shows beside them: the first
+;; page points at it). Fire, once the page has shown HOWTO_SKIP_AFTER,
+;; skips the rest, into the game: from the title's idle too
+._text_howto
+            lda how_page
+            asl
+            adc how_page                    ; (carry clear: a few pages)
+            tay                             ; page * 3
+            ldx #0
+._text_howto_line
+            lda TEXT_HOW,y
+            sta txt_line_ofs,x
+            lda TEXT_HOW_C4,y
+            sta txt_line_dig,x
+            lda HOWTO_COLOR,x
+            sta txt_line_col,x
+            iny
+            inx
+            cpx #3
+            bne ._text_howto_line
+            bit player_input
+            bmi ._text_howto_done           ; fire up
+            lda mode_timer
+            cmp #HOWTO_FRAMES - HOWTO_SKIP_AFTER + 1
+            bcs ._text_howto_done           ; too soon
+            lda #HOW_PAGES                  ; past the last page: the game next
+            sta how_page                    ; (the dispatcher's NEXT_HOWTO)
+            lda game_opts
+            and #~OPT_ATTRACT & $ff
+            sta game_opts
+            lda #1                          ; out this frame
+            sta mode_timer
+._text_howto_done
+            jmp text_vblank_end
+
+HOWTO_COLOR
+    byte ENERGY_COLOR, WHITE, WHITE
+
+; A = the shift's boss's line (its name: the shift table's), X its
+; column 4's
 text_boss_name
             lda level_counter
             lsr
@@ -231,8 +283,10 @@ text_boss_name
             lsr
             lsr
             tay
-            ldx SHIFT_NAME,y
-            lda TEXT_BOSS,x
+            lda SHIFT_NAME,y
+            tay
+            ldx TEXT_BOSS_C4,y
+            lda TEXT_BOSS,y
             rts
 
 ; the shift table's column this bank reads (shape-shift.asm)

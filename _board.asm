@@ -208,7 +208,7 @@ __grid_draw_reg_4_offset = . - __grid_draw_line_code + 1
             rts                 ; 6 40
 __grid_draw_line_code_size = . - __grid_draw_line_code
 
-    ; slots are indexed by column * 4 (ball_slot, swap patch)
+    ; (the rotated kernels patch slots by column * 4)
     IF (__grid_draw_col_1_offset - __grid_draw_col_0_offset) != 4 || (__grid_draw_reg_4_offset - __grid_draw_reg_0_offset) != 16
         ECHO "grid_draw_line slots must be 4 bytes apart"
         ERR
@@ -232,7 +232,8 @@ BOARD_XPOS_LAST                     ; index of the kernel's last BOARD_XPOS entr
     byte BOARD_XPOS_30 - BOARD_XPOS + 4
     byte BOARD_XPOS_15 - BOARD_XPOS + 4
 
-; header (on the timer): hmove amounts, and the column swap if mirrored
+; header (on the timer): hmove amounts, and the column swap if mirrored, or
+; at 0 degrees the ball's (board_mirror bit 6: overscan swaps it back)
 board_header
             ldy #4
             bit board_mirror
@@ -248,6 +249,32 @@ board_header
             bpl ._board_header_hm_loop
             bit board_mirror
             bmi swap_gfx_cols
+            lda ball_slot
+            cmp #16
+            bcs ._board_header_done         ; ball_slot 16: column 4's own
+            lda #$40
+            sta board_mirror
+; swap grid_gfx's column ball_slot / 4 with column 4 (pha: 3 bytes of stack,
+; from vblank's jsr or overscan's)
+swap_ball_col
+            lda ball_slot
+            lsr
+            lsr
+            adc ball_slot                   ; carry clear: ball_slot & 3 = 0
+            tax                             ; the column * 5
+            ldy #0
+._swap_ball_col_loop
+            lda grid_gfx,x
+            pha
+            lda grid_gfx_4,y
+            sta grid_gfx,x
+            pla
+            sta grid_gfx_4,y
+            inx
+            iny
+            cpy #NUM_COLUMNS
+            bne ._swap_ball_col_loop
+._board_header_done
             rts
 
 HM_VALUES
@@ -314,17 +341,33 @@ DRAW_BOARD_0
         jmp ._stream_row_hmbl   ; 3 56
 ._stream_row_on                 ;   49
         ldy #14                 ; 2 51  line 0's entry: its move, for line 1's HMOVE
-        lda (stream_ptr),y      ; 5 56  (grid_draw_line has cleared HMBL)
+        lda (stream_ptr),y      ; 5 56  (line 0 has cleared HMBL)
 ._stream_row_hmbl
         sta HMBL                ; 3 59
         ldy #13                 ; 2 61
         jmp ._stream_line_loop  ; 3 64
 
-;; a row: line 0 (grid_draw_line), lines 1-13, gap lines 1 and 2, line 16.
-;; The next row's graphics are copied into grid_draw_line on gap line 2 (a
+;; a row: line 0, lines 1-13, gap lines 1 and 2, line 16. The next row's
+;; graphics are copied into board_obj on gap line 2 (a
 ;; row of blocks) or a stream row's last line and gap line 1.
 _grid_draw_loop
-        jsr grid_draw_line      ;   40
+        sta WSYNC
+        ; line 0: the row's objects. The ball first: it may draw column 0 (at
+        ; pixel 8 at the least); M1 draws column 3 or 4 (pixel 35 on), M0
+        ; column 2 or 4 (26 on), and so on, so each lands before its object
+        sta HMOVE               ; 3  3
+        lda board_obj_4         ; 3  6
+        sta ENABL               ; 3  9
+        lda board_obj_0         ; 3 12
+        sta GRP0                ; 3 15
+        lda board_obj_1         ; 3 18
+        sta GRP1                ; 3 21
+        lda board_obj_2         ; 3 24
+        sta ENAM0               ; 3 27
+        lda board_obj_3         ; 3 30
+        sta ENAM1               ; 3 33  pixel 31
+        sta HMCLR               ; 3 36
+        SLEEP 4                 ; 4 40
         cpx stream_row          ; 3 43
         bcs ._stream_row        ; 2 45
 
@@ -339,26 +382,29 @@ _grid_draw_loop
         sta beam_enabl          ; 3 62
         lda board_color         ; 3 65  line 1's colour
         ldy #13                 ; 2 67
-        bne _grid_draw_line_loop; 3 70  always
+        jmp (blind_ptr_t)       ; 5 72  _grid_draw_line_loop, or easy's blinds
 ._grid_draw_l0_off              ;   51
         lda #0                  ; 2 53
         sta beam_enabl          ; 3 56
         lda board_color         ; 3 59
         ldy #13                 ; 2 61
+        jmp (blind_ptr_n)       ; 5 66  (_blinds.asm)
 ;; lines 1-13: A the line's colour (board_color, board_lo on the last)
 _grid_draw_line_loop:
         sta WSYNC
         sta COLUP0              ; 3  3
         sta COLUP1              ; 3  6
         ; the target block melts from the bottom up: ENERGY_COLOR from the
-        ; line where Y < melt_y (the ball draws it, so COLUPF is its colour)
+        ; line where Y < melt_y (the ball draws it, so COLUPF is its colour);
+        ; above the melt, easy mode's tint (game_opts: 0, none, in normal mode)
         cpx target_row          ; 3  9
         bne ._grid_draw_ball    ; 2 11 (3 12)
-        cpy melt_y              ; 3 14
-        bcs ._grid_draw_ball    ; 2 16 (3 17)
-        lda #ENERGY_COLOR       ; 2 18
+        eor game_opts           ; 3 14
+        cpy melt_y              ; 3 17
+        bcs ._grid_draw_ball    ; 2 19 (3 20)
+        lda #ENERGY_COLOR       ; 2 21
 ._grid_draw_ball
-        sta COLUPF              ; 3 15-21  the ball from pixel 8 at the least: cycle 25
+        sta COLUPF              ; 3 15-24  the ball from pixel 8 at the least: cycle 25
         lda board_color         ; 3 24  the next line's colour
         dey                     ; 2 26
         beq ._grid_draw_gap     ; 2 28
@@ -399,15 +445,15 @@ _grid_draw_line_loop:
         SLEEP 5                 ; 5  5
         sta HMCLR               ; 3  8
         lda grid_gfx_0,x        ; 4 12
-        sta grid_draw_col_0     ; 3 15
+        sta board_obj_0         ; 3 15
         lda grid_gfx_1,x        ; 4 19
-        sta grid_draw_col_1     ; 3 22
+        sta board_obj_1         ; 3 22
         lda grid_gfx_2,x        ; 4 26
-        sta grid_draw_col_2     ; 3 29
+        sta board_obj_2         ; 3 29
         lda grid_gfx_3,x        ; 4 33
-        sta grid_draw_col_3     ; 3 36
+        sta board_obj_3         ; 3 36
         lda grid_gfx_4,x        ; 4 40
-        sta grid_draw_col_4     ; 3 43
+        sta board_obj_4         ; 3 43
 ._grid_draw_line_16
         sta WSYNC
         ; line 16: the beam (or the stream's gap line 2) again; below the
@@ -423,11 +469,11 @@ _grid_draw_line_loop:
         bne ._grid_draw_l16_row ; 3 20
         jmp ._grid_draw_rows_done ; 3 21
 ._grid_draw_l16_row
-        ldy ball_slot           ; 3 23
-        lda.w grid_draw_col_0,y ; 4 27
-        ora ball_l0             ; 3 30
-        sta.w grid_draw_col_0,y ; 5 35
-        ; (the next WSYNC is grid_draw_line's, after the jsr: any path here
+        lda board_obj_4         ; 3 23  the ball's
+        ora ball_l0             ; 3 26
+        sta board_obj_4         ; 3 29
+        SLEEP 6                 ; 6 35
+        ; (the next WSYNC is line 0's, at _grid_draw_loop: any path here
         ; does, the two taken branches a cycle more if they cross a page)
         cpx stream_row          ; 3 38
         bcc ._grid_draw_l16_above ; 2 40 (3-4 41-42)
@@ -437,12 +483,12 @@ _grid_draw_line_loop:
         sta COLUPF              ; 3 52
         lda #DRIP_CTRLPF        ; 2 54
         sta CTRLPF              ; 3 57
-        jmp _grid_draw_loop     ; 3 60  (jsr 66: its WSYNC by 73)
+        jmp _grid_draw_loop     ; 3 60  (its WSYNC by 63)
 ._grid_draw_l16_above           ;   41  a row of blocks next: the ball's column
         lda board_hi            ; 3 44  too (no beam here: that's under the
         sta COLUPF              ; 3 47  target, and the stream starts there)
         SLEEP 10                ;10 57-58
-        jmp _grid_draw_loop     ; 3 60-61  (jsr 67)
+        jmp _grid_draw_loop     ; 3 60-61  (WSYNC by 64)
 ._grid_draw_l16_beam            ;   46-47
         SLEEP 11                ;11 57-58
         jmp _grid_draw_loop     ; 3 60-61
@@ -479,11 +525,11 @@ _grid_draw_line_loop:
         SLEEP 5                 ; 5 34
 ._stream_last                   ;   34  the row's last line: the next row's columns 0-2
         lda grid_gfx_0+1,x      ; 4 38
-        sta grid_draw_col_0     ; 3 41
+        sta board_obj_0         ; 3 41
         lda grid_gfx_1+1,x      ; 4 45
-        sta grid_draw_col_1     ; 3 48
+        sta board_obj_1         ; 3 48
         lda grid_gfx_2+1,x      ; 4 52
-        sta grid_draw_col_2     ; 3 55
+        sta board_obj_2         ; 3 55
         dey                     ; 2 57  Y = 0
         sta WSYNC
         ; gap line 1: and columns 3-4
@@ -502,9 +548,9 @@ _grid_draw_line_loop:
         sta stream_ptr          ; 3 39
         inx                     ; 2 41
         lda grid_gfx_3,x        ; 4 45
-        sta grid_draw_col_3     ; 3 48
+        sta board_obj_3         ; 3 48
         lda grid_gfx_4,x        ; 4 52
-        sta grid_draw_col_4     ; 3 55
+        sta board_obj_4         ; 3 55
         sta WSYNC
         ; gap line 2 (and the line after, which has no time to change it)
         sta HMOVE               ; 3  3
@@ -525,7 +571,7 @@ _grid_draw_line_loop:
         lda (stream_ptr),y      ; 5 43  line 0's, or'd into the ball's slot
         sta ball_l0             ; 3 46
         lda beam_enabl          ; 3 49
-        sta HMBL                ; 3 52  HMOVE_SAFE; for line 0's HMOVE (in grid_draw_line)
+        sta HMBL                ; 3 52  HMOVE_SAFE; for line 0's HMOVE
         jmp ._grid_draw_line_16 ; 3 55
 
     ALIGN 128                   ; reached by jmp: its branches stay in one page
@@ -642,15 +688,15 @@ draw_board_0_top
         sta HMCLR               ; 3 29  past the HMOVE's 24 cycles
         jsr sidebar_on          ;   16
         lda grid_gfx_0          ; 3 19
-        sta grid_draw_col_0     ; 3 22
+        sta board_obj_0         ; 3 22
         lda grid_gfx_1          ; 3 25
-        sta grid_draw_col_1     ; 3 28
+        sta board_obj_1         ; 3 28
         lda grid_gfx_2          ; 3 31
-        sta grid_draw_col_2     ; 3 34
+        sta board_obj_2         ; 3 34
         lda grid_gfx_3          ; 3 37
-        sta grid_draw_col_3     ; 3 40
+        sta board_obj_3         ; 3 40
         lda grid_gfx_4          ; 3 43
-        sta grid_draw_col_4     ; 3 46
+        sta board_obj_4         ; 3 46
         ldx #0                  ; 2 48
         jmp ._grid_draw_line_16 ; 3 51  row 0's line 16: its ball slot, then row 0
 

@@ -16,9 +16,12 @@ You've taken a job in an alien factory. Your job is to carve shapes (Fhorms) usi
 | Joystick up / down | Turn the board |
 | Hold fire | Melt the nearest block above the pod |
 | Fire (title screen) | Start a game |
+| Joystick left / right (title screen) | Pick Easy or Normal |
 | Game Reset switch | Start over |
 
 You can't turn the board while holding fire.
+
+The game shows how to play before the first shift, and on the title screen if you leave it alone for a while. Press fire to skip it.
 
 ### The goal
 
@@ -29,6 +32,12 @@ If you melt a block the Fhorm needs, the board fails and you try the same Fhorm 
 ### Power
 
 The tank shows how much power you have left. Shooting and turning use power. Completing a Fhorm refills some of it, and beating a boss fills it up. When the tank runs dry the game is over.
+
+### Easy mode
+
+In Easy mode the tank stays full, and the block above the pod changes color: grey if it's safe to melt, red if melting it would fail the board. (In the red shifts, an unsafe block keeps the board's color.)
+
+Blocks that have to go are striped: no way of fitting the Fhorm uses them, so every striped block is safe to melt. The stripes appear a moment after the board stops turning, once the game has tried the Fhorm every way round. The block above the pod shows its color instead, and blocks below the beam or a falling drip aren't striped while it falls.
 
 ### Shifts and bosses
 

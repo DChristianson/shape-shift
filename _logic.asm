@@ -1,7 +1,6 @@
 ; bank 6: the game's logic, once a frame. Both frame loops call logic_tick
 ; in their overscan (the game bank's and the screens bank's), with X = their
-; bank. It runs the rules (movement and the tank; power and shifts: none
-; yet), then chains
+; bank. It runs the rules (movement, the tank, easy mode), then chains
 ; to audio_tick (bank 7), which returns to that bank. The bank number waits
 ; on the stack meanwhile: with the call, 3 bytes at most.
 
@@ -11,6 +10,7 @@
             jsr move_tick                   ; (_move.asm: no jsr in it)
             jsr move_tint                   ;   (the board where move_tick left it)
             jsr tank_tick                   ; (_anim_exit.asm: no jsr in it)
+            jsr easy_tick                   ; (_easy.asm: the tank full, the tint)
             lda tank_dry                    ; the dry lines, for the kernels
             lsr                             ; (TANK_UNITS a line)
             lsr
@@ -57,6 +57,7 @@ ANIM_STEP_LO
     byte <(anim_none - 1)           ; GM_FORM
     byte <(anim_none - 1)           ; GM_SINK
     byte <(anim_none - 1)           ; GM_VICTORY
+    byte <(anim_none - 1)           ; GM_HOWTO
 ANIM_STEP_HI
     byte >(anim_none - 1)           ; GM_ENTER
     byte >(anim_none - 1)           ; GM_INSTRUCT
@@ -73,6 +74,7 @@ ANIM_STEP_HI
     byte >(anim_none - 1)           ; GM_FORM
     byte >(anim_none - 1)           ; GM_SINK
     byte >(anim_none - 1)           ; GM_VICTORY
+    byte >(anim_none - 1)           ; GM_HOWTO
     IF ANIM_STEP_HI - ANIM_STEP_LO != GM_LAST - GM_FAR + 1
         ECHO "ANIM_STEP: a line per transition, GM_FAR to GM_LAST"
         ERR

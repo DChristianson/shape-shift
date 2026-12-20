@@ -12,13 +12,18 @@ space is SPACE pixels (with its gaps, 4 between words).
 
 Tables: TEXT_C0 .. TEXT_C5, one per column, each in one page (the kernel's
 abs,y reads never cross one). A line's rows are at TEXT_<NAME> + row in
-every table: the kernel reads columns 0-3 and 5 with Y = TEXT_<NAME>, column
-4 with X (txt_dig).
+columns 0-3 and 5: the kernel reads them with Y = TEXT_<NAME>, and column 4
+with X (txt_dig), which has its own index.
 
 A live line has a digit slot ("{d}" in its text): the slot always lands in
 column 4 (pixels 32-39), so only column 4 changes with the digit. Its
-digits' column 4 bytes follow the lines in TEXT_C4: digit d of line NAME at
-TEXT_DIG_<NAME> + d * TEXT_ROWS. A static line's X is its own TEXT_<NAME>.
+digits' column 4 bytes start TEXT_C4: digit d of line NAME at
+TEXT_DIG_<NAME> + d * TEXT_ROWS. A static line's column 4 bytes come after
+them, at TEXT_<NAME>_C4, shared with any line (or digit) whose bytes are the
+same: column 4 is the fullest table, and packing it keeps it in one page.
+
+The how-to-play screens (GM_HOWTO) are HOW_PAGES pages of 3 lines: their
+lines' indexes in TEXT_HOW and TEXT_HOW_C4, page * 3 + line.
 """
 import sys
 
@@ -72,7 +77,7 @@ BOSSES = ["FHLANGE", "KOG", "FHERRULE", "KLINKER", "BAFHLE",
 
 # (name, text, digits a live line can show)
 LINES = [
-    ("SHIFT_N", "SHIFT {d}", HEX),      # the shift: level_counter's high nibble
+    ("SHIFT_N", "SHIFT {d}", HEX[:10]), # the shift: level_counter's high nibble (0-9)
     ("FHORM_0X8", "FHORM 0x8", None),
     ("SHAPES", "SHAPES", None),
     ("SHIFT_SHAPE", "SHIFT SHAPE", None),
@@ -84,6 +89,17 @@ LINES = [
     ("WELL_DONE", "WELL DONE", None),
     ("FHORM_N", "FHORM {d}", HEX[:10]),  # the shape reached in the shift
 ]
+
+# how to play (GM_HOWTO): 3 lines a page. The last page (power) is skipped
+# in easy mode, where the tank stays full
+HOW = [
+    ("CARVE THE", "FHORM AT", "THE RIGHT"),
+    ("HOLD FIRE", "TO MELT", "A BLOCK"),
+    ("PUSH UP OR", "DOWN TO", "TURN IT"),
+    ("SHOTS AND", "TURNS USE", "POWER"),
+]
+LINES += [("HOW_%d" % i, text, None)
+          for i, text in enumerate(l for page in HOW for l in page)]
 
 
 def layout(text, digit=None):
@@ -126,27 +142,45 @@ def columns(rows):
              for r in rows] for k in range(6)]
 
 
+def pack(table, data):
+    """data's offset in table: where it already is (or the table's end
+    starts it), else appended"""
+    n = len(data)
+    for i in range(len(table) - n + 1):
+        if table[i:i + n] == data:
+            return i
+    for k in range(n - 1, 0, -1):
+        if table[-k:] == data[:k]:
+            table += data[k:]
+            return len(table) - n
+    table += data
+    return len(table) - n
+
+
 def build():
     tables = [[] for _ in range(6)]
     names, digits = [], []
     for name, text, digs in LINES:
         names.append((name, len(tables[0])))
         cols = columns(layout(text, digs[0] if digs else None))
-        for k in range(6):
+        for k in (0, 1, 2, 3, 5):
             tables[k] += cols[k]
         if digs:
             digits.append((name, text, digs))
+    c4 = tables[4]
     for name, text, digs in digits:
-        base = len(tables[4])
-        names.append(("DIG_" + name, base))
+        names.append(("DIG_" + name, len(c4)))
         ref = columns(layout(text, digs[0]))
         for d in digs:
             cols = columns(layout(text, d))
             for k in (0, 1, 2, 3, 5):
                 assert cols[k] == ref[k], (text, d, k)  # the digit stays in column 4
-            tables[4] += cols[4]
+            c4 += cols[4]
+    for name, text, digs in LINES:
+        if not digs:
+            names.append((name + "_C4", pack(c4, columns(layout(text))[4])))
     for t in tables:
-        assert len(t) <= 256
+        assert len(t) <= 256, len(t)
     return tables, names
 
 
@@ -178,7 +212,17 @@ def main():
     print("; a line per boss, shift 0-9")
     print("TEXT_BOSS")
     print("    byte " + ", ".join(f"TEXT_BOSS_{i}" for i in range(len(BOSSES))))
+    print("TEXT_BOSS_C4")
+    print("    byte " + ", ".join(f"TEXT_BOSS_{i}_C4" for i in range(len(BOSSES))))
     print(f"TEXT_BOSSES = {len(BOSSES)}")
+    print()
+    print("; how to play: a line per page and line, page * 3 + line")
+    print(f"HOW_PAGES = {len(HOW)}")
+    n = 3 * len(HOW)
+    print("TEXT_HOW")
+    print("    byte " + ", ".join(f"TEXT_HOW_{i}" for i in range(n)))
+    print("TEXT_HOW_C4")
+    print("    byte " + ", ".join(f"TEXT_HOW_{i}_C4" for i in range(n)))
     print()
     print("; the columns, rows top first, each in one page (column 4, the")
     print("; longest, first: the others pack in after it)")
