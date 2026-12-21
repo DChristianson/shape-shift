@@ -1,14 +1,21 @@
 ; bank 0: easy mode's blinds, DRAW_BOARD_0's loops (see _blinds.asm). In the
 ; gap before the timed code at $553: reached by jmp, each in one page
 
-;; a delay: jsr BLIND_DELAY_n takes n cycles (the jsr and rts 12, a nop 2)
+
+;; delays: jsr BLIND_DELAY_n takes n cycles (the jsr and rts 12, a nop 2,
+;; the cmp 3: its operand is the next nop, a zero page read). Not in the
+;; loops' page: they fill it
 blind_delay
-    REPEAT 21
+BLIND_DELAY_57
+    REPEAT 9
+        nop
+    REPEND
+BLIND_DELAY_39
+        byte $c5                ; cmp $ea
+    REPEAT 13
         nop
     REPEND
         rts
-BLIND_DELAY_54 = blind_delay
-BLIND_DELAY_36 = blind_delay + 9
 
 ;; lines 1-13 of a row of blocks, with blinds (from line 0's jmp: A the
 ;; line's colour, X the row, Y = 13). Here X counts the lines (as Y does in
@@ -28,8 +35,7 @@ blind_loop_n
         stx blind_row           ; 3 12
         ldy blind_rows,x        ; 4 16
         ldx #3                  ; 2 18  3 runs of 4 lines
-        jsr BLIND_DELAY_36      ;36 54
-        SLEEP 3                 ; 3 57
+        jsr BLIND_DELAY_39      ;39 57
         lda BLIND_T3,y          ; 4 61
         sta ENAM1               ; 3 64  past M1 here: blind from line 2
 ._bn_blind                      ;       lines 2, 6, 10: blind
@@ -57,8 +63,7 @@ blind_loop_n
         dex                     ; 2 32
         beq ._bn_last           ; 2 34 (3 35)
         sta WSYNC               ;       lines 5, 9
-        jsr BLIND_DELAY_54      ;54 54
-        SLEEP 3                 ; 3 57
+        jsr BLIND_DELAY_57      ;57 57
         lda BLIND_T3,y          ; 4 61
         sta ENAM1               ; 3 64
         jmp ._bn_blind          ; 3 67
@@ -74,10 +79,12 @@ blind_loop_n
         jmp ._grid_draw_gap     ; 3 17
 blind_loop_n_end
 
-;; the target's row: the ball keeps its own (the block above the pod, which
-;; melts and is tinted), so a blind line has time for the ball's colour and
-;; the other four. Each line's COLUPF is ready in A as the line starts:
-;; blind_tc, or ENERGY_COLOR where the count is under melt_y
+;; the target's row: the ball (the block above the pod, which melts and is
+;; tinted) keeps ENABL, so a blind line has time for the ball's colour and
+;; the other four; its blinds are its colour, black like the board (the
+;; playfield is off). Each line's COLUPF is ready in A as the line starts:
+;; blind_tc (lines 4-5, 8-9, 12), blind_bc (the blind lines), or
+;; ENERGY_COLOR where the count is under melt_y (the melt shows whole)
     IN_ONE_PAGE blind_loop_t_end - blind_loop_t
 blind_loop_t
         sta WSYNC
@@ -94,8 +101,11 @@ blind_loop_t
         stx blind_row           ; 3 25
         ldy blind_rows,x        ; 4 29
         ldx #12                 ; 2 31  line 2's count
-._bt_next_blind                 ;       A: the next line's COLUPF
-        lda blind_tc            ; 3
+        lda BLIND_T4,y          ; 4 35  the blind lines' COLUPF: the tint if
+        and blind_tc            ; 3 38  the ball shows ($ff), else black
+        sta blind_bc            ; 3 41  like the board (0): striped
+._bt_next_blind                 ;       A: the next (blind) line's COLUPF
+        lda blind_bc            ; 3
         cpx melt_y              ; 3
         bcs ._bt_blind          ; 2 (3)
         lda #ENERGY_COLOR       ; 2
@@ -111,7 +121,7 @@ blind_loop_t
         lda BLIND_T3,y          ; 4 28
         sta ENAM1               ; 3 31
         dex                     ; 2 33
-        lda blind_tc            ; 3 36
+        lda blind_bc            ; 3 36
         cpx melt_y              ; 3 39
         bcs ._bt_3              ; 2 41 (3 42)
         lda #ENERGY_COLOR       ; 2 43
@@ -162,4 +172,3 @@ blind_loop_t
         ldy #0                  ; 2 17  (gap line 1's CTRLPF)
         jmp ._grid_draw_gap     ; 3 20
 blind_loop_t_end
-

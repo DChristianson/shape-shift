@@ -50,6 +50,7 @@ HUE_PINK = $50
 HUE_PURPLE = $60
 HUE_BLUE = $80
 HUE_SKY = $90
+HUE_GREEN = $C0 ; easy mode's safe tint (GREEN above is the energy teal)
 SCANLINES = 262
 #else
 ; PAL Colors
@@ -77,6 +78,7 @@ HUE_PINK = $80
 HUE_PURPLE = $A0
 HUE_BLUE = $C0
 HUE_SKY = $90
+HUE_GREEN = $30 ; yellow-green: $50 is ENERGY_HUE here
 SCANLINES = 262
 #endif
 
@@ -281,7 +283,7 @@ TANK_DRY_WAIT = 5
 OPT_EASY    = $01
 OPT_ATTRACT = $02 ; the how-to pages came from the title's idle: back to it
 OPT_FLAGS   = $0f
-TINT_SAFE   = $00 ; grey
+TINT_SAFE   = HUE_GREEN
 TINT_UNSAFE = HUE_RED
 MAX_PLAYER_X = SIDEBAR_X - 10 ; the ship stops short of the sidebar
 AUDIO_VOLUME = 8

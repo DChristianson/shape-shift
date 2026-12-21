@@ -35,9 +35,9 @@ The tank shows how much power you have left. Shooting and turning use power. Com
 
 ### Easy mode
 
-In Easy mode the tank stays full, and the block above the pod changes color: grey if it's safe to melt, red if melting it would fail the board. (In the red shifts, an unsafe block keeps the board's color.)
+In Easy mode the tank stays full, and the block above the pod changes color: green if it's safe to melt, red if melting it would fail the board. (In the red shifts, an unsafe block keeps the board's color.)
 
-Blocks that have to go are striped: no way of fitting the Fhorm uses them, so every striped block is safe to melt. The stripes appear a moment after the board stops turning, once the game has tried the Fhorm every way round. The block above the pod shows its color instead, and blocks below the beam or a falling drip aren't striped while it falls.
+Blocks that are safe to melt are striped: at least one way of fitting the Fhorm doesn't use them. Melting one can make others unsafe, so the stripes update after each block goes. The stripes appear a moment after the board stops turning, once the game has tried the Fhorm every way round. The block above the pod is striped when it's green, and blocks below the beam or a falling drip aren't striped while it falls.
 
 ### Shifts and bosses
 

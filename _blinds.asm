@@ -1,15 +1,17 @@
-; bank 0: easy mode's venetian blinds. The blocks the target can't use in
-; any turn that still fits (they must be shot) are drawn striped: missing
-; from 2-line bands of each row (lines 2-3, 6-7 and 10-11 of the 13).
+; bank 0: easy mode's venetian blinds. The blocks that are safe to shoot
+; (some turn of the target that still fits the board doesn't use them) are
+; drawn striped: missing from 2-line bands of each row (lines 2-3, 6-7 and
+; 10-11 of the 13). The same test as the tint (easy_tick), for every block.
 ;
 ; Gathered in test_game: each frame the match test tries one turn of the
-; target, grid_test (in the board's frame). blind_gather keeps its cells if
-; it fits (no cell the grid lacks), in blind_acc over each run of 4 turns
-; (test_rot & 3 from 0 to 3); blind_build (vblank) publishes the run to
-; blind_keep once every slot of target_match is fresh, so the 4 turns came
-; after the board last turned. blind_keep's bit 0 marks it good: a turn's
-; frames copy grid_draw_line over all of this RAM, and an untested slot
-; clears it.
+; target, grid_test (in the board's frame). blind_gather ands its cells in
+; if it fits (no cell the grid lacks), in blind_acc over each run of 4 turns
+; (test_rot & 3 from 0 to 3; the run's first sets it all $ff): the cells
+; every fitting turn uses. Its low bits stay set if none fit. blind_build
+; (vblank) publishes the run to blind_keep once every slot of target_match
+; is fresh, so the 4 turns came after the board last turned. blind_keep's
+; bit 0 marks it good: some turn fit (a turn's frames copy grid_draw_line
+; over all of this RAM, and an untested slot clears it).
 ;
 ; Drawn by DRAW_BOARD_0: line 0 of a row of blocks jumps through blind_ptr_t
 ; (the target's row) or blind_ptr_n (the others). Without blinds both are
@@ -17,10 +19,10 @@
 ; loops here. They swap each object between its own value and its blind
 ; value, from BLIND_T0-4 indexed by the row's blind_rows byte (bit k: object
 ; k shows on a blind line). On the target's row the ball (the block above
-; the pod, tinted) keeps its own.
+; the pod, tinted) blinds by its colour instead (blind_loop_t).
 
 ; RAM (at 0 degrees, grid_draw_line's routine isn't in RAM: board_obj)
-blind_acc   = grid_draw_line + 5    ; (5) the run's kept cells, as grid
+blind_acc   = grid_draw_line + 5    ; (5) cells the run's fits all use, as grid
 blind_keep  = grid_draw_line + 10   ; (5) the last run's; bit 0 of the first: good
 blind_rows  = grid_draw_line + 15   ; (5) per row: bit k, object k shows
 blind_row   = grid_draw_line + 20   ; the kernel's row while X counts lines
@@ -28,7 +30,8 @@ blind_ptr_n = grid_draw_line + 21   ; (2) the loop for lines 1-13 of a row
 blind_ptr_t = grid_draw_line + 23   ; (2)   and of the target's
 blind_tc    = grid_draw_line + 25   ; the target's tinted colour (lines 1-12)
 blind_t     = grid_draw_line + 26   ; vblank: the ball's column (4: its own)
-    IF blind_t >= grid_draw_line + __grid_draw_line_code_size
+blind_bc    = grid_draw_line + 27   ; the target's colour on blind lines
+    IF blind_bc >= grid_draw_line + __grid_draw_line_code_size
         ECHO "blinds: RAM past grid_draw_line's"
         ERR
     ENDIF
@@ -39,36 +42,29 @@ blind_gather
             lsr
             bcc ._bg_done                   ; OPT_EASY: bit 0
             ldx #NUM_COLUMNS-1
+            lda test_rot
+            and #3
+            bne ._bg_fit                    ; 0: the run's first
+            lda #$ff
+._bg_start
+            sta blind_acc,x
+            dex
+            bpl ._bg_start
+            ldx #NUM_COLUMNS-1
 ._bg_fit
             lda grid,x
             eor #$ff
             and grid_test,x
-            bne ._bg_never                  ; a cell the grid lacks
+            bne ._bg_done                   ; a cell the grid lacks
             dex
             bpl ._bg_fit
-            lda test_rot                    ; it fits: keep its cells
-            and #3
-            tay                             ; 0: the run's first
-            ldx #NUM_COLUMNS-1
+            ldx #NUM_COLUMNS-1              ; it fits: the cells it uses
 ._bg_keep
             lda grid_test,x
-            cpy #0
-            beq ._bg_keep_save
-            ora blind_acc,x
-._bg_keep_save
+            and blind_acc,x
             sta blind_acc,x
             dex
             bpl ._bg_keep
-            rts
-._bg_never
-            lda test_rot
-            and #3
-            bne ._bg_done                   ; (A = 0) the run's first: none yet
-            ldx #NUM_COLUMNS-1
-._bg_clear
-            sta blind_acc,x
-            dex
-            bpl ._bg_clear
 ._bg_done
             rts
 
@@ -109,19 +105,13 @@ blind_build
             sta blind_keep,x
             dex
             bpl ._bb_publish
-            inc blind_keep                  ; good (bit 0 clear: grid_test's are)
+            lda blind_keep                  ; good if a turn fit (bit 0 clear:
+            eor #1                          ; grid_test's are), else not
+            sta blind_keep                  ; (none: the board fails)
 ._bb_keep
             lda blind_keep
             lsr
-            bcc ._bb_done                   ; not good yet
-            ldx #NUM_COLUMNS-1
-            lda #0                          ; any cell kept? (none: no turn
-._bb_any                                    ; fits, and the board fails)
-            ora blind_keep,x
-            dex
-            bpl ._bb_any
-            and #$f8
-            beq ._bb_done
+            bcc ._bb_done                   ; not good
             lda ball_slot
             lsr
             lsr
@@ -133,7 +123,7 @@ blind_build
             dex
             bpl ._bb_clear
             ldy #4                          ; object 4 to 0: its column's blocks
-._bb_obj                                    ; kept, a bit to each row
+._bb_obj                                    ; every fit uses, a bit to each row
             tya
             cpy #4
             bne ._bb_not_ball
