@@ -1,18 +1,7 @@
-"""Title sequence tables (_screens.asm, bank 1): the carriers and their AI
-ASSIST sign (assets/assist.aseprite), the field of shapes, the SHAPE / SHIFT
-words and PRESS START.
+"""Title sequence tables (_screens.asm, bank 1): the field of shapes, the
+SHAPE / SHIFT words and PRESS START.
 
     python3 scripts/title.py > _title.asm
-
-The carriers: the aseprite's 48 x 24 frames, lit where opaque, drawn by
-the 48 pixel kernel 2 lines a row. Column 0 (pixels 0-7) is the person, 5
-the robot, 1-4 the sign; only the person's and the robot's columns change
-between frames. Each column is a block of 25 bytes, index 0 blank and 1-24
-its rows from the bottom up (the kernel counts down). A column drops d rows
-with its pointer moved up d (it reads zeros after the block) and hops with
-it moved down (zeros before), so the hold frame (they stand, hop and drop
-in it; the sign falls in it) has its blocks in one page with that padding:
-BAND_A. The walk's other frames are in BAND_B. No read crosses a page.
 
 The field: FIELD_ROWS rows of shapes, each a ring of RING pixels (3 shapes
 and their gaps) that the playfield repeats on the right half. A row is 5
@@ -24,17 +13,10 @@ lettering (BANDS lines a band: one field row), drawn by quad-width players
 and missiles: P0 the first 8 columns, P1 the next 8, M0 and M1 one each.
 """
 import os
-import struct
 import sys
-import zlib
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-ASSIST = os.path.join(HERE, '..', 'assets', 'assist.aseprite')
 
-BAND_ROWS = 24
-HOLD_FRAME = 0       # the frame the carriers stand, hop and drop in
-HOP_ROOM = 3         # rows a column can hop (zeros before the person's block)
-DROP_ROOM = 24       # rows a column can drop before it's gone (zeros after)
 
 FIELD_ROWS = 5
 RING = 20
@@ -83,9 +65,6 @@ STRIPE = 4
 HUES_NTSC = [0x1c, 0x2c, 0x3c, 0x5c, 0x6c, 0x8c, 0x9c, 0xcc]
 HUES_PAL = [0x2c, 0x4c, 0x6c, 0x8c, 0xac, 0xcc, 0x9c, 0x7c]
 
-# the hop and the drop: rows down by frame (negative: up)
-JUMP = [round(-(1.0 * j - 0.09 * j * j)) for j in range(60)]
-
 # the strip's messages, each PRESS_LINES lines: PRESS START, then the
 # modes the stick picks on the title (PRESS_MSG_*, _screens.asm)
 PRESS = ["PRESS START", "< NORMAL >", "< EASY >"]
@@ -108,45 +87,6 @@ FONT = {  # 3 x 5 (M 5 wide, N 4)
 PRESS_ROW_LINES = 2
 
 
-def aseprite_frames(path):
-    """every frame of a 32 bit aseprite file: rows of 0/1, lit where opaque"""
-    d = open(path, 'rb').read()
-    _, magic, nframes, w, h, depth = struct.unpack_from('<IHHHHH', d, 0)
-    assert magic == 0xA5E0 and depth == 32, 'a 32 bit aseprite file'
-    off, frames = 128, []
-    for _ in range(nframes):
-        fsize, _, old, _ = struct.unpack_from('<IHHH', d, off)
-        n = struct.unpack_from('<I', d, off + 12)[0] or old
-        grid = [[0] * w for _ in range(h)]
-        p = off + 16
-        for _ in range(n):
-            csize, ctype = struct.unpack_from('<IH', d, p)
-            body = d[p + 6:p + csize]
-            if ctype == 0x2005:  # a cel
-                _, x, y, _, ct = struct.unpack_from('<HhhBH', body, 0)
-                assert ct == 2, 'compressed cels only'
-                cw, ch = struct.unpack_from('<HH', body, 16)
-                px = zlib.decompress(body[20:])
-                for yy in range(ch):
-                    for xx in range(cw):
-                        if px[(yy * cw + xx) * 4 + 3] and 0 <= y + yy < h and 0 <= x + xx < w:
-                            grid[y + yy][x + xx] = 1
-            p += csize
-        frames.append(grid)
-        off += fsize
-    assert w == 48 and h == BAND_ROWS, 'the carriers are 48 x 24'
-    return frames
-
-
-def column_block(grid, col):
-    """25 bytes: blank, then the column's rows bottom up"""
-    out = [0]
-    for r in range(BAND_ROWS - 1, -1, -1):
-        bits = grid[r][col * 8:col * 8 + 8]
-        out.append(sum(b << (7 - i) for i, b in enumerate(bits)))
-    return out
-
-
 def emit_table(name, values, comment=None):
     if comment:
         print(f"; {comment}")
@@ -154,78 +94,6 @@ def emit_table(name, values, comment=None):
         print(name)
     for i in range(0, len(values), 16):
         print("    byte " + ",".join(f"${v & 0xff:02x}" for v in values[i:i + 16]))
-
-
-def band(frames):
-    nf = len(frames)
-    blocks = {(f, c): column_block(g, c) for f, g in enumerate(frames) for c in range(6)}
-    for c in range(1, 5):
-        for f in range(nf):
-            assert blocks[(f, c)] == blocks[(0, c)], 'the sign is the same in every frame'
-    hold = HOLD_FRAME
-    walk = [f for f in range(nf) if f != hold]
-    # page A: the hold frame's columns, with room to hop before and to drop
-    # after each. A sign column's lowest rows are blank, so the gap before
-    # one can be shorter
-    sign_blank = min(next(i for i in range(1, 25) if blocks[(hold, c)][i]) for c in range(1, 5))
-    gap_to_sign = DROP_ROOM + 1 - sign_blank
-    page_a, where = [0] * HOP_ROOM, {}
-    for c in range(6):
-        where[(hold, c)] = len(page_a)
-        page_a += blocks[(hold, c)]
-        page_a += [0] * (gap_to_sign if c + 1 in (1, 2, 3, 4) else DROP_ROOM)
-    off = len(page_a) - DROP_ROOM   # 25 zeros: a column that's gone
-    page_a += [0]
-    assert len(page_a) <= 256, len(page_a)
-    for c in range(6):
-        s = where[(hold, c)]
-        assert not any(page_a[s - HOP_ROOM:s + 1]), c
-        assert not any(page_a[s + 25:s + 25 + DROP_ROOM]), c
-    page_b, where_b = [], {}
-    for f in walk:
-        for c in (0, 5):
-            where_b[(f, c)] = len(page_b)
-            page_b += blocks[(f, c)]
-    assert len(page_b) <= 256
-    print(f"BAND_ROWS = {BAND_ROWS}")
-    print(f"BAND_FRAMES = {nf}")
-    print(f"BAND_HOLD = {hold}  ; the frame they stand, hop and drop in")
-    print(f"BAND_HOP = {HOP_ROOM}  ; rows a column can hop")
-    print(f"BAND_DROP = {DROP_ROOM}  ; rows a column can drop, then it's gone")
-    print()
-    print("; the carriers (assets/assist.aseprite), the hold frame:")
-    for r in range(BAND_ROWS):
-        print(";   " + "".join(".#"[b] for b in frames[hold][r]))
-    print("    ALIGN 256")
-    emit_table("BAND_A", page_a, "the hold frame's columns, spaced for the hop and the drop")
-    print(f"BAND_OFF = BAND_A + {off}  ; a column that's gone: zeros")
-    print("    ALIGN 256")
-    emit_table("BAND_B", page_b, "the walk's other frames: the person's and the robot's columns")
-    lo, hi = [], []
-    for c in range(6):
-        for f in range(nf):
-            if (f, c) in where_b:
-                a = f"BAND_B + {where_b[(f, c)]}"
-            else:
-                a = f"BAND_A + {where[(hold, c)]}"
-            lo.append(f"<({a})")
-            hi.append(f">({a})")
-    print("; per column and frame (column * BAND_FRAMES + frame): its block")
-    print("BAND_COL_LO")
-    for c in range(6):
-        print("    byte " + ", ".join(lo[c * nf:(c + 1) * nf]))
-    print("BAND_COL_HI")
-    for c in range(6):
-        print("    byte " + ", ".join(hi[c * nf:(c + 1) * nf]))
-    jump = []
-    for d in JUMP:
-        if d > DROP_ROOM:
-            break
-        assert d >= -HOP_ROOM
-        jump.append(d)
-    print(f"JUMP_FRAMES = {len(jump)}  ; then the column's gone")
-    emit_table("JUMP_D", jump, "rows down (negative: up), by frames into a hop")
-    print()
 
 
 def pf_bytes(px):
@@ -341,7 +209,6 @@ def press():
 def main():
     print("; generated by scripts/title.py, do not edit")
     print()
-    band(aseprite_frames(ASSIST))
     field()
     words()
     press()
