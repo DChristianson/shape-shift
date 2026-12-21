@@ -36,11 +36,11 @@ blind_bc    = grid_draw_line + 27   ; the target's colour on blind lines
         ERR
     ENDIF
 
-; test_game, before the test turns grid_test (easy mode only)
+; test_game, before the test turns grid_test (the tutorial's aids only)
 blind_gather
-            lda level_counter
-            cmp #$10
-            bcs ._bg_done                   ; not the tutorial
+            lda tutor_flags
+            and #TUTOR_AIDS
+            beq ._bg_done                   ; no aids
             ldx #NUM_COLUMNS-1
             lda test_rot
             and #3
@@ -79,9 +79,9 @@ blind_build
             lda #>_grid_draw_line_loop
             sta blind_ptr_n + 1
             sta blind_ptr_t + 1
-            lda level_counter
-            cmp #$10
-            bcs ._bb_done                   ; not the tutorial
+            lda tutor_flags
+            and #TUTOR_AIDS
+            beq ._bb_done                   ; no aids
             lda game_mode
             ora shape_rot
             bne ._bb_done                   ; not play, or turning

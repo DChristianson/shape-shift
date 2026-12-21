@@ -406,6 +406,13 @@ ENTER_SHIFT_HUE
             iny
             tya
             and #$0f
+            cpy #$10
+            bcs ._far_next_in_shift
+            cmp #TUTOR_BOARDS               ; the tutorial's: TUTOR_BOARDS,
+            bcc ._far_next_level            ; no boss, then the first shift
+            ldy #$10
+            bne ._far_next_level            ; always
+._far_next_in_shift
             cmp #SHIFT_SHAPES + 1
             bcc ._far_next_level            ; (the boss is SHIFT_SHAPES)
             tya                             ; past the boss: the next shift
@@ -421,6 +428,8 @@ ENTER_SHIFT_HUE
 ._far_next_level
             sty level_counter
             ldx #GM_INSTRUCT                ; the pour fills the tank for it, but
+            cpy #$10                        ; (each of the tutorial's has its page)
+            bcc ._far_next_pour
             tya                             ; a shift's first shows the shift's
             and #$0f                        ; title before, and the boss its
             beq ._far_next_pour             ; announcement

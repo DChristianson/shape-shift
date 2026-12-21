@@ -35,9 +35,13 @@ The tank shows how much power you have left. Shooting and turning use power. Com
 
 ### The tutorial
 
-TUTORIAL, under PRESS START on the title screen, starts at shift 0, the tutorial; FIRST SHIFT skips it. In the tutorial the tank stays full, and the block above the pod changes color: green if it's safe to melt, red if melting it would fail the board. (In the red shifts, an unsafe block keeps the board's color.)
+TUTORIAL, under PRESS START on the title screen, starts with the tutorial (shift 0); FIRST SHIFT skips it. The tutorial is eight boards, each after a page saying what it teaches: melting, turning, turning first, the other way round, a choice of two, one without help, and two slow bosses. Then it carries on into the first shift.
+
+In the tutorial the tank stays full, and failing a board just tries it again. On the first five boards the block above the pod changes color: green if it's safe to melt, red if melting it would fail the board.
 
 Blocks that are safe to melt are striped: at least one way of fitting the Fhorm doesn't use them. Melting one can make others unsafe, so the stripes update after each block goes. The stripes appear a moment after the board stops turning, once the game has tried the Fhorm every way round. The block above the pod is striped when it's green, and blocks below the beam or a falling drip aren't striped while it falls.
+
+The boards, their pages and what each one turns on are data in [scripts/tutorial.py](scripts/tutorial.py), which checks each board teaches what it should.
 
 ### Shifts and bosses
 

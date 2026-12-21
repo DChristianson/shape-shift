@@ -36,16 +36,6 @@ MIRROR_X = 2 * CENTER_X - 8     ; resp_obj x of an 8 pixel object mirrored about
     TIMED_AT $60b
     SIDEBAR_LINES sidebar_on, sidebar_skip
 
-; a full grid for a new shape (load_shape, in the designs bank, sets target_shape)
-refill_grid
-            lda #$f8
-            ldx #NUM_COLUMNS-1
-.refill_grid_loop            
-            sta grid,x
-            dex
-            bpl .refill_grid_loop  
-            rts
-
 rotate_grid
             bit shape_rot_dir
             bmi ._rotate_ccw

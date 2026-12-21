@@ -24,8 +24,18 @@ same: column 4 is the fullest table, and packing it keeps it in one page.
 
 The how-to-play screens (GM_HOWTO) are HOW_PAGES pages of 3 lines: their
 lines' indexes in TEXT_HOW and TEXT_HOW_C4, page * 3 + line.
+
+The tutorial's pages (GM_INSTRUCT in shift 0: a page a board, its text in
+scripts/tutorial.py) have their own tables, TUTOR_C0 .. TUTOR_C5, laid out
+the same way (the text kernel has a copy that reads them): a line's
+indexes in TUTOR_PAGE and TUTOR_PAGE_C4, board * 3 + line. Lines with the
+same text share their rows.
 """
+import os
 import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import tutorial  # noqa: E402
 
 TEXT_ROWS = 5
 TEXT_ROW_LINES = 2
@@ -171,10 +181,19 @@ def pack(table, data):
     return len(table) - n
 
 
-def build():
+# the tutorial's pages: a line's name by its text (lines alike share)
+TUTOR_TEXTS = [t for b in tutorial.BOARDS for t in b["page"]]
+assert all(len(b["page"]) == 3 for b in tutorial.BOARDS)
+TUTOR_LINES = [("TUT_%d" % i, t, None)
+               for i, t in enumerate(dict.fromkeys(TUTOR_TEXTS))]
+TUTOR_NAME = {t: n for n, t, _ in TUTOR_LINES}
+
+
+def build(lines=None):
+    lines = LINES if lines is None else lines
     tables = [[] for _ in range(6)]
     names, digits = [], []
-    for name, text, digs in LINES:
+    for name, text, digs in lines:
         names.append((name, len(tables[0])))
         cols = columns(layout(text, digs[0], slot_width(digs)) if digs else layout(text))
         for k in (0, 1, 2, 3, 5):
@@ -190,7 +209,7 @@ def build():
             for k in (0, 1, 2, 3, 5):
                 assert cols[k] == ref[k], (text, d, k)  # the digit stays in column 4
             c4 += cols[4]
-    for name, text, digs in LINES:
+    for name, text, digs in lines:
         if not digs:
             names.append((name + "_C4", pack(c4, columns(layout(text))[4])))
     for t in tables:
@@ -199,7 +218,7 @@ def build():
 
 
 def preview():
-    for name, text, digs in LINES:
+    for name, text, digs in LINES + TUTOR_LINES:
         for d in (digs or [None])[:2] if digs else [None]:
             print(name, repr(text), d if d is not None else "")
             for r in layout(text, d, slot_width(digs) if digs else 4):
@@ -238,12 +257,32 @@ def main():
     print("TEXT_HOW_C4")
     print("    byte " + ", ".join(f"TEXT_HOW_{i}_C4" for i in range(n)))
     print()
+    tutor, tnames = build(TUTOR_LINES)
     print("; the columns, rows top first, each in one page (column 4, the")
-    print("; longest, first: the others pack in after it)")
+    print("; longest, first; each of the others with the tutorial's after it)")
     for k in (4, 0, 1, 2, 3, 5):
         t = tables[k]
         print(f"    IN_ONE_PAGE {len(t)}")
         emit_table(f"TEXT_C{k}", t)
+        if k != 4:
+            assert len(t) + len(tutor[k]) <= 256, ("TUTOR shares TEXT's page", k)
+            print(f"    IN_ONE_PAGE {len(tutor[k])}")
+            emit_table(f"TUTOR_C{k}", tutor[k])
+    print(f"    IN_ONE_PAGE {len(tutor[4])}")
+    emit_table("TUTOR_C4", tutor[4])
+    print()
+    tables, names = tutor, tnames
+    print("; the tutorial's pages (scripts/tutorial.py): their own tables")
+    for name, off in names:
+        print(f"TUTOR_{name} = {off}")
+    n = len(TUTOR_TEXTS)
+    print(f"TUTOR_PAGES = {n // 3}")
+    print("TUTOR_PAGE")
+    for i in range(0, n, 3):
+        print("    byte " + ", ".join(f"TUTOR_{TUTOR_NAME[t]}" for t in TUTOR_TEXTS[i:i + 3]))
+    print("TUTOR_PAGE_C4")
+    for i in range(0, n, 3):
+        print("    byte " + ", ".join(f"TUTOR_{TUTOR_NAME[t]}_C4" for t in TUTOR_TEXTS[i:i + 3]))
     return 0
 
 

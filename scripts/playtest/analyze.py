@@ -342,6 +342,11 @@ def main():
                 m['rating'] = row['rating'] or None
         print('%s: %d attempts, %d snapshots, %d dropped frames%s' % (
             sid, len(rows), len(tl.state), tl.dropped, '' if sess.get('complete') else ' (incomplete)'))
+        tut = [x for x in sess['attempts'] if x['kind'] == 'tutorial' and 'end_n' in x]
+        if tut:
+            print('  tutorial: %d boards won, %d fails, %.0f s' % (
+                sum(x['outcome'] == 'win' for x in tut), sum(x['outcome'] == 'fail' for x in tut),
+                sum(x['end_ms'] - x['start_ms'] for x in tut) / 1000))
 
     for by in per_shape.values():
         for m in by.values():

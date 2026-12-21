@@ -108,7 +108,7 @@ TANK_PAD_LINES = 2    ; lines after the ship's, to the HMOVE line (183)
 ; bytes before each TANK_TAIL copy so that no branch in it crosses a page
 ; (a crossing costs a cycle the lines don't have): found and checked by
 ; scripts/harness/tank_pages.py (run it after changing code before them)
-TANK_PLAY_PAD = 21
+TANK_PLAY_PAD = 12
 TANK_CHROME_PAD = 4
 TANK_POUR_PAD = 76
 ; the ship's rows' colours, and the rails' (SHIP_TABLES, TANK_TRACK)
@@ -267,7 +267,7 @@ SHIFT_COL_HUE = 5
 SHIFT_COL SET {1}
 .shift_column
     ;         shapes       boss         shot turn name hue
-    SHIFT_ROW MOVE_NONE,   MOVE_BOB,    1,   1,   0,   HUE_SKY    ; 0 the tutorial
+    SHIFT_ROW MOVE_NONE,   MOVE_BOB,    1,   1,   0,   HUE_SKY    ; 0 the tutorial (_tutorial.asm)
     SHIFT_ROW MOVE_NONE,   MOVE_BOB,    1,   1,   0,   HUE_YELLOW ; 1 FHLANGE
     SHIFT_ROW MOVE_NONE,   MOVE_SWAY,   1,   1,   1,   HUE_ORANGE ; 2 KOG
     SHIFT_ROW MOVE_BOB,    MOVE_EIGHT,  1,   1,   2,   HUE_RED    ; 3 FHERRULE
@@ -423,6 +423,7 @@ MATCH_UNTESTED = 3  ; not tested since the board last turned
     byte RAIL_COLOR_0,RAIL_COLOR_1,RAIL_COLOR_2
   ENDM
 
+    include "_tutorial.asm"                ; shift 0's boards (scripts/tutorial.py)
     include "_chrome.asm"
 
 ; ----------------------------------
@@ -496,7 +497,7 @@ grid_gfx_3 ds NUM_COLUMNS
 grid_gfx_4 ds NUM_COLUMNS
 
 ; the title screen (bank 1) borrows the board's RAM: play reloads it all
-; (load_shape, refill_grid, load_gfx; draw_line_copy every frame) first
+; (load_shape, load_gfx; draw_line_copy every frame) first
 title_mask    = target_row  ; (TITLE_MASK_BYTES) the logo's masks, L then R: from
                             ; target_row through stream_hmbl (all reset or
                             ; recomputed before play reads them)
@@ -556,6 +557,9 @@ anim_state    ds 3 ; a board transition's own (the one running); in play,
 move_cycle    = anim_state ; the final bosses' pattern count (move_tick); the screens bank's
                    ; and text screens' borrowed RAM never includes these
 how_page      = anim_state ; the how-to page showing (GM_HOWTO)
+tutor_flags   = anim_state + 1 ; in play and the entrances before it: the
+                   ; board's flags (TUTOR_FLAGS: the tutorial's, else 0), set
+                   ; in overscan (tutor_flags_tick, bank 7) for the next frame
 press_msg     = anim_state ; the title's strip: its message's first line (PRESS_MSG_*)
 game_opts     ds 1 ; the player's options (OPT_*, low nibble), kept from game
                    ; to game (CleanStart clears them). Its high nibble is the
@@ -1551,7 +1555,6 @@ mode_timeout
     DEF_LBL timeout_load
             JMP_LBL load_shape              ; designs bank: target_shape
     DEF_LBL load_shape_return
-            jsr refill_grid
             jsr test_grid_copy
             jsr load_gfx
             ; a full board looks the same at every angle: drop any rotation
@@ -1628,24 +1631,26 @@ POWER_GE_SELF
 
 ;-----------------------------------------------------------------------
     START_BANK 6
-    include "_logic.asm"
-    include "_anim_enter.asm"
-    include "_anim_exit.asm"
-    include "_move.asm"
-
 ; the play screen's tank and track, from the game bank's HMOVE line (its
 ; draw_return): TANK_TAIL with the beam's dots, the power rail and return
-; power. Its loops and tables each in one page (a crossing costs a cycle)
+; power. First in the bank, so the logic after it can grow without moving
+; it. Its loops and tables each in one page (a crossing costs a cycle)
     ds TANK_PLAY_PAD, 0                     ; (none of its branches crosses a page)
     DEF_LBL tank_play
     TANK_TAIL target_shape, TANK_SHIP_GFX, 1, tank_play_track
     IN_ONE_PAGE 32 + 8 + 3
     SHIP_TABLES TANK_SHIP_GFX, TANK_SHIP_COLOR, TANK_RAIL_COLOR
-    include "_easy.asm"                     ; (after the tank: it moves nothing)
+
+    include "_logic.asm"
+    include "_anim_enter.asm"
+    include "_anim_exit.asm"
+    include "_move.asm"
+
     END_BANK
 
 ;-----------------------------------------------------------------------
     START_BANK 7
+    include "_tutor.asm"
     include "_audio.asm"
     END_BANK
 

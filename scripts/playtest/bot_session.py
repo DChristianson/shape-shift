@@ -5,10 +5,12 @@ player, and write a session in the page's format (for analyze.py).
         [--boards N] [--seed S] [--hesitate MEAN] [--error P] [--abort P]
         [--shift K]
 
-The page's controller, as playtest.js runs it: the same override (target,
-grid_test, test_rot, level_counter, a full tank) in the same modes, the
-same attempt records (three tries at a shape, then the next), and the same
-delta log. The player, with known habits, so analyze.py's measures can be
+The page's controller, as playtest.js runs it: first the game's own
+tutorial boards (study.tutorial: the title held on TUTORIAL, no override,
+then the handoff to the shift in the last one's exit), then the same
+override (target, grid_test, test_rot, level_counter, a full tank) in the
+same modes, the same attempt records (three tries at a shape, then the
+next), and the same delta log. The player, with known habits, so analyze.py's measures can be
 checked against them:
 
   --hesitate  mean frames of idle before each decision (exponential)
@@ -81,7 +83,9 @@ def main():
 
     picks = study['study'][:]
     rng.shuffle(picks)
-    queue = [{'kind': 'warmup', 'shape': s} for s in study['warmups']] + \
+    queue = [{'kind': 'tutorial', 'board': i, 'shape': {'id': 'tutorial-%d' % (i + 1)}}
+             for i in range(study.get('tutorial', 0))] + \
+            [{'kind': 'warmup', 'shape': s} for s in study['warmups']] + \
             [{'kind': 'study', 'shape': s} for s in picks[:a.boards]]
     session = {
         'format': 1, 'study_hash': study['study_hash'], 'rom': a.rom, 'rom_sha256': None,
@@ -92,7 +96,7 @@ def main():
         'bot': {'hesitate': a.hesitate, 'error': a.error, 'abort': a.abort},
     }
     M = study['modes']
-    st = {'qi': 0, 'here': 0, 'attempt': None, 'prev': None, 'prev_mode': -1, 'n': 0}
+    st = {'qi': 0, 'here': 0, 'attempt': None, 'prev': None, 'prev_mode': -1, 'n': 0, 'handoff': False}
     shown = {'idle': [], 'errors': 0, 'aborts': 0, 'melts': 0, 'turns': 0}
 
     # the page's controller, once a frame (after the frame ran)
@@ -108,7 +112,12 @@ def main():
         st['prev'] = vals
         mode = ram[off('game_mode')]
         q = queue[st['qi']] if st['qi'] < len(queue) else None
-        if q and mode in M['override']:
+        if q and q['kind'] == 'tutorial':
+            if mode == M['title']:
+                ram[study['ram']['game_opts']] &= ~study['opt_shift1'] & 0xff
+        elif st['handoff'] and mode in M['win_exit']:
+            ram[off('level_counter')] = a.shift << 4
+        elif q and mode in M['override']:
             cols = q['shape']['cols']
             for k in range(5):
                 ram[off('target_shape', k)] = cols[k]
@@ -116,6 +125,8 @@ def main():
             ram[study['ram']['test_rot']] = 0
             ram[off('level_counter')] = (a.shift << 4) | 1
             ram[off('tank_dry')] = 0
+        if st['handoff'] and mode in M['override']:
+            st['handoff'] = False
         if mode != st['prev_mode']:
             if mode == M['shape'] and not st['attempt'] and q:
                 st['here'] += 1
@@ -123,7 +134,8 @@ def main():
                     'kind': q['kind'], 'id': q['shape']['id'], 'index': st['qi'],
                     'attempt': st['here'], 'shift': ram[off('level_counter')] >> 4,
                     'start_n': st['n'], 'start_ms': st['n'] * 17,
-                    'target_ok': all(ram[off('target_shape', k)] == q['shape']['cols'][k] for k in range(5)),
+                    'target_ok': ram[off('level_counter')] == q['board'] if q['kind'] == 'tutorial' else
+                    all(ram[off('target_shape', k)] == q['shape']['cols'][k] for k in range(5)),
                     'tank_start': ram[off('tank_dry')]}
             elif st['attempt'] and st['prev_mode'] == M['shape'] and mode in (M['win'], M['fail'], M['gameover']):
                 att = st['attempt']
@@ -133,7 +145,13 @@ def main():
                 att['tank_end'] = ram[off('tank_dry')]
                 session['attempts'].append(att)
                 st['attempt'] = None
-                if att['outcome'] == 'win':
+                if att['kind'] == 'tutorial':
+                    if att['outcome'] == 'win':
+                        nq = queue[st['qi'] + 1] if st['qi'] + 1 < len(queue) else None
+                        st['handoff'] = not nq or nq['kind'] != 'tutorial'
+                        st['qi'] += 1
+                        st['here'] = 0
+                elif att['outcome'] == 'win':
                     turns = st.get('turns_here', 0)
                     att['rating'] = min(5, 1 + turns)
                     st['qi'] += 1

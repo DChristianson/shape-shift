@@ -81,7 +81,7 @@ TEXT_HOW_C4
     byte TEXT_HOW_0_C4, TEXT_HOW_1_C4, TEXT_HOW_2_C4, TEXT_HOW_3_C4, TEXT_HOW_4_C4, TEXT_HOW_5_C4, TEXT_HOW_6_C4, TEXT_HOW_7_C4, TEXT_HOW_8_C4, TEXT_HOW_9_C4, TEXT_HOW_10_C4, TEXT_HOW_11_C4
 
 ; the columns, rows top first, each in one page (column 4, the
-; longest, first: the others pack in after it)
+; longest, first; each of the others with the tutorial's after it)
     IN_ONE_PAGE 254
 TEXT_C4
     byte $e0, $a0, $a0, $a0, $e0, $40, $c0, $40, $40, $e0, $e0, $20, $e0, $80, $e0, $e0
@@ -112,6 +112,14 @@ TEXT_C0
     byte $01, $01, $01, $04, $04, $07, $04, $04, $00, $00, $00, $00, $00, $00, $00, $00
     byte $00, $00, $39, $25, $39, $21, $20, $00, $00, $00, $00, $00, $00, $00, $00, $00
     byte $00, $07, $08, $06, $01, $0e, $0e, $04, $04, $04, $04, $00, $00, $00, $00, $00
+    IN_ONE_PAGE 95
+TUTOR_C0
+    byte $39, $25, $39, $21, $21, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $25
+    byte $25, $25, $25, $19, $00, $00, $00, $00, $00, $0e, $04, $04, $04, $04, $00, $00
+    byte $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $0c, $12, $12
+    byte $12, $0c, $00, $00, $00, $00, $00, $07, $02, $02, $02, $02, $01, $01, $01, $01
+    byte $01, $12, $1a, $16, $12, $12, $01, $00, $00, $00, $00, $00, $00, $00, $00, $00
+    byte $00, $00, $00, $00, $00, $04, $04, $05, $06, $04, $00, $01, $01, $01, $00
     IN_ONE_PAGE 160
 TEXT_C1
     byte $3a, $42, $33, $0a, $72, $49, $4a, $7a, $4a, $49, $3a, $42, $33, $0a, $72, $af
@@ -124,6 +132,14 @@ TEXT_C1
     byte $3d, $25, $25, $99, $a5, $a5, $a5, $99, $73, $24, $24, $24, $23, $61, $91, $f1
     byte $91, $91, $27, $28, $26, $21, $ce, $e3, $94, $94, $94, $e3, $1d, $09, $09, $09
     byte $08, $49, $4a, $7a, $4a, $49, $97, $94, $97, $95, $64, $1c, $12, $1c, $10, $10
+    IN_ONE_PAGE 95
+TUTOR_C1
+    byte $cf, $28, $ce, $48, $2f, $73, $24, $24, $24, $23, $61, $91, $f1, $91, $91, $c1
+    byte $22, $c2, $02, $01, $73, $24, $24, $24, $23, $97, $94, $f7, $94, $97, $01, $00
+    byte $00, $00, $00, $03, $02, $03, $02, $02, $93, $d4, $b4, $94, $93, $e9, $49, $4f
+    byte $49, $49, $00, $00, $00, $00, $00, $44, $45, $55, $6d, $44, $c9, $2a, $ca, $0a
+    byte $09, $60, $91, $90, $90, $61, $d2, $92, $9e, $92, $92, $71, $4a, $72, $4a, $71
+    byte $04, $06, $05, $04, $04, $52, $52, $5e, $d2, $52, $ef, $08, $0e, $08, $ef
     IN_ONE_PAGE 160
 TEXT_C2
     byte $57, $54, $d7, $54, $54, $9c, $52, $5c, $54, $92, $4c, $52, $de, $52, $52, $70
@@ -136,6 +152,14 @@ TEXT_C2
     byte $c3, $02, $e2, $0e, $09, $09, $09, $ee, $08, $8d, $8a, $88, $08, $c8, $28, $c8
     byte $28, $cf, $48, $48, $78, $48, $48, $22, $a2, $aa, $b6, $22, $2e, $29, $2e, $2a
     byte $c9, $9c, $49, $48, $48, $89, $24, $b5, $2c, $24, $a5, $64, $94, $95, $96, $64
+    IN_ONE_PAGE 95
+TUTOR_C2
+    byte $39, $42, $31, $08, $73, $08, $8d, $8a, $88, $08, $c8, $28, $c8, $28, $cf, $9c
+    byte $52, $5c, $54, $92, $0e, $84, $84, $84, $04, $8e, $09, $0e, $09, $8e, $d2, $92
+    byte $92, $92, $8c, $d7, $14, $97, $15, $14, $22, $a2, $aa, $b6, $22, $7b, $42, $73
+    byte $42, $7a, $00, $00, $00, $00, $00, $c2, $22, $22, $23, $c2, $d2, $14, $18, $14
+    byte $d2, $ee, $04, $c4, $24, $c4, $9c, $a0, $98, $84, $b8, $8e, $50, $4c, $42, $9c
+    byte $4c, $d2, $52, $52, $4c, $f4, $86, $e5, $84, $f4, $4b, $69, $59, $49, $49
     IN_ONE_PAGE 160
 TEXT_C3
     byte $b8, $10, $10, $10, $10, $88, $d8, $a8, $88, $88, $e7, $94, $e7, $84, $87, $e9
@@ -148,6 +172,14 @@ TEXT_C3
     byte $95, $94, $53, $1e, $10, $1c, $10, $10, $bd, $a1, $b9, $a1, $bd, $31, $4a, $4a
     byte $4a, $31, $97, $94, $97, $94, $64, $91, $d0, $b0, $90, $90, $48, $68, $58, $48
     byte $48, $e1, $02, $c3, $22, $c2, $e2, $02, $c2, $22, $c1, $5e, $50, $5c, $d0, $5e
+    IN_ONE_PAGE 95
+TUTOR_C3
+    byte $c7, $04, $87, $44, $84, $bd, $a1, $b9, $a1, $bd, $31, $4a, $4a, $4a, $31, $38
+    byte $25, $25, $25, $38, $97, $94, $97, $95, $64, $31, $4a, $4b, $4a, $32, $e4, $96
+    byte $e5, $a4, $94, $1d, $a0, $18, $04, $b8, $3a, $12, $13, $12, $12, $84, $44, $85
+    byte $86, $44, $00, $00, $00, $00, $00, $26, $29, $af, $69, $29, $19, $25, $25, $25
+    byte $19, $e5, $95, $e5, $a5, $95, $75, $25, $25, $25, $25, $77, $84, $67, $14, $e7
+    byte $8b, $8a, $8b, $52, $23, $8b, $89, $89, $89, $89, $b9, $25, $39, $29, $25
     IN_ONE_PAGE 160
 TEXT_C5
     byte $00, $00, $00, $00, $00, $e0, $a0, $e0, $a0, $e0, $00, $00, $00, $00, $00, $9e
@@ -160,3 +192,78 @@ TEXT_C5
     byte $80, $80, $80, $e0, $00, $c0, $00, $e0, $00, $00, $00, $00, $00, $00, $00, $00
     byte $00, $00, $70, $48, $70, $50, $48, $00, $00, $00, $00, $00, $00, $00, $00, $00
     byte $00, $e0, $90, $90, $90, $e0, $f0, $80, $e0, $80, $f0, $00, $00, $00, $00, $00
+    IN_ONE_PAGE 95
+TUTOR_C5
+    byte $78, $40, $70, $40, $78, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $a4
+    byte $b4, $ac, $a4, $a4, $00, $00, $00, $00, $00, $e0, $90, $90, $90, $e0, $00, $00
+    byte $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $88, $50, $20
+    byte $20, $20, $00, $00, $00, $00, $00, $e0, $00, $c0, $20, $c0, $00, $00, $00, $00
+    byte $00, $38, $40, $30, $08, $70, $80, $00, $00, $00, $80, $00, $00, $00, $00, $00
+    byte $00, $00, $00, $00, $00, $c0, $00, $80, $40, $80, $00, $00, $00, $00, $00
+    IN_ONE_PAGE 95
+TUTOR_C4
+    byte $ae, $29, $2e, $2a, $29, $0e, $04, $04, $04, $e4, $d2, $14, $18, $14, $d2, $c8
+    byte $28, $2a, $2d, $c8, $24, $b4, $2c, $24, $a4, $9c, $52, $dc, $54, $52, $80, $80
+    byte $80, $80, $80, $c0, $80, $80, $80, $80, $5e, $50, $dc, $50, $5e, $4c, $52, $5e
+    byte $d2, $52, $00, $00, $00, $00, $00, $44, $29, $10, $10, $11, $2f, $a8, $6e, $28
+    byte $2f, $cf, $28, $ce, $08, $0f, $17, $b4, $57, $14, $17, $9c, $20, $18, $04, $b8
+    byte $c0, $00, $80, $00, $c0, $89, $0a, $09, $08, $0b, $ee, $09, $c9, $09, $ee
+
+; the tutorial's pages (scripts/tutorial.py): their own tables
+TUTOR_TUT_0 = 0
+TUTOR_TUT_1 = 5
+TUTOR_TUT_2 = 10
+TUTOR_TUT_3 = 15
+TUTOR_TUT_4 = 20
+TUTOR_TUT_5 = 25
+TUTOR_TUT_6 = 30
+TUTOR_TUT_7 = 35
+TUTOR_TUT_8 = 40
+TUTOR_TUT_9 = 45
+TUTOR_TUT_10 = 50
+TUTOR_TUT_11 = 55
+TUTOR_TUT_12 = 60
+TUTOR_TUT_13 = 65
+TUTOR_TUT_14 = 70
+TUTOR_TUT_15 = 75
+TUTOR_TUT_16 = 80
+TUTOR_TUT_17 = 85
+TUTOR_TUT_18 = 90
+TUTOR_TUT_0_C4 = 0
+TUTOR_TUT_1_C4 = 5
+TUTOR_TUT_2_C4 = 10
+TUTOR_TUT_3_C4 = 15
+TUTOR_TUT_4_C4 = 20
+TUTOR_TUT_5_C4 = 25
+TUTOR_TUT_6_C4 = 30
+TUTOR_TUT_7_C4 = 35
+TUTOR_TUT_8_C4 = 40
+TUTOR_TUT_9_C4 = 45
+TUTOR_TUT_10_C4 = 50
+TUTOR_TUT_11_C4 = 55
+TUTOR_TUT_12_C4 = 60
+TUTOR_TUT_13_C4 = 65
+TUTOR_TUT_14_C4 = 70
+TUTOR_TUT_15_C4 = 75
+TUTOR_TUT_16_C4 = 80
+TUTOR_TUT_17_C4 = 85
+TUTOR_TUT_18_C4 = 90
+TUTOR_PAGES = 8
+TUTOR_PAGE
+    byte TUTOR_TUT_0, TUTOR_TUT_1, TUTOR_TUT_2
+    byte TUTOR_TUT_3, TUTOR_TUT_4, TUTOR_TUT_5
+    byte TUTOR_TUT_6, TUTOR_TUT_5, TUTOR_TUT_7
+    byte TUTOR_TUT_8, TUTOR_TUT_9, TUTOR_TUT_10
+    byte TUTOR_TUT_11, TUTOR_TUT_12, TUTOR_TUT_10
+    byte TUTOR_TUT_13, TUTOR_TUT_14, TUTOR_TUT_10
+    byte TUTOR_TUT_15, TUTOR_TUT_16, TUTOR_TUT_10
+    byte TUTOR_TUT_6, TUTOR_TUT_17, TUTOR_TUT_18
+TUTOR_PAGE_C4
+    byte TUTOR_TUT_0_C4, TUTOR_TUT_1_C4, TUTOR_TUT_2_C4
+    byte TUTOR_TUT_3_C4, TUTOR_TUT_4_C4, TUTOR_TUT_5_C4
+    byte TUTOR_TUT_6_C4, TUTOR_TUT_5_C4, TUTOR_TUT_7_C4
+    byte TUTOR_TUT_8_C4, TUTOR_TUT_9_C4, TUTOR_TUT_10_C4
+    byte TUTOR_TUT_11_C4, TUTOR_TUT_12_C4, TUTOR_TUT_10_C4
+    byte TUTOR_TUT_13_C4, TUTOR_TUT_14_C4, TUTOR_TUT_10_C4
+    byte TUTOR_TUT_15_C4, TUTOR_TUT_16_C4, TUTOR_TUT_10_C4
+    byte TUTOR_TUT_6_C4, TUTOR_TUT_17_C4, TUTOR_TUT_18_C4

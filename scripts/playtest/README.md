@@ -13,10 +13,16 @@ vendored in `site/vendor/6502ts/` and shared with the play page: the page
 reaches its RAM access through private fields (see that folder's README).
 
 Serve `site/` (for example `python3 -m http.server -d site`) and open
-`/playtest/`. A session is 2 practice shapes, then the 30 study shapes (6
-from each tier) in a random order, on shift 0 (a still board; `?shift=N`
-for another shift's movement). After each cleared shape the player rates it
-1 to 5; three fails move on. The tank is refilled for every board. At the
+`/playtest/`. A session is the game's first 3 tutorial boards (its pages,
+aids and full tank: `build_study.py --tutorial N` sets how many, 0 none),
+then 2 practice shapes, then the 30 study shapes (6 from each tier) in a
+random order, on shift 1 (a still board; `?shift=N` for another shift's
+movement). The page keeps the title on TUTORIAL, and after the last tutorial
+board's win moves the game to the shift. Tutorial attempts are logged as
+kind `tutorial`, with no rating or limit (the game retries a failed one);
+`analyze.py` sums them per session and leaves them out of the shape tables.
+After each cleared shape the player rates it 1 to 5; three fails move on.
+The tank is refilled for every board. At the
 end the player downloads a JSON file. Sessions are also kept in the
 browser's localStorage as they go.
 

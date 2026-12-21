@@ -35,7 +35,7 @@ FIELDS = [
 ]
 # read for control, not logged as changes: the frame counter (gaps), and the
 # override's own targets
-EXTRA = ['frame', 'grid_test', 'test_rot']
+EXTRA = ['frame', 'grid_test', 'test_rot', 'game_opts']
 
 LINE = re.compile(r';\s+(\d+)\s+((?:[.#]{5} ){4}[.#]{5})\s+(\d+) cells ([\d.]+)s:')
 
@@ -90,6 +90,8 @@ def main():
     ap.add_argument('out')
     ap.add_argument('--per-tier', type=int, default=6)
     ap.add_argument('--warmups', type=int, default=2)
+    ap.add_argument('--tutorial', type=int, default=3,
+                    help="the game's own tutorial boards played first (0 none)")
     a = ap.parse_args()
 
     sym = read_sym(a.sym)
@@ -111,7 +113,9 @@ def main():
         'fields': fields,
         'ram': extra,
         'modes': {'shape': 0, 'win': 1, 'fail': 2, 'title': 4, 'gameover': 9,
-                  'override': [6, 10, 11, 18]},
+                  'override': [6, 10, 11, 18], 'win_exit': [1, 12, 13, 19]},
+        'opt_shift1': 1,
+        'tutorial': a.tutorial,
         'warmups': warmups,
         'study': study,
     }

@@ -1,25 +1,20 @@
 ; bank 6: the game's logic, once a frame. Both frame loops call logic_tick
 ; in their overscan (the game bank's and the screens bank's), with X = their
-; bank. It runs the rules (movement, the tank, easy mode), then chains
-; to audio_tick (bank 7), which returns to that bank. The bank number waits
-; on the stack meanwhile: with the call, 3 bytes at most.
+; bank. The board's flags first (tutor_flags_tick, bank 7), then the rules
+; (movement, the tank), then the tutorial's (tutor_tick, bank 7: its full
+; tank, the tint), which chains to audio_tick (bank 7), which returns to
+; that bank. The bank number waits on the stack meanwhile: with the call,
+; 3 bytes at most.
 
     DEF_LBL logic_tick
             txa
             pha                             ; the bank to come back to
+            JMP_LBL tutor_flags_tick
+    DEF_LBL logic_rules
             jsr move_tick                   ; (_move.asm: no jsr in it)
             jsr move_tint                   ;   (the board where move_tick left it)
             jsr tank_tick                   ; (_anim_exit.asm: no jsr in it)
-            jsr easy_tick                   ; (_easy.asm: the tank full, the tint)
-            lda tank_dry                    ; the dry lines, for the kernels
-            lsr                             ; (TANK_UNITS a line)
-            lsr
-            sta tank_lines
-    IF TANK_UNITS != 4
-        ECHO "logic_tick: tank_lines is tank_dry / 4"
-        ERR
-    ENDIF
-            JMP_LBL audio_tick
+            JMP_LBL tutor_tick
 
 ;-----------------------------------------------------------------------
 ; board transitions: a transition the game bank's kernels draw (GM_FAR):

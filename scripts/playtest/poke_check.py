@@ -30,6 +30,7 @@ import shapes  # noqa: E402
 GM_SHAPE, GM_WIN, GM_FAIL, GM_TITLE = 0, 1, 2, 4
 GM_INSTRUCT, GM_BOSS, GM_GAMEOVER = 7, 8, 9
 OVERRIDE_MODES = {6, 10, 11, 18}          # GM_ENTER, _COLS, _ROWS, GM_FORM
+WIN_EXIT_MODES = {1, 12, 13, 19}          # GM_WIN, _COLLAPSE, _ERASE, GM_SINK
 NAMES = {0: 'SHAPE', 1: 'WIN', 2: 'FAIL', 3: 'STARTUP', 4: 'TITLE', 5: 'INTRO',
          6: 'ENTER', 7: 'INSTRUCT', 8: 'BOSS', 9: 'GAMEOVER', 10: 'ENTER_COLS',
          11: 'ENTER_ROWS', 12: 'WIN_COLLAPSE', 13: 'WIN_ERASE', 14: 'FAIL_SHAKE',
@@ -100,7 +101,10 @@ def main():
             break
     check(R('game_mode') == GM_SHAPE, 'reached play from power on (frame %d)' % i)
 
-    # the first board was the ROM's own: win it to reach the first override
+    # the first board was the ROM's own (the tutorial's first, the title's
+    # default): win it, and as the page does after the tutorial, move the
+    # level to the first case's shift in its exit, to reach the first override
+    handoff = [CASES[0][1] << 4]
     cols0 = [R('target_shape', k) for k in range(5)]
     for k in range(5):
         W('grid', cols0[k], k)
@@ -118,7 +122,10 @@ def main():
                 g = R('game_mode')
                 if not modes or modes[-1] != g:
                     modes.append(g)
+                if handoff and g in WIN_EXIT_MODES:
+                    W('level_counter', handoff[0])
                 if g in OVERRIDE_MODES:
+                    handoff.clear()
                     override(shape, shift)
                 if g == GM_SHAPE:
                     break
