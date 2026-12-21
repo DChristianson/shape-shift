@@ -38,9 +38,9 @@ blind_bc    = grid_draw_line + 27   ; the target's colour on blind lines
 
 ; test_game, before the test turns grid_test (easy mode only)
 blind_gather
-            lda game_opts
-            lsr
-            bcc ._bg_done                   ; OPT_EASY: bit 0
+            lda level_counter
+            cmp #$10
+            bcs ._bg_done                   ; not the tutorial
             ldx #NUM_COLUMNS-1
             lda test_rot
             and #3
@@ -79,9 +79,9 @@ blind_build
             lda #>_grid_draw_line_loop
             sta blind_ptr_n + 1
             sta blind_ptr_t + 1
-            lda game_opts
-            lsr
-            bcc ._bb_done                   ; not easy
+            lda level_counter
+            cmp #$10
+            bcs ._bb_done                   ; not the tutorial
             lda game_mode
             ora shape_rot
             bne ._bb_done                   ; not play, or turning

@@ -65,9 +65,10 @@ STRIPE = 4
 HUES_NTSC = [0x1c, 0x2c, 0x3c, 0x5c, 0x6c, 0x8c, 0x9c, 0xcc]
 HUES_PAL = [0x2c, 0x4c, 0x6c, 0x8c, 0xac, 0xcc, 0x9c, 0x7c]
 
-# the strip's messages, each PRESS_LINES lines: PRESS START, then the
-# modes the stick picks on the title (PRESS_MSG_*, _screens.asm)
-PRESS = ["PRESS START", "< NORMAL >", "< EASY >"]
+# the strip's messages, each PRESS_LINES lines: PRESS START, then under it
+# the start the stick picks on the title (PRESS_MSG_*, _screens.asm). '_' is
+# a narrow space, I is 1 wide: FIRST SHIFT fits in 48
+PRESS = ["PRESS START", "<TUTORIAL>", "<FIRST_SHIFT>"]
 FONT = {  # 3 x 5 (M 5 wide, N 4)
     'P': ["###", "#.#", "###", "#..", "#.."],
     'R': ["##.", "#.#", "##.", "#.#", "#.#"],
@@ -83,6 +84,11 @@ FONT = {  # 3 x 5 (M 5 wide, N 4)
     '<': ["..#", ".#.", "#..", ".#.", "..#"],
     '>': ["#..", ".#.", "..#", ".#.", "#.."],
     ' ': ["...", "...", "...", "...", "..."],
+    'F': ["###", "#..", "##.", "#..", "#.."],
+    'H': ["#.#", "#.#", "###", "#.#", "#.#"],
+    'U': ["#.#", "#.#", "#.#", "#.#", "###"],
+    'I': ["#", "#", "#", "#", "#"],
+    '_': [".", ".", ".", ".", "."],
 }
 PRESS_ROW_LINES = 2
 
@@ -197,7 +203,7 @@ def press():
         lines += [t for t in text for _ in range(PRESS_ROW_LINES)][::-1]
     print(f"PRESS_LINES = {5 * PRESS_ROW_LINES}")
     for m, msg in enumerate(PRESS):
-        name = "".join(c for c in msg if c.isalpha() or c == " ").strip().replace(" ", "_")
+        name = "".join(c for c in msg if c.isalpha() or c in " _").strip().replace(" ", "_")
         print(f"PRESS_MSG_{name} = {m * 5 * PRESS_ROW_LINES}")
     for k in range(6):
         col = [int(t[k * 8:(k + 1) * 8].replace("#", "1").replace(".", "0"), 2) for t in lines]

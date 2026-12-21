@@ -289,11 +289,12 @@ SHIFT_COL SET {1}
 ; board fails for want of power (tank_tick)
 TANK_DRY_WAIT = 5
 
-; the player's options (game_opts): easy mode, picked on the title (stick
-; left or right), keeps the tank full in play and tints the block above the
-; pod: TINT_SAFE's hue if shooting it leaves a turn of the target that
-; still fits the board, TINT_UNSAFE's if it would fail the board (tint_tick)
-OPT_EASY    = $01
+; the player's options (game_opts): where a new game starts, picked on the
+; title (stick left or right): the tutorial (shift 0) or the first shift.
+; The tutorial keeps the tank full and tints the block above the pod:
+; TINT_SAFE's hue if shooting it leaves a turn of the target that still
+; fits the board, TINT_UNSAFE's if it would fail the board (easy_tick)
+OPT_SHIFT1  = $01 ; start at shift 1, not the tutorial
 OPT_ATTRACT = $02 ; the how-to pages came from the title's idle: back to it
 OPT_FLAGS   = $0f
 TINT_SAFE   = HUE_GREEN

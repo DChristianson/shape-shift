@@ -432,17 +432,12 @@ ENTER_SHIFT_HUE
             jmp far_start
 ._far_next_load
             JMP_LBL timeout_load
-; the how-to pages: the next, if any (easy mode skips the last, the power's:
-; its tank stays full), then the first shift's title, or from the title's
-; idle (OPT_ATTRACT) the title again. Fire skips the rest (text_vblank:
-; how_page past them)
+; the how-to pages (from the title's idle, OPT_ATTRACT): the next, if
+; any, then the title again. Fire skips the rest (text_vblank: how_page
+; past them, OPT_ATTRACT cleared) and starts the game: its shift's title
 ._far_next_howto
             inc how_page
-            lda game_opts
-            and #OPT_EASY
-            eor #$ff
-            sec
-            adc #HOW_PAGES                  ; the pages shown: HOW_PAGES - easy
+            lda #HOW_PAGES
             ldx #GM_HOWTO
             cmp how_page
             beq ._far_howto_done

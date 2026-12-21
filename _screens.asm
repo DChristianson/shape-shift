@@ -141,10 +141,8 @@ SHIFT_AT          = 12      ; SHIFT stamps this long after SHAPE
 STAMP_FRAMES      = 4       ; a word's white
 PRESS_AT          = 40      ; PRESS START shows
 ; the title's idle timer (a quarter speed: 4 frames a count). Left this
-; long it shows how to play; the strip shows the mode while its bit 4 is
-; clear: PRESS START first, the mode at once after a pick
+; long (from power on or the last pick) it shows how to play
 TITLE_IDLE_FRAMES = $fe     ; 17 s
-TITLE_PICK_FRAMES = $ee     ; a pick: the mode for 16 counts, then on
 
 WORD_SHAPE_X      = 16      ; SHAPE's first pixel (playfield column 4)
 WORD_SHIFT_X      = 76      ; SHIFT's (column 19): set off to the right
@@ -157,10 +155,10 @@ TOP_LINES         = 2
 GAP_LINES         = 6
 BOTTOM_LINES      = SCREEN_LINES - TOP_LINES - FIELD_ROWS * ROW_LINES - (FIELD_ROWS - 1) * GAP_LINES
 ; the title's black strip across the fifth row: its first STRIP_AT lines
-; drawn, then a line to clean up, 2 to place, 1 to move, PRESS START, 1 to
-; clear; then the rest of the row
-STRIP_AT          = 6
-STRIP_END         = STRIP_AT + 4 + PRESS_LINES + 1
+; drawn, then a line to clean up, 2 to place, 1 to move, PRESS START, 2
+; blank, the start picked, 1 to clear; then the rest of the row (1 line)
+STRIP_AT          = 2
+STRIP_END         = STRIP_AT + 4 + PRESS_LINES + 2 + PRESS_LINES + 1
 
 ; RAM: the board's, borrowed (play reloads it all first). The field's
 ; rings stay from frame to frame; the masks are made in vblank for the
@@ -176,6 +174,8 @@ field_mask   = hm_vars + 4                  ; (6) the sliding row's six writes
 scratch      = move_t + 1                   ; (4) vblank's, the kernel's gaps'
 screen_line  = scratch                      ; PRESS START's
 screen_tmp   = scratch + 1
+screen_end   = scratch + 2                  ; the message's first line
+screen_pick  = scratch + 3                  ; the start's colour
 ; the title's
 rampp_shape  = title_vars                   ; (2) the words' colour ramps
 rampp_shift  = title_vars + 2               ; (2)
@@ -765,8 +765,9 @@ title_kernel
             GAP_START
             jmp press_kernel
 ; PRESS START in its strip across the fifth row (from the strip's first
-; line, cycle 31): 48 pixels, both players 3 copies close, P1 8 right of
-; P0, both vertically delayed; then the rest of the row, and the bottom
+; line, cycle 31), and under it the start picked (press_msg): 48 pixels
+; each, both players 3 copies close, P1 8 right of P0, both vertically
+; delayed; then the rest of the row, and the bottom
 press_kernel
             lda #PRESS_X
             ldx #0
@@ -775,33 +776,38 @@ press_kernel
             ldx #1
             jsr screen_resp
             sta WSYNC
-            sta HMOVE
-            lda #3
-            sta NUSIZ0
-            sta NUSIZ1
-            sta VDELP0
-            sta VDELP1
-            ; shown once the words are in, pulsing; drawn black otherwise
-            lda #0
-            ldx title_unform
-            bne ._press_color
-            ldx title_tick
-            cpx #PRESS_AT
-            bcc ._press_color
-            lda frame
-            and #$20
-            beq ._press_dim
-            lda #TITLE_COLOR
-            bne ._press_color               ; (always)
+            sta HMOVE                       ; 3
+            lda #3                          ; 2  5
+            sta NUSIZ0                      ; 3  8
+            sta NUSIZ1                      ; 3 11
+            sta VDELP0                      ; 3 14
+            sta VDELP1                      ; 3 17
+            ; shown once the words are in, PRESS START pulsing, the start
+            ; steady; drawn black otherwise
+            lda #0                          ; 2 19
+            sta screen_pick                 ; 3 22
+            ldx title_unform                ; 3 25
+            bne ._press_color               ; 2 27
+            ldx title_tick                  ; 3 30
+            cpx #PRESS_AT                   ; 2 32
+            bcc ._press_color               ; 2 34
+            lda #TITLE_COLOR                ; 2 36
+            sta screen_pick                 ; 3 39
+            lda frame                       ; 3 42
+            and #$20                        ; 2 44
+            beq ._press_dim                 ; 2 46
+            lda #TITLE_COLOR                ; 2 48
+            bne ._press_color               ; 3 51 (always)
 ._press_dim
             lda #ENERGY_HUE | $06
 ._press_color
-            sta COLUP0
-            sta COLUP1
-            lda press_msg                   ; the message: its lines, top first
-            clc
-            adc #PRESS_LINES - 1
-            sta screen_line
+            sta COLUP0                      ; 3 54
+            sta COLUP1                      ; 3 57
+            lda #PRESS_MSG_PRESS_START      ; 2 59  its lines, top first
+            sta screen_end                  ; 3 62
+            clc                             ; 2 64
+            adc #PRESS_LINES - 1            ; 2 66
+            sta screen_line                 ; 3 69
 
             ; the 48 pixel loop: GRP0 d0, GRP1 d1, GRP0 d2 before P0's first
             ; copy; then d3 d4 d5 and a last write, 3 cycles apart, each as
@@ -826,8 +832,46 @@ press_kernel
             sta GRP0                        ;3 54
             lda screen_line                  ;3 57
             dec screen_line                  ;5 62
-            cmp press_msg                    ;3 65  its last line drawn
+            cmp screen_end                   ;3 65  its last line drawn
             bne ._press_loop                ;3 68
+
+            ; 2 blank lines: the start picked, its colour
+            sta WSYNC
+            lda #0                          ; 2
+            sta GRP0                        ; 3  5
+            sta GRP1                        ; 3  8
+            sta GRP0                        ; 3 11
+            lda screen_pick                 ; 3 14
+            sta COLUP0                      ; 3 17
+            sta COLUP1                      ; 3 20
+            lda press_msg                   ; 3 23
+            sta screen_end                  ; 3 26
+            clc                             ; 2 28
+            adc #PRESS_LINES - 1            ; 2 30
+            sta screen_line                 ; 3 33
+            sta WSYNC
+._pick_loop
+            sta WSYNC
+            ldy screen_line                  ;3  3
+            lda PRESS_0,y                   ;4  7
+            sta GRP0                        ;3 10
+            lda PRESS_1,y                   ;4 14
+            sta GRP1                        ;3 17
+            lda PRESS_2,y                   ;4 21
+            sta GRP0                        ;3 24
+            lda PRESS_3,y                   ;4 28
+            sta screen_tmp                   ;3 31
+            ldx PRESS_4,y                   ;4 35
+            lda PRESS_5,y                   ;4 39
+            ldy screen_tmp                   ;3 42
+            sty GRP1                        ;3 45
+            stx GRP0                        ;3 48
+            sta GRP1                        ;3 51
+            sta GRP0                        ;3 54
+            lda screen_line                  ;3 57
+            dec screen_line                  ;5 62
+            cmp screen_end                   ;3 65  its last line drawn
+            bne ._pick_loop                 ;3 68
 
             sta WSYNC
             lda #0
@@ -886,9 +930,14 @@ screen_timeout
             jsr screen_set_mode
             jmp ._screen_overscan_wait
 ._timeout_new_game
-            ; a new game: a full tank, the board
-            ; in its place, shift 1's first shape
-            lda #$10
+            ; a new game: a full tank, the board in
+            ; its place, the picked shift's (0, the tutorial, or 1) first shape
+            lda game_opts
+            and #OPT_SHIFT1
+            asl
+            asl
+            asl
+            asl
             sta level_counter
             lda #0
             ldx #tank_dry - board_x
@@ -955,9 +1004,9 @@ screen_set_mode
 ; the title's input and idle, in vblank before title_update: Y = this
 ; frame's input (kept), player_input last frame's. A fresh fire press (not
 ; one held over) fades the title; a fresh stick left or right picks the
-; other mode (OPT_EASY), shown in the strip at once. The idle timer
-; (mode_timer) runs a quarter speed, and holds once fire is pressed; the
-; strip shows PRESS START and the mode by turns, on it (press_msg)
+; other start (OPT_SHIFT1: the tutorial or the first shift), shown under
+; PRESS START (press_msg), and restarts the idle timer (mode_timer), which
+; runs a quarter speed and holds once fire is pressed
 title_input
             tya
             bmi ._title_fire_up
@@ -973,9 +1022,9 @@ title_input
             and #$0c                        ; left or right, pressed this frame
             beq ._title_no_pick
             lda game_opts
-            eor #OPT_EASY
+            eor #OPT_SHIFT1
             sta game_opts
-            lda #TITLE_PICK_FRAMES
+            lda #TITLE_IDLE_FRAMES
             sta mode_timer
 ._title_no_pick
             lda title_unform
@@ -986,15 +1035,11 @@ title_input
 ._title_idle_hold
             inc mode_timer                  ; (the overscan's countdown undone)
 ._title_idle_ok
-            ldx #PRESS_MSG_PRESS_START
-            lda mode_timer
-            and #$10
-            bne ._title_msg
-            ldx #PRESS_MSG_NORMAL
+            ldx #PRESS_MSG_TUTORIAL
             lda game_opts
-            lsr                             ; OPT_EASY
+            lsr                             ; OPT_SHIFT1
             bcc ._title_msg
-            ldx #PRESS_MSG_EASY
+            ldx #PRESS_MSG_FIRST_SHIFT
 ._title_msg
             stx press_msg
             rts

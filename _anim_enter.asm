@@ -15,8 +15,12 @@
             lda game_mode
             cmp #GM_POUR
             beq ._next_board_start
-            cmp #GM_INTRO                   ; a new game: how to play first
-            bne ._next_board_play           ; (then the first shift's title)
+            cmp #GM_INTRO                   ; a new game: its shift's title;
+            bne ._next_board_play           ; the title's idle: how to play
+            ldx #GM_INSTRUCT
+            lda game_opts
+            and #OPT_ATTRACT
+            beq ._next_board_start
             ldx #GM_HOWTO
             lda #0
             sta how_page

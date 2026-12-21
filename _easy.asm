@@ -1,4 +1,4 @@
-; bank 6: easy mode (OPT_EASY, picked on the title), once a frame in
+; bank 6: the tutorial's aids (shift 0), once a frame in
 ; overscan from logic_tick, after tank_tick: in play the tank stays full,
 ; and the block above the pod is tinted (game_opts' high nibble, which the
 ; play kernel eors into that block's colour) by whether shooting it is safe.
@@ -23,8 +23,9 @@ easy_tick
             lda game_opts
             and #OPT_FLAGS                  ; no tint
             sta game_opts
-            lsr                             ; OPT_EASY: bit 0
-            bcc ._easy_done
+            lda level_counter
+            cmp #$10
+            bcs ._easy_done                 ; not the tutorial
             lda game_mode
             bne ._easy_done                 ; not play
             sta tank_dry                    ; (A = 0) full
