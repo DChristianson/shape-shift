@@ -887,9 +887,10 @@ screen_timeout
             jmp ._screen_overscan_wait
 ._timeout_new_game
             ; a new game: a full tank, the board
-            ; in its place, the first shape
-            lda #0
+            ; in its place, shift 1's first shape
+            lda #$10
             sta level_counter
+            lda #0
             ldx #tank_dry - board_x
 ._timeout_clear
             sta board_x,x                   ; board_x, board_y, (free), tank_dry

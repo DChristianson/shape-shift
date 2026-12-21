@@ -41,16 +41,17 @@
 ._next_board_start
             JMP_LBL start_mode
 
+; (by position + shift - 1: the game's shifts start at 1)
 ENTER_BY_LEVEL
 .level SET 0
     REPEAT 16 + NUM_SHIFTS
-      IF .level % 3 == 0
+      IF (.level + 2) % 3 == 0
     byte GM_ENTER
       ENDIF
-      IF .level % 3 == 1
+      IF (.level + 2) % 3 == 1
     byte GM_ENTER_COLS
       ENDIF
-      IF .level % 3 == 2
+      IF (.level + 2) % 3 == 2
     byte GM_ENTER_ROWS
       ENDIF
 .level SET .level + 1

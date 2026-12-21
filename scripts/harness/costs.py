@@ -34,7 +34,7 @@ for i in range(20):
 print('hold 30 (charge, tank)', a, '; release 1', b, '; hold 20: pays at', ev, 'mode', R('game_mode'))
 for case, x in (('refused', 28), ('taken', 0)):
     m, R, frame = fresh()
-    m.ram[sym['level_counter'] - 0x80] = 0x05   # shift 0: the board still (MOVE_NONE)
+    m.ram[sym['level_counter'] - 0x80] = 0x15   # shift 1: the board still (MOVE_NONE)
     for _ in range(3): m.ram[sym['board_x'] - 0x80] = x; frame()
     t0 = R('tank_dry'); col = R('board_color')
     if x: m.ram[sym['board_color'] - 0x80] = 0x09   # out of range, as move_tint leaves it

@@ -41,13 +41,13 @@ def grid_from_rows(rows):
     return shapes.from_rows([int(r.replace('.', '0').replace('#', '1'), 2) for r in rows])
 
 
-# (shape, shift, outcome, rotation the board is formed at)
+# (shape, shift (1-10: 0 is the tutorial), outcome, rotation the board is formed at)
 CASES = [
-    (grid_from_rows(['#...#', '.###.', '.#.#.', '.###.', '#...#']), 0, 'win', 0),
-    (grid_from_rows(['##...', '.##..', '..##.', '...##', '....#']), 3, 'win', 1),
-    (grid_from_rows(['#####', '#....', '###..', '#....', '#....']), 5, 'fail', 0),
-    (grid_from_rows(['..#..', '.###.', '#####', '.###.', '..#..']), 7, 'win', 2),
-    (grid_from_rows(['#.#.#', '#####', '..#..', '#####', '#.#.#']), 9, 'win', 3),
+    (grid_from_rows(['#...#', '.###.', '.#.#.', '.###.', '#...#']), 1, 'win', 0),
+    (grid_from_rows(['##...', '.##..', '..##.', '...##', '....#']), 4, 'win', 1),
+    (grid_from_rows(['#####', '#....', '###..', '#....', '#....']), 6, 'fail', 0),
+    (grid_from_rows(['..#..', '.###.', '#####', '.###.', '..#..']), 8, 'win', 2),
+    (grid_from_rows(['#.#.#', '#####', '..#..', '#####', '#.#.#']), 10, 'win', 3),
 ]
 
 

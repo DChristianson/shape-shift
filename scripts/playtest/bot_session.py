@@ -50,7 +50,7 @@ def main():
     ap.add_argument('--hesitate', type=float, default=30)
     ap.add_argument('--error', type=float, default=0.05)
     ap.add_argument('--abort', type=float, default=0.1)
-    ap.add_argument('--shift', type=int, default=0)
+    ap.add_argument('--shift', type=int, default=1, help='1-10 (0 is the tutorial)')
     ap.add_argument('--player', default='bot')
     a = ap.parse_args()
 

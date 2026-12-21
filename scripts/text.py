@@ -77,7 +77,7 @@ BOSSES = ["FHLANGE", "KOG", "FHERRULE", "KLINKER", "BAFHLE",
 
 # (name, text, digits a live line can show)
 LINES = [
-    ("SHIFT_N", "SHIFT {d}", HEX[:10]), # the shift: level_counter's high nibble (0-9)
+    ("SHIFT_N", "SHIFT {d}", [str(n) for n in range(11)]), # the shift: level_counter's high nibble (0 the tutorial, 1-10)
     ("FHORM_0X8", "FHORM 0x8", None),
     ("SHAPES", "SHAPES", None),
     ("SHIFT_SHAPE", "SHIFT SHAPE", None),
@@ -102,8 +102,22 @@ LINES += [("HOW_%d" % i, text, None)
           for i, text in enumerate(l for page in HOW for l in page)]
 
 
-def layout(text, digit=None):
-    """48-pixel rows: centred, a slot pushed into SLOT"""
+def glyph(d):
+    """a digit slot's glyph: its characters a pixel apart (10 is two)"""
+    g = FONT[d[0]]
+    for c in d[1:]:
+        g = [a + "." + b for a, b in zip(g, FONT[c])]
+    return g
+
+
+def slot_width(digs):
+    """a live line's slot: its widest digit, at least 4"""
+    return max([4] + [len(glyph(d)[0]) for d in digs])
+
+
+def layout(text, digit=None, slotw=4):
+    """48-pixel rows: centred, a slot (slotw wide) pushed into SLOT and
+    column 4"""
     rows = [""] * TEXT_ROWS
     slot = None
     first = True
@@ -118,8 +132,8 @@ def layout(text, digit=None):
             first = False
             if word.startswith("{d}", i):
                 slot = len(rows[0])
-                g = FONT[digit] if digit is not None else ["...."] * TEXT_ROWS
-                g = [x.ljust(4, ".") for x in g]
+                g = glyph(digit) if digit is not None else ["."] * TEXT_ROWS
+                g = [x.ljust(slotw, ".") for x in g]
                 i += 3
             else:
                 g = FONT[word[i]]
@@ -131,7 +145,7 @@ def layout(text, digit=None):
     assert width <= 48, (text, width)
     pad = (48 - width) // 2
     if slot is not None:
-        pad = min(max(pad, SLOT[0] - slot), SLOT[1] - slot)
+        pad = min(max(pad, SLOT[0] - slot), min(SLOT[1], 40 - slotw) - slot)
         assert pad >= 0 and pad + width <= 48, (text, pad, width)
     return [("." * pad + r).ljust(48, ".") for r in rows]
 
@@ -162,7 +176,7 @@ def build():
     names, digits = [], []
     for name, text, digs in LINES:
         names.append((name, len(tables[0])))
-        cols = columns(layout(text, digs[0] if digs else None))
+        cols = columns(layout(text, digs[0], slot_width(digs)) if digs else layout(text))
         for k in (0, 1, 2, 3, 5):
             tables[k] += cols[k]
         if digs:
@@ -170,9 +184,9 @@ def build():
     c4 = tables[4]
     for name, text, digs in digits:
         names.append(("DIG_" + name, len(c4)))
-        ref = columns(layout(text, digs[0]))
+        ref = columns(layout(text, digs[0], slot_width(digs)))
         for d in digs:
-            cols = columns(layout(text, d))
+            cols = columns(layout(text, d, slot_width(digs)))
             for k in (0, 1, 2, 3, 5):
                 assert cols[k] == ref[k], (text, d, k)  # the digit stays in column 4
             c4 += cols[4]
@@ -188,7 +202,7 @@ def preview():
     for name, text, digs in LINES:
         for d in (digs or [None])[:2] if digs else [None]:
             print(name, repr(text), d if d is not None else "")
-            for r in layout(text, d):
+            for r in layout(text, d, slot_width(digs) if digs else 4):
                 print("  |" + r.replace(".", " ") + "|")
 
 

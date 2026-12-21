@@ -24,7 +24,7 @@
   const SAVE_PREFIX = 'shape-shift-playtest:';
   const MAX_ATTEMPTS = 3;
   const params = new URLSearchParams(location.search);
-  const SHIFT = Math.max(0, Math.min(9, parseInt(params.get('shift') || '0', 10) || 0));
+  const SHIFT = Math.max(1, Math.min(10, parseInt(params.get('shift') || '1', 10) || 1)); // 0 is the tutorial
 
   const $ = (id) => document.getElementById(id);
   const Stellerator = $6502.Stellerator;
