@@ -1,17 +1,21 @@
-; bank 0: easy mode's venetian blinds. The blocks that are safe to shoot
-; (some turn of the target that still fits the board doesn't use them) are
-; drawn striped: missing from 2-line bands of each row (lines 2-3, 6-7 and
-; 10-11 of the 13). The same test as the tint (easy_tick), for every block.
+; bank 0: the tutorial's venetian blinds. The blocks one solution doesn't
+; use (a turn of the target that still fits the board) are drawn striped:
+; missing from 2-line bands of each row (lines 2-3, 6-7 and 10-11 of the
+; 13). The solutions take turns, BLINK_FRAMES each, so a board with two
+; ways to carve it blinks between them; a block striped at any time is safe
+; to shoot, the tint's test (easy_tick).
 ;
 ; Gathered in test_game: each frame the match test tries one turn of the
-; target, grid_test (in the board's frame). blind_gather ands its cells in
-; if it fits (no cell the grid lacks), in blind_acc over each run of 4 turns
-; (test_rot & 3 from 0 to 3; the run's first sets it all $ff): the cells
-; every fitting turn uses. Its low bits stay set if none fit. blind_build
-; (vblank) publishes the run to blind_keep once every slot of target_match
-; is fresh, so the 4 turns came after the board last turned. blind_keep's
-; bit 0 marks it good: some turn fit (a turn's frames copy grid_draw_line
-; over all of this RAM, and an untested slot clears it).
+; target, grid_test (in the board's frame). Over each run of 4 turns
+; (test_rot & 3 from 0 to 3; the run's first sets blind_acc all $ff),
+; blind_gather copies the picked turn's (blind_pick & 3) cells to blind_acc
+; if it fits (no cell the grid lacks). Its low bits stay set if not.
+; blind_build (vblank) publishes the run to blind_keep once every slot of
+; target_match is fresh, so the 4 turns came after the board last turned;
+; if the picked turn didn't fit it keeps the last and picks the next turn,
+; and every BLINK_FRAMES it picks the next anyway. blind_keep's bit 0 marks
+; it good: a turn fit (a turn's frames copy grid_draw_line over all of this
+; RAM, and an untested slot clears it).
 ;
 ; Drawn by DRAW_BOARD_0: line 0 of a row of blocks jumps through blind_ptr_t
 ; (the target's row) or blind_ptr_n (the others). Without blinds both are
@@ -31,7 +35,9 @@ blind_ptr_t = grid_draw_line + 23   ; (2)   and of the target's
 blind_tc    = grid_draw_line + 25   ; the target's tinted colour (lines 1-12)
 blind_t     = grid_draw_line + 26   ; vblank: the ball's column (4: its own)
 blind_bc    = grid_draw_line + 27   ; the target's colour on blind lines
-    IF blind_bc >= grid_draw_line + __grid_draw_line_code_size
+blind_pick  = grid_draw_line + 28   ; bits 1-0: the turn the stripes show
+BLINK_FRAMES = 64                   ; a solution's stripes (a power of 2)
+    IF blind_pick >= grid_draw_line + __grid_draw_line_code_size
         ECHO "blinds: RAM past grid_draw_line's"
         ERR
     ENDIF
@@ -44,12 +50,17 @@ blind_gather
             ldx #NUM_COLUMNS-1
             lda test_rot
             and #3
-            bne ._bg_fit                    ; 0: the run's first
+            bne ._bg_pick                   ; 0: the run's first
             lda #$ff
 ._bg_start
             sta blind_acc,x
             dex
             bpl ._bg_start
+._bg_pick
+            lda test_rot
+            eor blind_pick
+            and #3
+            bne ._bg_done                   ; not the picked turn
             ldx #NUM_COLUMNS-1
 ._bg_fit
             lda grid,x
@@ -61,7 +72,6 @@ blind_gather
             ldx #NUM_COLUMNS-1              ; it fits: the cells it uses
 ._bg_keep
             lda grid_test,x
-            and blind_acc,x
             sta blind_acc,x
             dex
             bpl ._bg_keep
@@ -99,15 +109,21 @@ blind_build
             lda test_rot
             and #3
             bne ._bb_keep                   ; a run just ended: publish it
+            lda blind_acc
+            lsr
+            bcs ._bb_next                   ; the picked turn didn't fit
             ldx #NUM_COLUMNS-1
 ._bb_publish
             lda blind_acc,x
             sta blind_keep,x
             dex
             bpl ._bb_publish
-            lda blind_keep                  ; good if a turn fit (bit 0 clear:
-            eor #1                          ; grid_test's are), else not
-            sta blind_keep                  ; (none: the board fails)
+            inc blind_keep                  ; good (bit 0 clear: grid_test's)
+            lda frame
+            and #BLINK_FRAMES - 4           ; (frame's bits 5-2)
+            bne ._bb_keep                   ; once in BLINK_FRAMES (a run ends
+._bb_next                                   ; every 4 frames): the next turn
+            inc blind_pick
 ._bb_keep
             lda blind_keep
             lsr

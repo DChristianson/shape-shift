@@ -9,19 +9,19 @@ TUTOR_MOVE   = $06 ; MOVE_* << 1
 ; bank 2: the targets and the boards they start from (load_shape)
   MAC TUTOR_DESIGN_TABLES
 TUTOR_SHAPE_0
-    byte $f8, $70, $b8, $b8, $d8, $f8, $38, $f8
+    byte $f8, $70, $b8, $b8, $80, $f8, $38, $f8
 TUTOR_SHAPE_1
-    byte $f0, $f8, $b8, $b8, $d8, $f8, $78, $78
+    byte $f0, $f8, $b8, $b8, $e0, $f8, $78, $78
 TUTOR_SHAPE_2
-    byte $f0, $f8, $a8, $a8, $d8, $c8, $f8, $38
+    byte $f0, $f8, $a8, $a8, $f8, $c8, $f8, $38
 TUTOR_SHAPE_3
-    byte $f0, $f8, $e8, $e8, $d8, $c8, $78, $78
+    byte $f0, $f8, $e8, $e8, $38, $c8, $78, $78
 TUTOR_SHAPE_4
-    byte $f8, $70, $e8, $e8, $d8, $c8, $38, $f8
+    byte $f8, $70, $e8, $e8, $08, $c8, $38, $f8
 TUTOR_GRID_0
     byte $f8, $f8, $f8, $f8, $f8, $f8, $f8, $f8
 TUTOR_GRID_1
-    byte $f8, $f8, $b8, $f8, $f8, $f8, $f8, $f8
+    byte $f8, $f8, $b8, $f8, $f0, $f8, $f8, $f8
 TUTOR_GRID_2
     byte $f8, $f8, $f8, $f8, $f8, $f8, $f8, $f8
 TUTOR_GRID_3

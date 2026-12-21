@@ -43,7 +43,7 @@ SPACE = 2
 SLOT = (32, 36)  # a digit slot starts on one of these pixels (column 4,
                  # room for the widest digit: 4)
 
-# 5 rows, top first; # = on. Letters 4 wide (M, W, V, Y 5; I 1; T 3);
+# 5 rows, top first; # = on. Letters 4 wide (M, W, V, Y 5; I, ' 1; T 3);
 # digits 3 wide (hex A-F as letters, 4) to tell 0 from O
 FONT = {
     'A': [".##.", "#..#", "####", "#..#", "#..#"],
@@ -68,6 +68,7 @@ FONT = {
     'V': ["#...#", "#...#", "#...#", ".#.#.", "..#.."],
     'W': ["#...#", "#...#", "#.#.#", "##.##", "#...#"],
     'Y': ["#...#", ".#.#.", "..#..", "..#..", "..#.."],
+    "'": ["#", "#", ".", ".", "."],
     'x': ["...", "...", "#.#", ".#.", "#.#"],
     '0': ["###", "#.#", "#.#", "#.#", "###"],
     '1': [".#.", "##.", ".#.", ".#.", "###"],

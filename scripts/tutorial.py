@@ -87,13 +87,18 @@ BOARDS = [
                '#####',
                '#####'],
          flags=AIDS, lesson='forced_other'),
-    dict(name='choose',  # two turns fit: either will do
-         page=['TWO WAYS', 'PICK ONE', ''],
-         target=['#####',
-                 '#####',
-                 '.....',
-                 '#####',
-                 '#####'],
+    dict(name='choose',  # two turns fit, a turn each: either will do (the
+         page=['TWO WAYS', 'PICK ONE', ''],  # hole: the board isn't the same turned)
+         target=['###..',
+                 '.##..',
+                 '.###.',
+                 '..##.',
+                 '..###'],
+         grid=['#####',
+               '#####',
+               '#####',
+               '#####',
+               '#.###'],
          flags=AIDS, lesson='choice'),
     dict(name='alone',  # no aids
          page=['NO STRIPES', 'THIS TIME', ''],
@@ -104,7 +109,7 @@ BOARDS = [
                  '#####'],
          flags=0, lesson='any'),
     dict(name='bob',  # a boss: up and down, slowly
-         page=['BOSSES', 'MOVE', ''],
+         page=['TURN', 'WHEN IT IS', 'CENTERED'],
          target=['..#..',
                  '.###.',
                  '#####',
@@ -112,7 +117,7 @@ BOARDS = [
                  '#####'],
          flags=MOVE['bob'] << 1 | SLOW, lesson='any'),
     dict(name='sway',  # a boss: side to side, slowly
-         page=['TURN', 'WHEN IT IS', 'CENTRED'],
+         page=["DON'T", 'OVERSHOOT', ''],
          target=['#...#',
                  '##.##',
                  '#####',
@@ -181,6 +186,37 @@ def solve(grid, target):
     return (min(ends.values()) if ends else None), ends
 
 
+def solutions(grid, target):
+    """The board's own solutions: the turns of the target that fit it as it
+    starts (in its frame), each with the fewest turns to end as it. Tracks
+    the board's turn, since a turned board is the same blocks: carving one
+    turn of the target and carving another can look alike (a full board)."""
+    wins = rotations(target)
+    best = {(grid, 0): 0}
+    heap = [(0, grid, 0)]
+    ends = {}
+    while heap:
+        t, g, r = heapq.heappop(heap)
+        if t > best.get((g, r), 99):
+            continue
+        if g in wins:
+            ends.setdefault(g, t)
+            continue
+        view = rot(g, r)
+        nxt = [(1, g, (r + 1) % 4), (1, g, (r + 3) % 4)]
+        for c in range(N):
+            b = lowest(view, c)
+            if b is not None:
+                nxt.append((0, rot(view & ~b, (4 - r) % 4), r))
+        for dt, h, rr in nxt:
+            if not fits(h, target):
+                continue  # fails
+            if t + dt < best.get((h, rr), 99):
+                best[(h, rr)] = t + dt
+                heapq.heappush(heap, (t + dt, h, rr))
+    return ends
+
+
 def fit_classes(grid, target):
     """Which of the target's turns (up to the board's own turns) the grid
     still allows: the target turns k with rot(target, k) fitting some turn
@@ -219,8 +255,12 @@ def check(b):
     elif lesson == 'choice':
         assert nrot == 2, (b['name'], 'not two turns', nrot)
         assert len(fit0) == 2, (b['name'], 'both turns should fit', len(fit0))
+        assert grid not in {rot(grid, k) for k in (1, 2, 3)}, \
+            (b['name'], 'the board is the same turned: one way, not two')
+        assert len(solutions(grid, target)) == 2, (b['name'], 'not both reachable')
+    sol = sorted(solutions(grid, target).values())
     return f'{b["name"]:10s} {lesson:15s} turns of the target {nrot}, fitting {len(fit0)}, ' \
-           f'shots {shots}, fewest turns {first}'
+           f'shots {shots}, fewest turns {first}, solutions (turns each) {sol}'
 
 
 def check_pair(a, b):

@@ -945,8 +945,12 @@ screen_timeout
             sta board_x,x                   ; board_x, board_y, (free), tank_dry
             dex
             bpl ._timeout_clear
-            lda #TANK_START_DRY             ; the tank empty: the first
-            sta tank_dry                    ; shift's title, then its pour
+            ldy #TANK_START_DRY             ; the tank empty: the first
+            lda level_counter               ; shift's title, then its pour;
+            bne ._timeout_dry               ; the tutorial's full from the
+            ldy #0                          ; start (its pages, before)
+._timeout_dry
+            sty tank_dry
             lda #PLAYER_START_X             ; the ship under the board's middle
             sta player_x
             JMP_LBL game_start              ; loads the shape, finishes this overscan
