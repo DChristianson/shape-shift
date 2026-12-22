@@ -8,23 +8,20 @@ DONE
     - fire button activates beam
  - visual 1
   - display target shape
+  - beam effect
+  - colors of grid vs player
+  - visual of timer (the power tank)
  - gameplay 1
   - detect target shape completion
   - detect target shape fail
-MVP
- - visual 1
-  - beam effect
-  - colors of grid vs player
-  - visual of timer
- - gameplay 1
   - target shape changes / restores as win/fail
-  - target completed counter
-  - timer
- - glitches 
+  - timer (power: shots and turns use it, wins refill it)
+ - glitches
   - does fail color glitch
   - is xpos of fail less somehow or is that an artifact
  - shapes
-  - 1k of shapes
+  - shape library, ten shifts of eight plus bosses
+  - categorize shape difficulty (shape features)
  - transitions
   - play
   - success
@@ -37,16 +34,26 @@ MVP
   - visual of target shape shifts
   - refhraktor style beam charge
  - sounds
-    - attract song
-    - start song
-    - new shape song
-    - beam sounds
-    - end song
+    - start, new shape, beam and game over effects (23 effects, 2 drones)
  - complications
-  - grid moves downwards
-  - grid shifts side to side?
+  - grid moves downwards (bosses, and Fhorms from shift 3)
+  - grid shifts side to side
+ - onboarding
+  - tutorial (shift 0) with pages and targeting aids
+  - how-to pages before a game and in the title's attract loop
+  - title menu: TUTORIAL / FIRST SHIFT
+ - site
+  - play online (Stellerator), playtest page
+
+TODO
+ - sounds
+    - attract song (the title has no music)
+    - start / end songs (now short effects)
+ - gameplay
+  - target completed counter or score
+ - complications
   - grids can regrow parts
-  - categorize shape difficulty
+
 STRETCH
  - gameplay
   - shoot during rotation
