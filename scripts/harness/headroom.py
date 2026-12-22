@@ -28,7 +28,9 @@ def step(cpu):
 vcs.step = step
 rng = random.Random(1)
 def inputs():
-    for _ in range(240): yield 0xFF, False
+    for _ in range(230): yield 0xFF, False
+    for _ in range(2): yield 0x7F, False       # right on the title: FIRST SHIFT
+    for _ in range(8): yield 0xFF, False
     for _ in range(4): yield 0xFF, True
     for _ in range(4): yield 0xFF, False
     while True:

@@ -5,6 +5,7 @@ refused and a taken turn.
 """
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import vcs
 from vcs import Machine
 rom, symf = sys.argv[1:3]
 sym = {}
@@ -18,7 +19,7 @@ def fresh():
     def frame(stick=0xFF, fire=False):
         m.swcha = stick; m.inpt4 = 0 if fire else 0x80; m.run_frame()
     for i in range(3000):
-        frame(fire=(i % 200) < 3)
+        frame(stick=vcs.title_stick(i), fire=(i % 200) < 3)
         if R('game_mode') == 0: break
     for _ in range(60): frame()
     return m, R, frame

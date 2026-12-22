@@ -13,7 +13,7 @@ for l in open(symf):
 R = lambda n: sym[n] - 0x80
 m = Machine(open(rom,'rb').read()); m.cpu.pc = m.read(0xFFFC) | (m.read(0xFFFD) << 8)
 for i in range(3000):                       # start, then on to play
-    m.inpt4 = 0 if 240 <= i < 244 else 0x80
+    m.swcha = vcs.title_stick(i - 40); m.inpt4 = 0 if 240 <= i < 244 else 0x80
     m.run_frame()
     if i > 244 and m.ram[R('game_mode')] == 0: break
 for i in range(10): m.run_frame()

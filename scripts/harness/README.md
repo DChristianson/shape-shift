@@ -11,9 +11,14 @@ the TIM64T write; with that, its frame line counts matched Stella's. Its rendere
 honours CTRLPF's playfield priority (bit 2), which the title's carriers use
 for a curtain.
 
-The other scripts drive one input script: power on, the title, a fire
-press, then seeded random stick and fire, with a forced win every 1000
-frames. Two builds run on it see the same inputs.
+The other scripts drive one input script: power on, the title, right on
+the stick to pick FIRST SHIFT, a fire press, then seeded random stick and
+fire, with a forced win every 1000 frames. Two builds run on it see the
+same inputs. Picking FIRST SHIFT matters: the title's default is the
+tutorial (shift 0), where the tank stays full and the targeting aids are
+on, so power and cost checks would measure nothing. Scripts that press
+fire every 200 frames take the stick from `vcs.title_stick(i)`, which
+presses right at frames 190-191; `shift_walk.py` sets the level itself.
 
 | Script | What it checks |
 |---|---|
