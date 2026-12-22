@@ -23,7 +23,8 @@
 txt_ofs      = target_row   ; this line's TEXT_<NAME>: columns 0-3 and 5 (Y)
 txt_dig      = target_col   ; and its column 4's (X): a digit's, or the same
 txt_tmp      = ball_slot    ; the kernel's: column 4's byte
-txt_k        = beam_fire    ; the text line drawn next, 0-2
+txt_k        = beam_fire    ; the text line drawn next, 0-2; in vblank,
+                            ; bit 7: the tutorial's tables (TUTOR_*)
 txt_tread    = beam_enabl   ; the ship's tread frame * 8, for the track
 txt_line_ofs = board_pos    ; (3) each line's txt_ofs,
 txt_line_dig = board_pos + 3 ; (3) txt_dig (the third: hm_vars, the
@@ -100,6 +101,8 @@ TEXT_GAP_3 = 175 - 36 - TEXT_GAP_0 - TEXT_GAP_1 - TEXT_GAP_2 - 3 * (1 + TEXT_LIN
             sta NUSIZ1
 
 ;; the lines: their text and colour, for this mode
+            lda #0                          ; the tables: TEXT_* (but the
+            sta txt_k                       ; tutorial's pages)
             lda level_counter               ; the shift's digit: X = shift * 5
             lsr
             lsr
@@ -111,6 +114,10 @@ TEXT_GAP_3 = 175 - 36 - TEXT_GAP_0 - TEXT_GAP_1 - TEXT_GAP_2 - 3 * (1 + TEXT_LIN
             adc txt_tmp                     ; (carry clear: shift < 16)
             tax
             lda game_mode
+            cmp #GM_HOWTO
+            bne ._text_not_howto
+            jmp ._text_howto                ; (out of a branch's reach)
+._text_not_howto
             cmp #GM_VICTORY
             bne ._text_not_victory
             jmp ._text_victory              ; (out of a branch's reach)
@@ -119,7 +126,14 @@ TEXT_GAP_3 = 175 - 36 - TEXT_GAP_0 - TEXT_GAP_1 - TEXT_GAP_2 - 3 * (1 + TEXT_LIN
             beq ._text_boss
             bcs ._text_gameover
 
-;; GM_INSTRUCT: SHIFT n / FHORM 0x8 / SHAPES
+;; GM_INSTRUCT: SHIFT n / FHORM 0x8 / SHAPES; in shift 0, the tutorial,
+;; the board's page (scripts/tutorial.py) from the TUTOR tables
+            lda level_counter
+            cmp #$10
+            bcs ._text_instruct_shift
+            jmp text_tutor_page             ; (after the kernels: room)
+._text_instruct_shift
+            clc                             ; (the adc below)
             lda #TEXT_SHIFT_N
             sta txt_line_ofs
             txa
@@ -127,9 +141,11 @@ TEXT_GAP_3 = 175 - 36 - TEXT_GAP_0 - TEXT_GAP_1 - TEXT_GAP_2 - 3 * (1 + TEXT_LIN
             sta txt_line_dig
             lda #TEXT_FHORM_0X8
             sta txt_line_ofs + 1
+            lda #TEXT_FHORM_0X8_C4
             sta txt_line_dig + 1
             lda #TEXT_SHAPES
             sta txt_line_ofs + 2
+            lda #TEXT_SHAPES_C4
             sta txt_line_dig + 2
             lda #ENERGY_COLOR
             sta txt_line_col
@@ -142,13 +158,15 @@ TEXT_GAP_3 = 175 - 36 - TEXT_GAP_0 - TEXT_GAP_1 - TEXT_GAP_2 - 3 * (1 + TEXT_LIN
 ._text_boss
             lda #TEXT_SHIFT_SHAPE
             sta txt_line_ofs
+            lda #TEXT_SHIFT_SHAPE_C4
             sta txt_line_dig
             lda #TEXT_INCOMING
             sta txt_line_ofs + 1
+            lda #TEXT_INCOMING_C4
             sta txt_line_dig + 1
             jsr text_boss_name
             sta txt_line_ofs + 2
-            sta txt_line_dig + 2
+            stx txt_line_dig + 2
             lda #WHITE
             sta txt_line_col
             lda frame
@@ -167,6 +185,7 @@ TEXT_GAP_3 = 175 - 36 - TEXT_GAP_0 - TEXT_GAP_1 - TEXT_GAP_2 - 3 * (1 + TEXT_LIN
 ._text_gameover
             lda #TEXT_GAME_OVER
             sta txt_line_ofs
+            lda #TEXT_GAME_OVER_C4
             sta txt_line_dig
             lda #TEXT_SHIFT_N
             sta txt_line_ofs + 1
@@ -190,7 +209,7 @@ TEXT_GAP_3 = 175 - 36 - TEXT_GAP_0 - TEXT_GAP_1 - TEXT_GAP_2 - 3 * (1 + TEXT_LIN
 ._text_gameover_boss
             jsr text_boss_name
             sta txt_line_ofs + 2
-            sta txt_line_dig + 2
+            stx txt_line_dig + 2
 ._text_gameover_color
             lda #RED
             sta txt_line_col
@@ -203,12 +222,15 @@ TEXT_GAP_3 = 175 - 36 - TEXT_GAP_0 - TEXT_GAP_1 - TEXT_GAP_2 - 3 * (1 + TEXT_LIN
 ._text_victory
             lda #TEXT_ALL_SHIFTS
             sta txt_line_ofs
+            lda #TEXT_ALL_SHIFTS_C4
             sta txt_line_dig
             lda #TEXT_FHORMED
             sta txt_line_ofs + 1
+            lda #TEXT_FHORMED_C4
             sta txt_line_dig + 1
             lda #TEXT_WELL_DONE
             sta txt_line_ofs + 2
+            lda #TEXT_WELL_DONE_C4
             sta txt_line_dig + 2
             lda #WHITE
             sta txt_line_col
@@ -223,7 +245,47 @@ TEXT_GAP_3 = 175 - 36 - TEXT_GAP_0 - TEXT_GAP_1 - TEXT_GAP_2 - 3 * (1 + TEXT_LIN
             sta txt_line_col + 1
             jmp text_vblank_end
 
-; A = the shift's boss's line (its name: the shift table's)
+
+;; GM_HOWTO: the page's 3 lines (the target shows beside them: the first
+;; page points at it). Fire, once the page has shown HOWTO_SKIP_AFTER,
+;; skips the rest, into the game: from the title's idle too
+._text_howto
+            lda how_page
+            asl
+            adc how_page                    ; (carry clear: a few pages)
+            tay                             ; page * 3
+            ldx #0
+._text_howto_line
+            lda TEXT_HOW,y
+            sta txt_line_ofs,x
+            lda TEXT_HOW_C4,y
+            sta txt_line_dig,x
+            lda HOWTO_COLOR,x
+            sta txt_line_col,x
+            iny
+            inx
+            cpx #3
+            bne ._text_howto_line
+            bit player_input
+            bmi ._text_howto_done           ; fire up
+            lda mode_timer
+            cmp #HOWTO_FRAMES - HOWTO_SKIP_AFTER + 1
+            bcs ._text_howto_done           ; too soon
+            lda #HOW_PAGES                  ; past the last page: the game next
+            sta how_page                    ; (the dispatcher's NEXT_HOWTO)
+            lda game_opts
+            and #~OPT_ATTRACT & $ff
+            sta game_opts
+            lda #1                          ; out this frame
+            sta mode_timer
+._text_howto_done
+            jmp text_vblank_end
+
+HOWTO_COLOR
+    byte ENERGY_COLOR, WHITE, WHITE
+
+; A = the shift's boss's line (its name: the shift table's), X its
+; column 4's
 text_boss_name
             lda level_counter
             lsr
@@ -231,8 +293,10 @@ text_boss_name
             lsr
             lsr
             tay
-            ldx SHIFT_NAME,y
-            lda TEXT_BOSS,x
+            lda SHIFT_NAME,y
+            tay
+            ldx TEXT_BOSS_C4,y
+            lda TEXT_BOSS,y
             rts
 
 ; the shift table's column this bank reads (shape-shift.asm)
@@ -251,10 +315,18 @@ text_vblank_end
             bmi ._text_vblank_wait
             sta WSYNC
             stx VBLANK                      ; 3
-            SLEEP 29                        ;29 32
+            bit txt_k                       ; 3  6  the tutorial's pages: theirs
+            bpl ._text_vblank_text          ; 2  8
+            jmp text_vblank_tutor           ; 3 11
+._text_vblank_text                          ;    9
+    IF (._text_vblank_text & $ff00) != ((._text_vblank_text - 3) & $ff00)
+        ECHO "text_vblank_end: its branch crosses a page"
+        ERR
+    ENDIF
+            SLEEP 23                        ;23 32
             jmp text_kernel                 ; 3 35
 
-; TEXT_TAIL row: the rest of a text line (or the setup line before one),
+; TEXT_TAIL row, tables: the rest of a text line (or the setup line before one),
 ; from cycle 35 or more: the next line's first two bytes
 ; (row `row`), stored now that this line's copies are drawn (past pixel 86:
 ; cycle 52). The players are delayed: GRP0, GRP1 here put byte 0 on screen
@@ -262,26 +334,26 @@ text_vblank_end
   MAC TEXT_TAIL
             SLEEP 5                         ; 5 53
             ldy txt_ofs                     ; 3 56
-            lda TEXT_C0 + {1},y             ; 4 60
+            lda {2}_C0 + {1},y              ; 4 60
             sta GRP0                        ; 3 63
-            lda TEXT_C1 + {1},y             ; 4 67
+            lda {2}_C1 + {1},y              ; 4 67
             sta GRP1                        ; 3 70
             sta WSYNC                       ; 3 73
   ENDM
 
-; TEXT_HEAD row: a text line to cycle 48: byte 2,
+; TEXT_HEAD row, tables: a text line to cycle 48: byte 2,
 ; then bytes 3, 4, 5 and a last write, 3 cycles apart, each as the copy
 ; before it ends (P0 at TEXT_X: its copies end at pixels 45, 61, 77 and
 ; P1's at 53, 69: cycles 38, 43, 48 and 41, 46)
   MAC TEXT_HEAD
             SLEEP 5                         ; 5  5
-            lda TEXT_C2 + {1},y             ; 4  9
+            lda {2}_C2 + {1},y              ; 4  9
             sta GRP0                        ; 3 12  byte 2 (and P1's byte 1)
             ldx txt_dig                     ; 3 15
-            lda TEXT_C4 + {1},x             ; 4 19
+            lda {2}_C4 + {1},x              ; 4 19
             sta txt_tmp                     ; 3 22
-            ldx TEXT_C5 + {1},y             ; 4 26
-            lda TEXT_C3 + {1},y             ; 4 30
+            ldx {2}_C5 + {1},y              ; 4 26
+            lda {2}_C3 + {1},y              ; 4 30
             ldy txt_tmp                     ; 3 33
             SLEEP 3                         ; 3 36
             sta GRP1                        ; 3 39  byte 3 (P0: byte 2)
@@ -290,11 +362,12 @@ text_vblank_end
             sta GRP0                        ; 3 48  (P1: byte 5)
   ENDM
 
-; the screen, from the first line after vblank (36), cycle 35: the gaps and
-; the three text lines, to line 175; then the chrome. Every line ends with
+; TEXT_KERNEL tables: the screen, from the first line after vblank (36),
+; cycle 35: the gaps and the three text lines (from tables: TEXT, or the
+; tutorial's TUTOR), to line 175; then the chrome. Every line ends with
 ; a WSYNC; all but the text lines' are the gap's, with nothing on them
-    TIMED_AT $200
-text_kernel
+  MAC TEXT_KERNEL
+            SUBROUTINE
             ldx #0
             stx txt_k                       ; X = the text line next
             ldy #TEXT_GAP_0
@@ -327,18 +400,18 @@ text_kernel
             lda txt_line_dig,x              ; 4 26
             sta txt_dig                     ; 3 29
             SLEEP 3                         ; 3 32
-            TEXT_TAIL 0                     ;   37
+            TEXT_TAIL 0, {1}                ;   37
 ;; the text line: TEXT_ROWS rows, each TEXT_ROW_LINES lines
 TXT_ROW_I       SET 0
     REPEAT TEXT_ROWS
 TXT_LINE_I      SET 1
       REPEAT TEXT_ROW_LINES
-            TEXT_HEAD TXT_ROW_I
+            TEXT_HEAD TXT_ROW_I, {1}
         IF TXT_LINE_I < TEXT_ROW_LINES
-            TEXT_TAIL TXT_ROW_I
+            TEXT_TAIL TXT_ROW_I, {1}
         ELSE
           IF TXT_ROW_I < TEXT_ROWS - 1
-            TEXT_TAIL TXT_ROW_I + 1
+            TEXT_TAIL TXT_ROW_I + 1, {1}
           ENDIF
         ENDIF
 TXT_LINE_I      SET TXT_LINE_I + 1
@@ -357,6 +430,41 @@ TXT_ROW_I       SET TXT_ROW_I + 1
             ldx txt_k                       ; 3  8
             ldy TEXT_GAP-1,x                ; 4 12  this one and the rest
             jmp ._text_gap_side             ; 3 15
+  ENDM
+
+    TIMED_AT $200
+text_kernel
+    TEXT_KERNEL TEXT
+tutor_kernel                                ; the tutorial's pages
+    TEXT_KERNEL TUTOR
+
+; text_vblank_end's, for the tutorial's kernel: cycle 11
+text_vblank_tutor
+            SLEEP 21                        ;21 32
+            jmp tutor_kernel                ; 3 35
+
+;; GM_INSTRUCT in shift 0 (A = level_counter, the board): its page's 3
+;; lines, from the TUTOR tables
+text_tutor_page
+            sta txt_tmp                     ; board * 3
+            asl
+            adc txt_tmp                     ; (carry clear: A < $10)
+            tay
+            ldx #0
+.text_tutor_line
+            lda TUTOR_PAGE,y
+            sta txt_line_ofs,x
+            lda TUTOR_PAGE_C4,y
+            sta txt_line_dig,x
+            lda HOWTO_COLOR,x
+            sta txt_line_col,x
+            iny
+            inx
+            cpx #3
+            bne .text_tutor_line
+            lda #$80                        ; the tutorial's kernel
+            sta txt_k
+            jmp text_vblank_end
 
 TEXT_GAP
     byte TEXT_GAP_1, TEXT_GAP_2, TEXT_GAP_3

@@ -1,12 +1,45 @@
 ; bank 2: board designs. The target shapes (_shapes.asm, from
 ; scripts/shapes.py), and load_shape, which the game bank jumps to for a new
-; shape: it sets target_shape to level_counter's shape and jumps back to
+; shape: it sets target_shape to level_counter's shape and the grid to the
+; board it starts from (full, but for the tutorial's), and jumps back to
 ; load_shape_return.
 ;
 ; A shift's shapes and its boss: SHIFT_FIRST_TABLE and SHIFT_BOSS_TABLE
 ; (shape-shift.asm).
 
     DEF_LBL load_shape
+            lda level_counter
+            cmp #$10
+            bcs ._load_full                 ; shift 0, the tutorial: the board's
+            tay                             ; target and the grid it starts
+            lda TUTOR_SHAPE_0,y             ; from (holes and all)
+            sta target_shape+0
+            lda TUTOR_SHAPE_1,y
+            sta target_shape+1
+            lda TUTOR_SHAPE_2,y
+            sta target_shape+2
+            lda TUTOR_SHAPE_3,y
+            sta target_shape+3
+            lda TUTOR_SHAPE_4,y
+            sta target_shape+4
+            lda TUTOR_GRID_0,y
+            sta grid+0
+            lda TUTOR_GRID_1,y
+            sta grid+1
+            lda TUTOR_GRID_2,y
+            sta grid+2
+            lda TUTOR_GRID_3,y
+            sta grid+3
+            lda TUTOR_GRID_4,y
+            sta grid+4
+            JMP_LBL load_shape_return
+._load_full
+            ldx #NUM_COLUMNS-1              ; the rest start from a full grid
+            lda #$f8
+._load_full_loop
+            sta grid,x
+            dex
+            bpl ._load_full_loop
             lda level_counter
             lsr
             lsr
@@ -85,6 +118,8 @@
             JMP_LBL load_shape_return
 
     include "_final_bosses.asm"
+
+    TUTOR_DESIGN_TABLES
 
 ; by shift: its first shape, and its boss
 SHIFT_FIRST

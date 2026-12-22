@@ -150,11 +150,17 @@ move_tick
 ;; the shape's pattern at move_t
 ._move_pattern
             lda level_counter               ; the shift's pattern: its boss's,
-            lsr                             ; or its shapes'
-            lsr
+            lsr                             ; or its shapes'; the tutorial's
+            lsr                             ; from its board's flags
             lsr
             lsr
             tax
+            bne ._move_shift
+            lda tutor_flags
+            and #TUTOR_MOVE
+            lsr
+            bpl ._move_regular              ; always
+._move_shift
             lda level_counter
             and #$0f
             cmp #SHIFT_SHAPES
@@ -174,11 +180,17 @@ move_tick
             tax
             lda MOVE_CYCLES,x
 ._move_pattern_go
+            tax                             ; (the pattern)
             ldy move_t
+            lda tutor_flags                 ; TUTOR_SLOW (bit 0): move_t on
+            and frame                       ; every other frame, at half speed
+            lsr
+            bcs ._move_t_round
             inc move_t
             bne ._move_t_round
             inc move_cycle
 ._move_t_round
+            txa
             cmp #MOVE_SWAY
             beq ._move_sway
             cmp #MOVE_BOB

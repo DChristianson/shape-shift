@@ -50,6 +50,7 @@ HUE_PINK = $50
 HUE_PURPLE = $60
 HUE_BLUE = $80
 HUE_SKY = $90
+HUE_GREEN = $C0 ; easy mode's safe tint (GREEN above is the energy teal)
 SCANLINES = 262
 #else
 ; PAL Colors
@@ -77,6 +78,7 @@ HUE_PINK = $80
 HUE_PURPLE = $A0
 HUE_BLUE = $C0
 HUE_SKY = $90
+HUE_GREEN = $30 ; yellow-green: $50 is ENERGY_HUE here
 SCANLINES = 262
 #endif
 
@@ -106,7 +108,7 @@ TANK_PAD_LINES = 2    ; lines after the ship's, to the HMOVE line (183)
 ; bytes before each TANK_TAIL copy so that no branch in it crosses a page
 ; (a crossing costs a cycle the lines don't have): found and checked by
 ; scripts/harness/tank_pages.py (run it after changing code before them)
-TANK_PLAY_PAD = 32
+TANK_PLAY_PAD = 12
 TANK_CHROME_PAD = 4
 TANK_POUR_PAD = 76
 ; the ship's rows' colours, and the rails' (SHIP_TABLES, TANK_TRACK)
@@ -139,11 +141,13 @@ PLAYER_START_X = CENTER_X - PLAYER_CENTER ; the ship under the board's middle co
 ; the shifts: level_counter is the shift (high nibble, 0 to NUM_SHIFTS - 1)
 ; and the position in it (low nibble): SHIFT_SHAPES shapes from 0, then
 ; the shift's boss at SHIFT_SHAPES. A win moves on a position; the boss's
-; to the next shift's first (after the last shift: the first again).
+; to the next shift's first (past the last shift: the victory). Shift 0 is
+; the tutorial; the game's shifts are 1 to NUM_SHIFTS - 1 (SHIFT n on the
+; screens).
 ; load_shape (bank 2) picks each one's shape, next_board_mode (bank 6)
 ; announces the shift and the boss, move_tick (bank 6) moves them.
 SHIFT_SHAPES = 8
-NUM_SHIFTS = 10
+NUM_SHIFTS = 11 ; the tutorial and 10
 
 ; the movement engine's patterns (move_tick, bank 6)
 MOVE_NONE   = 0       ; still
@@ -182,30 +186,40 @@ TANK_EMPTY = (IMAGE_LINES - 1) * TANK_UNITS ; all dry but the image's lowest lin
 TANK_DRY = TANK_EMPTY + 1
 TURN_REFUSED_UNITS = 1
 
-; the shapes of shift X: SHIFT_SHAPES in a row from SHIFT_FIRST, two shifts
-; a tier (the even shift the easier half), then SHIFT_BOSS: one of the next
-; tier's other 4, a step harder; the last tier's two shifts have no next
-; tier: theirs are the final bosses (scripts/final_bosses.py: shape
-; NUM_SHAPES and up, harder than the library). load_shape (bank 2) and the pour
-; (bank 4, for the next board's need) each build them.
+; the shapes of game shift X (from 1; .g below is X - 1): SHIFT_SHAPES in a
+; row from SHIFT_FIRST, two shifts a tier (the odd shift the easier half),
+; then SHIFT_BOSS: one of the next tier's other 4, a step harder; the last
+; tier's two shifts have no next tier: theirs are the final bosses
+; (scripts/final_bosses.py: shape NUM_SHAPES and up, harder than the
+; library). load_shape (bank 2) and the pour (bank 4, for the next board's
+; need) each build them. The tutorial's row (shift 0) is shift 1's: a
+; placeholder (the tutorial's boards are its own)
   MAC SHIFT_FIRST_TABLE
 .shift SET 0
     REPEAT NUM_SHIFTS
-    byte TIER_0_START + (.shift / 2) * (TIER_1_START - TIER_0_START) + (.shift & 1) * SHIFT_SHAPES
+.g SET .shift - 1
+      IF .shift == 0
+.g SET 0
+      ENDIF
+    byte TIER_0_START + (.g / 2) * (TIER_1_START - TIER_0_START) + (.g & 1) * SHIFT_SHAPES
 .shift SET .shift + 1
     REPEND
   ENDM
   MAC SHIFT_BOSS_TABLE
 .shift SET 0
     REPEAT NUM_SHIFTS
-      IF .shift / 2 + 1 < NUM_TIERS
-    byte TIER_0_START + (.shift / 2 + 1) * (TIER_1_START - TIER_0_START) + 2 * SHIFT_SHAPES + (.shift & 1)
+.g SET .shift - 1
+      IF .shift == 0
+.g SET 0
+      ENDIF
+      IF .g / 2 + 1 < NUM_TIERS
+    byte TIER_0_START + (.g / 2 + 1) * (TIER_1_START - TIER_0_START) + 2 * SHIFT_SHAPES + (.g & 1)
       ELSE
-    byte NUM_SHAPES + .shift - 2 * (NUM_TIERS - 1) ; a final boss
+    byte NUM_SHAPES + .g - 2 * (NUM_TIERS - 1) ; a final boss
       ENDIF
 .shift SET .shift + 1
     REPEND
-    IF TIER_1_START - TIER_0_START < 2 * SHIFT_SHAPES + 4 || (NUM_SHIFTS + 1) / 2 > NUM_TIERS
+    IF TIER_1_START - TIER_0_START < 2 * SHIFT_SHAPES + 4 || NUM_SHIFTS / 2 > NUM_TIERS
         ECHO "SHIFT_FIRST, SHIFT_BOSS: a tier is two shifts' shapes and 4 bosses"
         ERR
     ENDIF
@@ -253,16 +267,17 @@ SHIFT_COL_HUE = 5
 SHIFT_COL SET {1}
 .shift_column
     ;         shapes       boss         shot turn name hue
-    SHIFT_ROW MOVE_NONE,   MOVE_BOB,    1,   1,   0,   HUE_YELLOW ; 0 FHLANGE
-    SHIFT_ROW MOVE_NONE,   MOVE_SWAY,   1,   1,   1,   HUE_ORANGE ; 1 KOG
-    SHIFT_ROW MOVE_BOB,    MOVE_EIGHT,  1,   1,   2,   HUE_RED    ; 2 FHERRULE
-    SHIFT_ROW MOVE_SWAY,   MOVE_QSPIN,  1,   1,   3,   HUE_PINK   ; 3 KLINKER
-    SHIFT_ROW MOVE_EIGHT,  MOVE_FSPIN,  1,   1,   4,   HUE_PURPLE ; 4 BAFHLE
-    SHIFT_ROW MOVE_QSPIN,  MOVE_PATROL, 1,   1,   5,   HUE_BLUE   ; 5 MANIFHOLD
-    SHIFT_ROW MOVE_FSPIN,  MOVE_WANDER, 1,   1,   6,   HUE_SKY    ; 6 KRUCIBLE
-    SHIFT_ROW MOVE_PATROL, MOVE_QSPIN,  1,   1,   7,   HUE_YELLOW ; 7 FHLYWHEEL
-    SHIFT_ROW MOVE_WANDER, MOVE_CYCLE_A, 1,  1,   8,   HUE_PINK   ; 8 KATALYST
-    SHIFT_ROW MOVE_QSPIN,  MOVE_CYCLE_B, 1,  1,   9,   HUE_RED    ; 9 FHURNACE
+    SHIFT_ROW MOVE_NONE,   MOVE_BOB,    1,   1,   0,   HUE_SKY    ; 0 the tutorial (_tutorial.asm)
+    SHIFT_ROW MOVE_NONE,   MOVE_BOB,    1,   1,   0,   HUE_YELLOW ; 1 FHLANGE
+    SHIFT_ROW MOVE_NONE,   MOVE_SWAY,   1,   1,   1,   HUE_ORANGE ; 2 KOG
+    SHIFT_ROW MOVE_BOB,    MOVE_EIGHT,  1,   1,   2,   HUE_RED    ; 3 FHERRULE
+    SHIFT_ROW MOVE_SWAY,   MOVE_QSPIN,  1,   1,   3,   HUE_PINK   ; 4 KLINKER
+    SHIFT_ROW MOVE_EIGHT,  MOVE_FSPIN,  1,   1,   4,   HUE_PURPLE ; 5 BAFHLE
+    SHIFT_ROW MOVE_QSPIN,  MOVE_PATROL, 1,   1,   5,   HUE_BLUE   ; 6 MANIFHOLD
+    SHIFT_ROW MOVE_FSPIN,  MOVE_WANDER, 1,   1,   6,   HUE_SKY    ; 7 KRUCIBLE
+    SHIFT_ROW MOVE_PATROL, MOVE_QSPIN,  1,   1,   7,   HUE_YELLOW ; 8 FHLYWHEEL
+    SHIFT_ROW MOVE_WANDER, MOVE_CYCLE_A, 1,  1,   8,   HUE_PINK   ; 9 KATALYST
+    SHIFT_ROW MOVE_QSPIN,  MOVE_CYCLE_B, 1,  1,   9,   HUE_RED    ; 10 FHURNACE
     IF * - .shift_column != NUM_SHIFTS
         ECHO "the shift table: a row a shift"
         ERR
@@ -273,6 +288,17 @@ SHIFT_COL SET {1}
 ; match test (a turn a frame) answers a final shot that wins before the
 ; board fails for want of power (tank_tick)
 TANK_DRY_WAIT = 5
+
+; the player's options (game_opts): where a new game starts, picked on the
+; title (stick left or right): the tutorial (shift 0) or the first shift.
+; The tutorial keeps the tank full and tints the block above the pod:
+; TINT_SAFE's hue if shooting it leaves a turn of the target that still
+; fits the board, TINT_UNSAFE's if it would fail the board (easy_tick)
+OPT_SHIFT1  = $01 ; start at shift 1, not the tutorial
+OPT_ATTRACT = $02 ; the how-to pages came from the title's idle: back to it
+OPT_FLAGS   = $0f
+TINT_SAFE   = HUE_GREEN
+TINT_UNSAFE = HUE_RED
 MAX_PLAYER_X = SIDEBAR_X - 10 ; the ship stops short of the sidebar
 AUDIO_VOLUME = 8
 SHAPE_ROT_MAX = 5 << 2
@@ -322,17 +348,24 @@ GM_SINK    = 19 ; after a win's exit: the target dissolves into the tank (bank 4
                ; the pour fills the tank
 GM_VICTORY = 20 ; the last shift's boss beaten: the win screen (bank 5, text),
                ; then the title
-GM_LAST    = 20
+GM_HOWTO   = 21 ; how to play: HOW_PAGES text pages (bank 5), before a new
+               ; game's first shift, or from the title left idle (attract)
+GM_LAST    = 21
 ; the text screens' timers (half speed: _text.asm), for the dispatcher
 ; and the audio
 INSTRUCT_FRAMES = 150 ; 5 s
 BOSS_FRAMES = 120     ; 4 s
 GAMEOVER_FRAMES = 180 ; 6 s
 VICTORY_FRAMES = 240  ; 8 s
+HOWTO_FRAMES = 120    ; 4 s a page
+HOWTO_SKIP_AFTER = 15 ; fire skips the pages once a page has shown this long
+                      ; (a fire still held from the title skips nothing)
 ; a transition's next mode (FAR_NEXT, bank 3) can also be one of these
 NEXT_LEVEL = $80    ; on a position (or a shift): its title (a shift's first), or the pour
 SAME_SHAPE = $81    ; load this shape again (as a fail's), then it enters
 NEXT_ENTRANCE = $82 ; this board enters: next_board_mode (bank 6) picks how
+NEXT_HOWTO = $83    ; the next how-to page, or after the last the first
+                    ; shift's title (the title again, from the attract loop)
 ; Board transitions: a transition whose FAR_VBLANK is anim_vblank (bank 6)
 ; is drawn by the game bank's own kernels: anim_vblank runs its ANIM_STEP
 ; routine (which edits grid_gfx, board_x, board_y, board_color, tank_dry,
@@ -390,6 +423,7 @@ MATCH_UNTESTED = 3  ; not tested since the board last turned
     byte RAIL_COLOR_0,RAIL_COLOR_1,RAIL_COLOR_2
   ENDM
 
+    include "_tutorial.asm"                ; shift 0's boards (scripts/tutorial.py)
     include "_chrome.asm"
 
 ; ----------------------------------
@@ -463,7 +497,7 @@ grid_gfx_3 ds NUM_COLUMNS
 grid_gfx_4 ds NUM_COLUMNS
 
 ; the title screen (bank 1) borrows the board's RAM: play reloads it all
-; (load_shape, refill_grid, load_gfx; draw_line_copy every frame) first
+; (load_shape, load_gfx; draw_line_copy every frame) first
 title_mask    = target_row  ; (TITLE_MASK_BYTES) the logo's masks, L then R: from
                             ; target_row through stream_hmbl (all reset or
                             ; recomputed before play reads them)
@@ -522,6 +556,16 @@ grid_draw_line ds __grid_draw_line_code_size
 anim_state    ds 3 ; a board transition's own (the one running); in play,
 move_cycle    = anim_state ; the final bosses' pattern count (move_tick); the screens bank's
                    ; and text screens' borrowed RAM never includes these
+how_page      = anim_state ; the how-to page showing (GM_HOWTO)
+tutor_flags   = anim_state + 1 ; in play and the entrances before it: the
+                   ; board's flags (TUTOR_FLAGS: the tutorial's, else 0), set
+                   ; in overscan (tutor_flags_tick, bank 7) for the next frame
+press_msg     = anim_state ; the title's strip: its message's first line (PRESS_MSG_*)
+game_opts     ds 1 ; the player's options (OPT_*, low nibble), kept from game
+                   ; to game (CleanStart clears them). Its high nibble is the
+                   ; easy mode's tint for the block above the pod: the play
+                   ; kernel eors the whole byte into that block's colour
+                   ; (the TIA ignores bit 0, and the others are clear in play)
     IF . > $FC
         ECHO "RAM runs into the stack ($FC-$FF: 4 bytes, two jsr levels)"
         ERR
@@ -531,8 +575,16 @@ grid_draw_col_1 = grid_draw_line + __grid_draw_col_1_offset
 grid_draw_col_2 = grid_draw_line + __grid_draw_col_2_offset
 grid_draw_col_3 = grid_draw_line + __grid_draw_col_3_offset
 grid_draw_col_4 = grid_draw_line + __grid_draw_col_4_offset
-grid_draw_reg_0 = grid_draw_line + __grid_draw_reg_0_offset
-grid_draw_reg_4 = grid_draw_line + __grid_draw_reg_4_offset
+; DRAW_BOARD_0 draws from ROM: a row's line 0 writes its objects from these
+; (P0, P1, M0, M1, BL: column k's, the ball the target's; see board_header).
+; At 0 degrees vblank copies no routine to RAM, so these share its bytes,
+; and the rest (grid_draw_line + 5 on) is free until the board turns (a
+; turn's frames copy the routine over it)
+board_obj_0 = grid_draw_line
+board_obj_1 = grid_draw_line + 1
+board_obj_2 = grid_draw_line + 2
+board_obj_3 = grid_draw_line + 3
+board_obj_4 = grid_draw_line + 4
 
 
 ; ----------------------------------
@@ -842,31 +894,29 @@ jx_game_player_move_lr
             sta NUSIZ1
             sta CTRLPF                      ; the ball 8 clocks: the fifth column
 
-; setup board
-            jsr draw_line_copy
-
-; target column is drawn by the ball (0 degree board only)
-; swap the store registers of the target column's slot and slot 4
-; (draw_line_copy restores the routine every frame)
+; setup board: the rotated kernels draw each line with the routine in RAM.
+; DRAW_BOARD_0 draws from ROM (board_obj shares the routine's bytes)
             ldx #4
             lda shape_rot
             and #$fc
-            bne ._swap_save
+            beq ._ball_col
+            jsr draw_line_copy
+            ldx #4
+            bne ._ball_slot_save            ; always
+
+; target column is drawn by the ball (0 degree board only): board_header
+; swaps that column with column 4 in grid_gfx (overscan swaps them back), so
+; the ball (board_obj_4) draws it and the column's object draws column 4
+._ball_col
             lda target_col
-            bmi ._swap_save
+            bmi ._ball_slot_save
             tax
-._swap_save
+._ball_slot_save
             txa
             asl
             asl
             sta ball_slot
-            tay
-            lda #ENABL
-            sta.w grid_draw_reg_0,y
-            txa
-            clc
-            adc #GRP0
-            sta grid_draw_reg_4
+            jsr blind_build                 ; easy mode's blinds (0 degrees)
 
 ; beam: fire held and the board not rotating. Firing melts the target block
 ; from the bottom up as the charge builds, and drips fall from under it while
@@ -1184,10 +1234,14 @@ overscanStart
             ; 27 lines (with vblank's 45: 262 in all), timed so the column swap fits
             lda #OVERSCAN_TIMER
             sta TIM64T
-            ; undo the mirrored column swap so grid_gfx is in board order
+            ; undo the mirrored column swap, or the ball's (bit 6: neither
+            ; changes V), so grid_gfx is in board order
             bit board_mirror
-            bpl ._overscan_mode
+            bpl ._overscan_ball
             jsr swap_gfx_cols
+._overscan_ball
+            bvc ._overscan_mode
+            jsr swap_ball_col
 ._overscan_mode
             ; timed modes count down to their next mode (here, not in vblank,
             ; so loading a shape has the time it needs)
@@ -1208,6 +1262,8 @@ waitOnOverscan
 
             jmp newFrame
 
+
+    include "_blinds_kernel.asm"            ; (in the gap before the next timed code)
 
     TIMED_AT $553
     ; position object (x) at position (a)
@@ -1320,6 +1376,7 @@ test_game
             ldx #MATCH_UNTESTED
             lda shape_rot
             bne ._test_save
+            jsr blind_gather                ; (easy) this turn's cells, if it fits
             jsr test_grid_match             ; A: 0 match, 1-5 not yet, -1 never
             ldx #MATCH_YES
             tay
@@ -1458,6 +1515,8 @@ jx_game_move
 OBJ_BY_SLOT_4
     byte 0, 0, 0, 0, 1, 0, 0, 0, 2, 0, 0, 0, 3, 0, 0, 0, 4
 
+    include "_blinds.asm"
+
     ;
     ; Lookup tables for graphics
     ;
@@ -1496,7 +1555,6 @@ mode_timeout
     DEF_LBL timeout_load
             JMP_LBL load_shape              ; designs bank: target_shape
     DEF_LBL load_shape_return
-            jsr refill_grid
             jsr test_grid_copy
             jsr load_gfx
             ; a full board looks the same at every angle: drop any rotation
@@ -1573,23 +1631,26 @@ POWER_GE_SELF
 
 ;-----------------------------------------------------------------------
     START_BANK 6
-    include "_logic.asm"
-    include "_anim_enter.asm"
-    include "_anim_exit.asm"
-    include "_move.asm"
-
 ; the play screen's tank and track, from the game bank's HMOVE line (its
 ; draw_return): TANK_TAIL with the beam's dots, the power rail and return
-; power. Its loops and tables each in one page (a crossing costs a cycle)
+; power. First in the bank, so the logic after it can grow without moving
+; it. Its loops and tables each in one page (a crossing costs a cycle)
     ds TANK_PLAY_PAD, 0                     ; (none of its branches crosses a page)
     DEF_LBL tank_play
     TANK_TAIL target_shape, TANK_SHIP_GFX, 1, tank_play_track
     IN_ONE_PAGE 32 + 8 + 3
     SHIP_TABLES TANK_SHIP_GFX, TANK_SHIP_COLOR, TANK_RAIL_COLOR
+
+    include "_logic.asm"
+    include "_anim_enter.asm"
+    include "_anim_exit.asm"
+    include "_move.asm"
+
     END_BANK
 
 ;-----------------------------------------------------------------------
     START_BANK 7
+    include "_tutor.asm"
     include "_audio.asm"
     END_BANK
 

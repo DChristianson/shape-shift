@@ -1,11 +1,8 @@
-; bank 1: power on, and the screens before play. The startup: the carriers
-; walk in from the left with their AI ASSIST sign (assets/assist.aseprite),
-; the field of shapes shifts in a row at a time, they hop clear and drop out,
-; the fourth row's landing knocks the sign apart and the fifth comes in
-; where it was. The title: SHAPE and SHIFT stamped over the field (dimmed
+; bank 1: power on, and the screens before play. The startup: the field of
+; shapes shifts in a row at a time, a beat before the fifth. The title: SHAPE and SHIFT stamped over the field (dimmed
 ; under them), the rows drifting, alternate rows each way; PRESS START in a
 ; black strip across the fifth row; a fire press fades it out. From game
-; over the title starts with the rows shifting in, no carriers. Then the
+; over the title starts the same way. Then the
 ; intro (a black hold). Every bank's reset vector switches to this bank. The
 ; screens have their own frame loop, timed like the game's; when the intro
 ; runs out it sets up a new game and its overscan jumps to the game bank
@@ -52,14 +49,12 @@ screen_frame
             ora #$80
 ._screen_fire_down
             tay
-            ; a fresh fire press on the title (not one held over) fades it
-            bmi ._screen_input_save
+            ; the title's input: fire, the mode (title_input, keeps Y)
             lda game_mode
             cmp #GM_TITLE
             bne ._screen_input_save
-            bit player_input
-            bpl ._screen_input_save
-            sta title_unform                ; A = GM_TITLE: nonzero
+            jsr title_input
+            ds 5, $ea                       ; (nop: the kernels below stay put)
 ._screen_input_save
             sty player_input
 
@@ -132,17 +127,10 @@ LOAD_WINDOW       = 32
     byte 0, 0, 0, 0, 0
   ENDM
 
-; the startup's clock (title_tick) runs twice: stage 0 (title_step 0) the
-; carriers, stage 1 the rows
-T_WALK            = 20      ; they start walking in (stage 0)
-WALK_FRAMES       = 150     ; to the hold
-STAGE0_FRAMES     = 200
+; the startup's clock (title_tick; title_step 1 through it)
 ROW_SLIDE         = 20      ; frames a row takes to slide in, 2 pixels a frame
-T_JUMP            = 30      ; the carriers hop clear (stage 1)
-T_KNOCK           = 4 * ROW_SLIDE ; the fourth row lands on the sign: it breaks
-SIGN_STAGGER      = 3       ; frames between its columns breaking off
-T_BAND_GONE       = T_KNOCK + 3 * SIGN_STAGGER + JUMP_FRAMES
-T_ROW4            = T_BAND_GONE ; the fifth row comes in where the band was
+ROW4_BEAT         = 32      ; then a beat before the fifth
+T_ROW4            = 4 * ROW_SLIDE + ROW4_BEAT
 T_LOCK            = T_ROW4 + ROW_SLIDE ; and lands: the flash
 LOCK_FLASH        = 6
 STAGE1_FRAMES     = T_LOCK + 18 ; then the title
@@ -152,60 +140,47 @@ SCROLL_MASK       = 7       ; the rows drift a pixel every 8 frames
 SHIFT_AT          = 12      ; SHIFT stamps this long after SHAPE
 STAMP_FRAMES      = 4       ; a word's white
 PRESS_AT          = 40      ; PRESS START shows
+; the title's idle timer (a quarter speed: 4 frames a count). Left this
+; long (from power on or the last pick) it shows how to play
+TITLE_IDLE_FRAMES = $fe     ; 17 s
 
-BAND_GX           = 55      ; where the carriers stop: the band's x
-BAND_WALK_FROM    = 47      ; their x at the walk's start: -this
 WORD_SHAPE_X      = 16      ; SHAPE's first pixel (playfield column 4)
 WORD_SHIFT_X      = 76      ; SHIFT's (column 19): set off to the right
 PRESS_X           = 56      ; PRESS START's first pixel (48 wide: centred)
 TITLE_COLOR       = ENERGY_COLOR
 
 ; the screen: TOP_LINES, then the field's rows (ROW_LINES each, GAP_LINES
-; between), then the rest. The carriers' band takes the lines from the
-; fourth row's end (the fifth row's gap, the row, the bottom) while it shows
+; between), then the rest
 TOP_LINES         = 2
 GAP_LINES         = 6
 BOTTOM_LINES      = SCREEN_LINES - TOP_LINES - FIELD_ROWS * ROW_LINES - (FIELD_ROWS - 1) * GAP_LINES
-; the band: 3 lines to place the players and set up, then 2 lines a row
-; (a blank one first) and a last one
-    IF GAP_LINES + ROW_LINES + BOTTOM_LINES != 3 + (BAND_ROWS + 1) * 2 + 1
-        ECHO "the band doesn't fill the bottom"
-        byte SCREENS_CHECK_FAILED ; (not ERR: an early pass can run over)
-    ENDIF
 ; the title's black strip across the fifth row: its first STRIP_AT lines
-; drawn, then a line to clean up, 2 to place, 1 to move, PRESS START, 1 to
-; clear; then the rest of the row
-STRIP_AT          = 6
-STRIP_END         = STRIP_AT + 4 + PRESS_LINES + 1
+; drawn, then a line to clean up, 2 to place, 1 to move, PRESS START, 2
+; blank, the start picked, 1 to clear; then the rest of the row (1 line)
+STRIP_AT          = 2
+STRIP_END         = STRIP_AT + 4 + PRESS_LINES + 2 + PRESS_LINES + 1
 
 ; RAM: the board's, borrowed (play reloads it all first). The field's
-; rings stay from frame to frame; the band's pointers and the masks are
-; made in vblank for the kernel; band_t, band_u, band_row and band_sled are
-; the band kernel's own, over the masks and over RAM the overscan writes
-; (move_t to tank_dry: bank 6 resets them, play sets them)
+; rings stay from frame to frame; the masks are made in vblank for the
+; kernel
 field_f0     = title_mask                   ; (FIELD_CELLS + 1) each row's ring,
 field_f1     = field_f0 + FIELD_CELLS + 1   ;   PF0, PF1 by cell row; then a
-band_ptr     = field_f1 + FIELD_CELLS + 1   ;   blank one. (12) per copy: its block
-slide_row    = band_ptr + 12                ; the row sliding in ($ff none)
-band_x       = slide_row + 1                ; the band's x ($ff: no band)
-rowend       = band_x + 1                   ; the field kernels' last line + 1
+title_vars   = field_f1 + FIELD_CELLS + 1   ;   blank one. (12) the title's
+slide_row    = title_vars + 12              ; the row sliding in ($ff none)
+rowend       = slide_row + 2                ; the field kernels' last line + 1
 TITLE_MASK_BYTES = rowend + 1 - title_mask
 field_f2     = grid_draw_line + 3           ; (FIELD_CELLS + 1) and PF2
 field_mask   = hm_vars + 4                  ; (6) the sliding row's six writes
-band_t       = field_mask                   ; (6) the band's row
-band_sled    = move_t + 1                   ; (2) its entry into its sled
-band_row     = rail_hue
-band_u0      = tank_dry                     ; the next row's first 3 bytes
-band_u1      = slide_row
-band_u2      = rowend
 scratch      = move_t + 1                   ; (4) vblank's, the kernel's gaps'
 screen_line  = scratch                      ; PRESS START's
 screen_tmp   = scratch + 1
-; the title's, over the band's pointers
-rampp_shape  = band_ptr                     ; (2) the words' colour ramps
-rampp_shift  = band_ptr + 2                 ; (2)
-title_words  = band_ptr + 4                 ; bit 0 SHAPE shows, bit 1 SHIFT
-title_colors = band_ptr + 5                 ; (FIELD_ROWS) the rows' colours
+screen_end   = scratch + 2                  ; the message's first line
+screen_pick  = scratch + 3                  ; the start's colour
+; the title's
+rampp_shape  = title_vars                   ; (2) the words' colour ramps
+rampp_shift  = title_vars + 2               ; (2)
+title_words  = title_vars + 4               ; bit 0 SHAPE shows, bit 1 SHIFT
+title_colors = title_vars + 5               ; (FIELD_ROWS) the rows' colours
     IF TITLE_MASK_BYTES > hm_vars + 2 - title_mask
         ECHO "the field runs into the audio's pointer"
         byte SCREENS_CHECK_FAILED ; (not ERR: an early pass can run over)
@@ -220,29 +195,15 @@ title_colors = band_ptr + 5                 ; (FIELD_ROWS) the rows' colours
     ENDIF
 
 ;-----------------------------------------------------------------------
-; vblank, on the startup: the clocks, the rows, the band
+; vblank, on the startup: the clock, the rows
 startup_update
             inc title_tick
-            ldx #$ff                        ; no row sliding
-            lda title_step
-            bne ._st_stage1
-            lda title_tick
-            cmp #STAGE0_FRAMES
-            bcs ._st_to_stage1
-            lda #LOAD_LOGO_FRAMES + 1       ; quiet (between the audio's blasts)
-            sta mode_timer
-            bne ._st_slide_set              ; (always)
-._st_to_stage1
-            inc title_step
-            lda #0
-            sta title_tick
-._st_stage1
             lda #STAGE1_FRAMES              ; the overscan times it out: the
             sec                             ; title. The audio: t = the clock
             sbc title_tick
             sta mode_timer
             ; the row sliding in: the first four one each ROW_SLIDE frames,
-            ; the fifth once the band's gone
+            ; the fifth after a beat
             ldx #4
             lda title_tick
             sec
@@ -283,7 +244,6 @@ startup_update
             ldx slide_row
 ._st_slide_set
             stx slide_row
-            jsr band_update
             jmp field_scroll
 
 ; vblank, on the title: stamp the words, roll their colours, fade on fire
@@ -488,129 +448,6 @@ mask_update
             sta field_mask,x
             dex
             bpl ._mask_reg
-            rts
-
-; the carriers: where, which frame, each copy's column (a column off to the
-; left or gone: zeros) and how far it has dropped; the band's first row
-band_frame   = scratch
-band_k       = scratch + 1  ; columns off to the left
-band_d       = scratch + 2
-band_c       = scratch + 3
-band_update
-            lda #$ff
-            sta band_x
-            lda title_unform                ; from game over: no carriers
-            bne ._band_rts
-            ldy #BAND_GX
-            lda #BAND_HOLD
-            sta band_frame
-            lda title_step
-            beq ._band_stage0
-            lda title_tick
-            cmp #T_BAND_GONE
-            bcc ._band_set
-._band_rts
-            rts
-._band_stage0
-            lda title_tick
-            sec
-            sbc #T_WALK
-            bcc ._band_rts                  ; not yet
-            cmp #WALK_FRAMES
-            bcs ._band_set                  ; holding
-            tax                             ; X = w, frames into the walk
-            sec
-._band_cycle
-            sbc #WALK_CYCLE
-            bcs ._band_cycle
-            adc #WALK_CYCLE
-            tay
-            lda WALK_FRAME,y
-            sta band_frame
-            txa                             ; x = w * 11 / 16 - BAND_WALK_FROM
-            lsr
-            lsr
-            lsr
-            sta band_d
-            lsr
-            clc
-            adc band_d
-            sta band_d
-            txa
-            lsr
-            clc
-            adc band_d
-            sec
-            sbc #BAND_WALK_FROM
-            tay
-._band_set
-            ; Y = x: left of 0, columns shift off the left (each copy shows
-            ; the next one's), the band 0-7 under the curtain
-            ldx #0
-            tya
-            bpl ._band_k_done
-._band_k
-            inx
-            clc
-            adc #8
-            bmi ._band_k
-._band_k_done
-            sta band_x
-            stx band_k
-            ldx #10                         ; copy * 2
-._band_copy
-            txa
-            lsr
-            clc
-            adc band_k
-            cmp #6
-            bcs ._band_gone                 ; past the robot
-            tay                             ; Y = its column
-            lda #0
-            sta band_d
-            lda title_step
-            beq ._band_block                ; walking and holding: no drop
-            lda title_tick
-            sec
-            sbc DROP_AT,y
-            bcc ._band_block                ; not yet
-            cmp #JUMP_FRAMES
-            bcs ._band_gone
-            sty band_c
-            tay
-            lda JUMP_D,y
-            sta band_d
-            ldy band_c
-._band_block
-            lda COL_FIRST,y
-            clc
-            adc band_frame
-            tay
-            lda BAND_COL_LO,y
-            clc
-            adc band_d                      ; (in its page: the padding)
-            sta band_ptr,x
-            lda BAND_COL_HI,y
-            sta band_ptr + 1,x
-            jmp ._band_next
-._band_gone
-            lda #<BAND_OFF
-            sta band_ptr,x
-            lda #>BAND_OFF
-            sta band_ptr + 1,x
-._band_next
-            dex
-            dex
-            bpl ._band_copy
-            ; the kernel's: its sled's entry, its first row (blank). Over
-            ; this routine's scratch: last
-            ldy band_x
-            lda BAND_SLED_LO,y
-            sta band_sled
-            lda #>band_sled_code
-            sta band_sled + 1
-            lda #BAND_ROWS + 1
-            sta band_row
             rts
 
 ;-----------------------------------------------------------------------
@@ -904,8 +741,7 @@ title_kernel
             GAP_START
             FIELD_GAP 3
             GAP_START                       ; 31
-            lda band_x                      ; 3 34  (none on the title)
-            bpl ._band_on                   ; 2 36
+            SLEEP 5                         ; 5 36  (the lines below keep their timing)
             FIELD_GAP_LINES 4
             lda game_mode
             cmp #GM_TITLE
@@ -928,141 +764,10 @@ title_kernel
             jsr field_plain
             GAP_START
             jmp press_kernel
-._band_on
-            ; the band: P0 at x, P1 8 right, 3 copies each, vertically
-            ; delayed; a black curtain of playfield over pixels 0-7 (and
-            ; 152-159) for the columns walking in off the left. Its first
-            ; row (BAND_ROWS + 1) is blank: nothing to load for it
-            lda #0                          ; 2 38
-            sta band_t                      ; 3 41
-            sta band_t + 1                  ; 3 44
-            sta band_t + 2                  ; 3 47
-            lda band_x                      ; 3 50
-            ldx #0                          ; 2 52
-            jsr screen_resp                 ;20 72  (its WSYNC)
-            lda #3                          ; 2 46  (after P0's RESP and rts: x < 60)
-            sta VDELP0                      ; 3 49
-            sta VDELP1                      ; 3 52
-            lda band_x                      ; 3 55
-            clc                             ; 2 57
-            adc #8                          ; 2 59
-            ldx #1                          ; 2 61
-            jsr screen_resp                 ;15 76  (its WSYNC)
-            lda #3                          ; 2 51  (after P1's: x + 8 < 75)
-            sta NUSIZ0                      ; 3 54
-            sta NUSIZ1                      ; 3 57
-            lda #%00000101                  ; 2 59  reflect, playfield over the players
-            sta CTRLPF                      ; 3 62
-            lda #0                          ; 2 64
-            sta COLUPF                      ; 3 67
-            lda #$30                        ; 2 69  the curtain, black
-            sta PF0                         ; 3 72
-            sta WSYNC                       ; 3 75
-            sta HMOVE                       ; 3  3
-            lda #WHITE                      ; 2  5
-            sta COLUP0                      ; 3  8
-            sta COLUP1                      ; 3 11
-            ldx #0                          ; 2 13
-            ldy #0                          ; 2 15
-            lda #0                          ; 2 17
-            jmp (band_sled)                 ; 5 22: BAND_SETUP
-
-;-----------------------------------------------------------------------
-; the carriers' band: the 48 pixel kernel, 2 lines a row, its copies'
-; columns through band_ptr. Its stores must start on cycle (x +
-; BAND_STORE) / 3: the sled before it delays the first line to that, and
-; the loop is exactly 2 lines, so every line keeps it. A line: Y, X, A =
-; the row's bytes 3, 4, 5; GRP0, GRP1 hold 0, 1, 2 (vertically delayed)
-BAND_SETUP   = 22           ; the cycle the sled starts on
-BAND_STORE   = 72
-BAND_SLED_N  = 24           ; cmp #$c9s: a delay of 2 to BAND_SLED_N + 3
-    IN_ONE_PAGE band_loop_end - band_sled_code
-band_sled_code
-    ds BAND_SLED_N, $c9
-    byte $c5, $ea
-band_loop
-            ; the row's first line
-            sty GRP1                        ; 3  3  P0 shows byte 2
-            stx GRP0                        ; 3  6  P1 byte 3
-            sta GRP1                        ; 3  9  P0 byte 4
-            sta GRP0                        ; 3 12  P1 byte 5
-            ldy band_row                    ; 3 15
-            dey                             ; 2 17
-            sty band_row                    ; 3 20
-            bmi band_done                   ; 2 22  (by the line's end at any x)
-            lda band_t                      ; 3 25  bytes 0-2 again, for the
-            sta GRP0                        ; 3 28  second line, once the
-            lda band_t + 1                  ; 3 31  copies are drawn
-            sta GRP1                        ; 3 34
-            lda band_t + 2                  ; 3 37
-            sta GRP0                        ; 3 40
-            lda (band_ptr),y                ; 5 45  the next row's bytes 0-2
-            sta band_u0                     ; 3 48
-            lda (band_ptr + 2),y            ; 5 53
-            sta band_u1                    ; 3 56
-            lda (band_ptr + 4),y            ; 5 61
-            sta band_u2                    ; 3 64
-            ldy band_t + 3                  ; 3 67
-            lda band_t + 5                  ; 3 70
-            SLEEP 6                         ; 6 76
-            ; its second line
-            sty GRP1                        ; 3  3
-            stx GRP0                        ; 3  6
-            sta GRP1                        ; 3  9
-            sta GRP0                        ; 3 12
-            lda band_u0                     ; 3 15  the next row's 0-2
-            sta GRP0                        ; 3 18
-            sta band_t                      ; 3 21
-            lda band_u1                    ; 3 24
-            sta GRP1                        ; 3 27
-            sta band_t + 1                  ; 3 30
-            lda band_u2                    ; 3 33
-            sta GRP0                        ; 3 36
-            sta band_t + 2                  ; 3 39
-            ldy band_row                    ; 3 42
-            lda (band_ptr + 10),y           ; 5 47  and 3-5
-            sta band_t + 5                  ; 3 50
-            lda (band_ptr + 8),y            ; 5 55
-            tax                             ; 2 57
-            lda (band_ptr + 6),y            ; 5 62
-            sta band_t + 3                  ; 3 65
-            tay                             ; 2 67
-            lda band_t + 5                  ; 3 70
-            SLEEP 3                         ; 3 73
-            jmp band_loop                   ; 3 76
-band_loop_end
-band_done
-            ; (the line after the last row, 25 cycles after its stores began)
-            sta WSYNC
-            lda #36                         ; the overscan's timer, on time
-            sta TIM64T
-            lda #0
-            sta GRP0
-            sta GRP1
-            sta GRP0
-            sta VDELP0
-            sta VDELP1
-            sta NUSIZ0
-            sta NUSIZ1
-            sta PF0
-            sta CTRLPF
-            jmp screen_overscan_timed
-
-; per x: the sled's entry for the first store's cycle
-BAND_SLED_LO
-.x SET 0
-    REPEAT BAND_GX + 1
-    byte <(band_sled_code + BAND_SLED_N + 3 - ((.x + BAND_STORE) / 3 - BAND_SETUP))
-.x SET .x + 1
-    REPEND
-    IF ((BAND_GX + BAND_STORE) / 3 - BAND_SETUP) > BAND_SLED_N + 3 || (BAND_STORE / 3 - BAND_SETUP) < 2
-        ECHO "the band's sled is too short"
-        byte SCREENS_CHECK_FAILED ; (not ERR: an early pass can run over)
-    ENDIF
-
 ; PRESS START in its strip across the fifth row (from the strip's first
-; line, cycle 31): 48 pixels, both players 3 copies close, P1 8 right of
-; P0, both vertically delayed; then the rest of the row, and the bottom
+; line, cycle 31), and under it the start picked (press_msg): 48 pixels
+; each, both players 3 copies close, P1 8 right of P0, both vertically
+; delayed; then the rest of the row, and the bottom
 press_kernel
             lda #PRESS_X
             ldx #0
@@ -1071,31 +776,38 @@ press_kernel
             ldx #1
             jsr screen_resp
             sta WSYNC
-            sta HMOVE
-            lda #3
-            sta NUSIZ0
-            sta NUSIZ1
-            sta VDELP0
-            sta VDELP1
-            ; shown once the words are in, pulsing; drawn black otherwise
-            lda #0
-            ldx title_unform
-            bne ._press_color
-            ldx title_tick
-            cpx #PRESS_AT
-            bcc ._press_color
-            lda frame
-            and #$20
-            beq ._press_dim
-            lda #TITLE_COLOR
-            bne ._press_color               ; (always)
+            sta HMOVE                       ; 3
+            lda #3                          ; 2  5
+            sta NUSIZ0                      ; 3  8
+            sta NUSIZ1                      ; 3 11
+            sta VDELP0                      ; 3 14
+            sta VDELP1                      ; 3 17
+            ; shown once the words are in, PRESS START pulsing, the start
+            ; steady; drawn black otherwise
+            lda #0                          ; 2 19
+            sta screen_pick                 ; 3 22
+            ldx title_unform                ; 3 25
+            bne ._press_color               ; 2 27
+            ldx title_tick                  ; 3 30
+            cpx #PRESS_AT                   ; 2 32
+            bcc ._press_color               ; 2 34
+            lda #TITLE_COLOR                ; 2 36
+            sta screen_pick                 ; 3 39
+            lda frame                       ; 3 42
+            and #$20                        ; 2 44
+            beq ._press_dim                 ; 2 46
+            lda #TITLE_COLOR                ; 2 48
+            bne ._press_color               ; 3 51 (always)
 ._press_dim
             lda #ENERGY_HUE | $06
 ._press_color
-            sta COLUP0
-            sta COLUP1
-            ldy #PRESS_LINES - 1
-            sty screen_line
+            sta COLUP0                      ; 3 54
+            sta COLUP1                      ; 3 57
+            lda #PRESS_MSG_PRESS_START      ; 2 59  its lines, top first
+            sta screen_end                  ; 3 62
+            clc                             ; 2 64
+            adc #PRESS_LINES - 1            ; 2 66
+            sta screen_line                 ; 3 69
 
             ; the 48 pixel loop: GRP0 d0, GRP1 d1, GRP0 d2 before P0's first
             ; copy; then d3 d4 d5 and a last write, 3 cycles apart, each as
@@ -1118,8 +830,48 @@ press_kernel
             stx GRP0                        ;3 48
             sta GRP1                        ;3 51
             sta GRP0                        ;3 54
-            dec screen_line                  ;5 59
-            bpl ._press_loop                ;3 62
+            lda screen_line                  ;3 57
+            dec screen_line                  ;5 62
+            cmp screen_end                   ;3 65  its last line drawn
+            bne ._press_loop                ;3 68
+
+            ; 2 blank lines: the start picked, its colour
+            sta WSYNC
+            lda #0                          ; 2
+            sta GRP0                        ; 3  5
+            sta GRP1                        ; 3  8
+            sta GRP0                        ; 3 11
+            lda screen_pick                 ; 3 14
+            sta COLUP0                      ; 3 17
+            sta COLUP1                      ; 3 20
+            lda press_msg                   ; 3 23
+            sta screen_end                  ; 3 26
+            clc                             ; 2 28
+            adc #PRESS_LINES - 1            ; 2 30
+            sta screen_line                 ; 3 33
+            sta WSYNC
+._pick_loop
+            sta WSYNC
+            ldy screen_line                  ;3  3
+            lda PRESS_0,y                   ;4  7
+            sta GRP0                        ;3 10
+            lda PRESS_1,y                   ;4 14
+            sta GRP1                        ;3 17
+            lda PRESS_2,y                   ;4 21
+            sta GRP0                        ;3 24
+            lda PRESS_3,y                   ;4 28
+            sta screen_tmp                   ;3 31
+            ldx PRESS_4,y                   ;4 35
+            lda PRESS_5,y                   ;4 39
+            ldy screen_tmp                   ;3 42
+            sty GRP1                        ;3 45
+            stx GRP0                        ;3 48
+            sta GRP1                        ;3 51
+            sta GRP0                        ;3 54
+            lda screen_line                  ;3 57
+            dec screen_line                  ;5 62
+            cmp screen_end                   ;3 65  its last line drawn
+            bne ._pick_loop                 ;3 68
 
             sta WSYNC
             lda #0
@@ -1144,7 +896,7 @@ press_kernel
 
 ; per screen mode, from GM_STARTUP (the startup's is its vblank's)
 SCREEN_TIMER
-    byte LOAD_LOGO_FRAMES + 1, 0, MODE_FRAMES
+    byte LOAD_LOGO_FRAMES + 1, TITLE_IDLE_FRAMES, MODE_FRAMES
 
 ; per field row: its first cell, its colours, the word over it
 ROW_FIRST
@@ -1155,22 +907,6 @@ ROW_DIM
     byte ENERGY_HUE | 2, GREY_SCALE + 2, SUN_RED + 2, RED - 1, SKY_BLUE + 2
 ROW_WORD
     byte 0, 1, 2, 0, 0
-; per band column: its first BAND_COL entry, and when it drops (stage 1):
-; the carriers hop clear, the sign breaks from the right (the fourth row
-; comes in from the right)
-COL_FIRST
-    byte 0, BAND_FRAMES, 2 * BAND_FRAMES, 3 * BAND_FRAMES, 4 * BAND_FRAMES, 5 * BAND_FRAMES
-DROP_AT
-    byte T_JUMP, T_KNOCK + 3 * SIGN_STAGGER, T_KNOCK + 2 * SIGN_STAGGER, T_KNOCK + SIGN_STAGGER, T_KNOCK, T_JUMP
-; the walk: each frame 6 frames
-WALK_CYCLE = 6 * BAND_FRAMES
-WALK_FRAME
-.f SET 0
-    REPEAT BAND_FRAMES
-    ds 6, .f
-.f SET .f + 1
-    REPEND
-
     include "_title.asm"
 
 ;-----------------------------------------------------------------------
@@ -1181,21 +917,40 @@ screen_timeout
             lda game_mode
             cmp #GM_INTRO
             beq ._timeout_new_game
+            cmp #GM_TITLE                   ; the title left idle: how to play
+            bne ._timeout_title             ; (a new game's pages), then the
+            lda game_opts                   ; title again (OPT_ATTRACT)
+            ora #OPT_ATTRACT
+            sta game_opts
+            lda #GM_INTRO                   ; as the intro's end
+            sta game_mode
+            bne ._timeout_new_game          ; always
+._timeout_title
             lda #GM_TITLE
             jsr screen_set_mode
             jmp ._screen_overscan_wait
 ._timeout_new_game
-            ; a new game: a full tank, the board
-            ; in its place, the first shape
-            lda #0
+            ; a new game: a full tank, the board in
+            ; its place, the picked shift's (0, the tutorial, or 1) first shape
+            lda game_opts
+            and #OPT_SHIFT1
+            asl
+            asl
+            asl
+            asl
             sta level_counter
+            lda #0
             ldx #tank_dry - board_x
 ._timeout_clear
             sta board_x,x                   ; board_x, board_y, (free), tank_dry
             dex
             bpl ._timeout_clear
-            lda #TANK_START_DRY             ; the tank empty: the first
-            sta tank_dry                    ; shift's title, then its pour
+            ldy #TANK_START_DRY             ; the tank empty: the first
+            lda level_counter               ; shift's title, then its pour;
+            bne ._timeout_dry               ; the tutorial's full from the
+            ldy #0                          ; start (its pages, before)
+._timeout_dry
+            sty tank_dry
             lda #PLAYER_START_X             ; the ship under the board's middle
             sta player_x
             JMP_LBL game_start              ; loads the shape, finishes this overscan
@@ -1211,16 +966,23 @@ screen_set_mode
             sta title_unform
             cpx #GM_STARTUP
             bne ._set_mode_title
-            ; the startup: an empty field, stage 0
-            sta title_step
+            ; the startup: an empty field, its clock from 0 (its first
+            ; frame's), title_step 1 (row_color_of's lock flash)
             ldx #TITLE_MASK_BYTES - 1
 ._set_mode_clear
             sta title_mask,x
             dex
             bpl ._set_mode_clear
+            ldx #FIELD_CELLS                ; and PF2's (else the last title's
+._set_mode_clear_f2                         ; show from game over)
+            sta field_f2,x
+            dex
+            bpl ._set_mode_clear_f2
             lda #$ff
             sta slide_row
-            sta band_x
+            sta title_tick
+            lda #1
+            sta title_step
             rts
 ._set_mode_title
             lda #TITLE_STEPS - 1            ; the title: formed (the fade's steps)
@@ -1231,7 +993,7 @@ screen_set_mode
 ; overscan, inside its jsr mode_timeout): X = a screen mode. The screens
 ; bank's loop takes over, so that jsr's return address is dropped; the
 ; overscan finishes on the game bank's timer. The title (from game over)
-; starts at the startup's stage 1: the rows shift in, no carriers
+; starts as at power on: the rows shift in
     DEF_LBL screen_start
             pla
             pla
@@ -1239,13 +1001,49 @@ screen_set_mode
             cmp #GM_TITLE
             bne ._start_mode
             lda #GM_STARTUP
-            jsr screen_set_mode
-            lda #1
-            sta title_step                  ; stage 1
-            sta title_unform                ; no carriers
-            lda #$ff
-            sta title_tick                  ; (its first frame: 0)
-            jmp ._screen_overscan_wait
 ._start_mode
             jsr screen_set_mode
             jmp ._screen_overscan_wait
+
+; the title's input and idle, in vblank before title_update: Y = this
+; frame's input (kept), player_input last frame's. A fresh fire press (not
+; one held over) fades the title; a fresh stick left or right picks the
+; other start (OPT_SHIFT1: the tutorial or the first shift), shown under
+; PRESS START (press_msg), and restarts the idle timer (mode_timer), which
+; runs a quarter speed and holds once fire is pressed
+title_input
+            tya
+            bmi ._title_fire_up
+            bit player_input
+            bpl ._title_fire_up             ; held over
+            sta title_unform                ; (A: the stick, never all 4: nonzero)
+._title_fire_up
+            lda title_unform
+            bne ._title_no_pick             ; fire pressed: the pick is made
+            tya
+            eor #$ff
+            and player_input
+            and #$0c                        ; left or right, pressed this frame
+            beq ._title_no_pick
+            lda game_opts
+            eor #OPT_SHIFT1
+            sta game_opts
+            lda #TITLE_IDLE_FRAMES
+            sta mode_timer
+._title_no_pick
+            lda title_unform
+            bne ._title_idle_hold
+            lda frame
+            and #3
+            beq ._title_idle_ok
+._title_idle_hold
+            inc mode_timer                  ; (the overscan's countdown undone)
+._title_idle_ok
+            ldx #PRESS_MSG_TUTORIAL
+            lda game_opts
+            lsr                             ; OPT_SHIFT1
+            bcc ._title_msg
+            ldx #PRESS_MSG_FIRST_SHIFT
+._title_msg
+            stx press_msg
+            rts

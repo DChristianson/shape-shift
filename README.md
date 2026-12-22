@@ -16,9 +16,12 @@ You've taken a job in an alien factory. Your job is to carve shapes (Fhorms) usi
 | Joystick up / down | Turn the board |
 | Hold fire | Melt the nearest block above the pod |
 | Fire (title screen) | Start a game |
+| Joystick left / right (title screen) | Pick TUTORIAL or FIRST SHIFT |
 | Game Reset switch | Start over |
 
 You can't turn the board while holding fire.
+
+If you leave the title screen alone for a while, it shows how to play. Press fire to skip it and start a game.
 
 ### The goal
 
@@ -30,9 +33,19 @@ If you melt a block the Fhorm needs, the board fails and you try the same Fhorm 
 
 The tank shows how much power you have left. Shooting and turning use power. Completing a Fhorm refills some of it, and beating a boss fills it up. When the tank runs dry the game is over.
 
+### The tutorial
+
+TUTORIAL, under PRESS START on the title screen, starts with the tutorial (shift 0); FIRST SHIFT skips it. The tutorial is eight boards, each after a page saying what it teaches: melting, turning, turning first, another that needs a turn, a choice of two, one without clues, and two slow bosses. Then it carries on into the first shift.
+
+In the tutorial the tank stays full, and failing a board just tries it again. On the first five boards the block above the pod changes color: green if it's safe to melt, red if melting it would fail the board.
+
+On the same boards the stripes show a way to carve the Fhorm: the striped blocks are the ones that way doesn't use, so they're safe to melt. Where there's more than one way, the stripes blink between them about once a second. Melting one block can rule a way out, so the stripes update after each block goes. They appear a moment after the board stops turning, once the game has tried the Fhorm every way round. The tank is full from the first page.
+
+The boards, their pages and what each one turns on are data in [scripts/tutorial.py](scripts/tutorial.py), which checks each board teaches what it should.
+
 ### Shifts and bosses
 
-There are ten shifts of eight Fhorms, each ending with a boss. Bosses move around the board, and from the third shift on, the regular Fhorms move too.
+After the tutorial there are ten shifts of eight Fhorms, each ending with a boss. Bosses move around the board, and from the third shift on, the regular Fhorms move too.
 
 ## Inspiration and credits
 

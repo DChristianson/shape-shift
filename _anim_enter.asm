@@ -15,9 +15,17 @@
             lda game_mode
             cmp #GM_POUR
             beq ._next_board_start
+            cmp #GM_INTRO                   ; a new game: its shift's title;
+            bne ._next_board_play           ; the title's idle: how to play
             ldx #GM_INSTRUCT
-            cmp #GM_INTRO
+            lda game_opts
+            and #OPT_ATTRACT
             beq ._next_board_start
+            ldx #GM_HOWTO
+            lda #0
+            sta how_page
+            beq ._next_board_start          ; always
+._next_board_play
             ldx #GM_GAMEOVER                ; the tank ran dry (tank_tick):
             lda tank_dry                    ; the shift is lost (empty, after
             cmp #TANK_EMPTY                 ; a fail: nothing left to shoot)
@@ -37,16 +45,17 @@
 ._next_board_start
             JMP_LBL start_mode
 
+; (by position + shift - 1: the game's shifts start at 1)
 ENTER_BY_LEVEL
 .level SET 0
     REPEAT 16 + NUM_SHIFTS
-      IF .level % 3 == 0
+      IF (.level + 2) % 3 == 0
     byte GM_ENTER
       ENDIF
-      IF .level % 3 == 1
+      IF (.level + 2) % 3 == 1
     byte GM_ENTER_COLS
       ENDIF
-      IF .level % 3 == 2
+      IF (.level + 2) % 3 == 2
     byte GM_ENTER_ROWS
       ENDIF
 .level SET .level + 1

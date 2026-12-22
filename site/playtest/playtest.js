@@ -10,6 +10,15 @@
 // and fill the tank. Only bytes that differ are written, and the writes are
 // idempotent, so it doesn't matter where in a frame they land.
 //
+// The tutorial: first, study.tutorial of the game's own tutorial boards
+// (shift 0, its first boards: no override; the page holds the title on
+// TUTORIAL, clearing game_opts' OPT_SHIFT1). After the last one's win, in its
+// exit (study.modes.win_exit), level_counter goes to (shift << 4): the
+// position before the shift's first, so the next level is (shift << 4) | 1,
+// a pour and the override, not the tutorial's next page. Its attempts are
+// kind 'tutorial', id 'tutorial-<board>': no rating, no limit (the game
+// tries a failed tutorial board again itself).
+//
 // The log (session.log): one row per frame where a logged field changed,
 // [n, ms, frame, k, v, k, v, ...]: n counts the RAM snapshots the page got,
 // ms is since the session started, frame is the game's frame counter (a gap
@@ -24,7 +33,7 @@
   const SAVE_PREFIX = 'shape-shift-playtest:';
   const MAX_ATTEMPTS = 3;
   const params = new URLSearchParams(location.search);
-  const SHIFT = Math.max(0, Math.min(9, parseInt(params.get('shift') || '0', 10) || 0));
+  const SHIFT = Math.max(1, Math.min(10, parseInt(params.get('shift') || '1', 10) || 1)); // 0 is the tutorial
 
   const $ = (id) => document.getElementById(id);
   const Stellerator = $6502.Stellerator;
@@ -45,6 +54,7 @@
   let ramIO = null;         // peek and poke, once the emulator runs
   let paused = false;
   let ended = false;
+  let handoff = false;      // the tutorial's last board won: on to the shift
 
   // ------------------------------------------------------------ setup
 
@@ -100,7 +110,10 @@
     $('begin').disabled = true;
     const rom = new Uint8Array(await (await fetch(ROM, { cache: 'no-cache' })).arrayBuffer());
     const seed = (Math.random() * 2 ** 32) >>> 0;
-    queue = study.warmups.map((s) => ({ kind: 'warmup', shape: s }))
+    const tutorial = Array.from({ length: study.tutorial || 0 }, (_, i) =>
+      ({ kind: 'tutorial', board: i, shape: { id: `tutorial-${i + 1}` } }));
+    queue = tutorial
+      .concat(study.warmups.map((s) => ({ kind: 'warmup', shape: s })))
       .concat(shuffled(study.study, mulberry32(seed)).map((s) => ({ kind: 'study', shape: s })));
     session = {
       format: 1,
@@ -116,6 +129,7 @@
       seed,
       max_attempts: MAX_ATTEMPTS,
       fields: study.fields,
+      tutorial: study.tutorial || 0,
       queue: queue.map((q) => ({ kind: q.kind, id: q.shape.id })),
       attempts: [],
       events: [],
@@ -189,14 +203,34 @@
     prev = vals;
 
     const mode = ram[off('game_mode')];
-    if (queue[qi] && study.modes.override.includes(mode)) override(ram, queue[qi].shape);
+    const q = queue[qi];
+    if (q && q.kind === 'tutorial') tutorialHold(ram, mode);
+    else if (handoff && study.modes.win_exit.includes(mode)) poke(ram, [[off('level_counter'), SHIFT << 4]]);
+    else if (q && study.modes.override.includes(mode)) override(ram, q.shape);
+    if (handoff && study.modes.override.includes(mode)) handoff = false;
     if (mode !== prevMode) modeChange(prevMode, mode, ram);
     prevMode = mode;
     n++;
   }
 
-  function override(ram, shape) {
+  // the tutorial's boards: the title held on TUTORIAL
+  function tutorialHold(ram, mode) {
+    const o = off('game_opts');
+    if (mode === study.modes.title && ram[o] & study.opt_shift1) poke(ram, [[o, ram[o] & ~study.opt_shift1]]);
+  }
+
+  // writes the bytes of want ([offset, value]) that differ, one batch at a time
+  function poke(ram, want) {
     if (poking) return;
+    const writes = want.filter(([o, v]) => ram[o] !== v);
+    if (!writes.length) return;
+    poking = true;
+    Promise.all(writes.map(([o, v]) => ramIO.poke(0x80 + o, v)))
+      .catch((e) => event('poke_error', { error: String(e) }))
+      .finally(() => { poking = false; });
+  }
+
+  function override(ram, shape) {
     const want = [];
     const level = (SHIFT << 4) | 1;
     for (let k = 0; k < 5; k++) {
@@ -204,12 +238,7 @@
       want.push([study.ram.grid_test + k, shape.cols[k]]);
     }
     want.push([study.ram.test_rot, 0], [off('level_counter'), level], [off('tank_dry'), 0]);
-    const writes = want.filter(([o, v]) => ram[o] !== v);
-    if (!writes.length) return;
-    poking = true;
-    Promise.all(writes.map(([o, v]) => ramIO.poke(0x80 + o, v)))
-      .catch((e) => event('poke_error', { error: String(e) }))
-      .finally(() => { poking = false; });
+    poke(ram, want);
   }
 
   function targetMatches(ram, shape) {
@@ -232,7 +261,8 @@
         shift: ram[off('level_counter')] >> 4,
         start_n: n,
         start_ms: Math.round(performance.now() - t0),
-        target_ok: targetMatches(ram, q.shape),
+        target_ok: q.kind === 'tutorial'
+          ? ram[off('level_counter')] === q.board : targetMatches(ram, q.shape),
         tank_start: ram[off('tank_dry')],
       };
       if (!attempt.target_ok) event('override_missed', { id: q.shape.id });
@@ -244,7 +274,12 @@
       session.attempts.push(attempt);
       const done = attempt;
       attempt = null;
-      if (done.outcome === 'win') {
+      if (done.kind === 'tutorial') {
+        if (done.outcome === 'win') {
+          if (!queue[qi + 1] || queue[qi + 1].kind !== 'tutorial') handoff = true;
+          next();
+        }
+      } else if (done.outcome === 'win') {
         askRating(done);
       } else if (attemptsHere >= MAX_ATTEMPTS) {
         message('Moving on', 'That was three tries at this shape. On to the next one.', () => next());
@@ -320,10 +355,13 @@
       $('progress').textContent = 'Finished';
       return;
     }
+    const tut = queue.filter((x) => x.kind === 'tutorial').length;
     const warm = queue.filter((x) => x.kind === 'warmup').length;
-    $('progress').textContent = q.kind === 'warmup'
-      ? `Practice ${qi + 1} of ${warm}`
-      : `Shape ${qi - warm + 1} of ${queue.length - warm}`;
+    $('progress').textContent = q.kind === 'tutorial'
+      ? `Tutorial ${qi + 1} of ${tut}`
+      : q.kind === 'warmup'
+        ? `Practice ${qi - tut + 1} of ${warm}`
+        : `Shape ${qi - tut - warm + 1} of ${queue.length - tut - warm}`;
   }
 
   function blur() {
