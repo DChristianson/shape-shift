@@ -124,7 +124,7 @@ SHIP_COLOR_4 = $08
 SHIP_COLOR_5 = SHIP_HUE | $06
 SHIP_COLOR_6 = SHIP_COLOR_5
 SHIP_COLOR_7 = SHIP_HUE | $04
-; the board: in play its shift's hue (SHIFT_COL_HUE) at BOARD_LUM in the turning
+; the board: in play its own hue (BOARD_HUE_TABLE) at BOARD_LUM in the turning
 ; range, BOARD_DIM_LUM out of it (bit 3 tells them apart: move_tick); entering at
 ; BOARD_LUM. DRAW_BOARD_0 shades each block: its top line board_hi, its bottom
 ; board_lo (board_color + and - BOARD_SHADE luminance, kept in range)
@@ -234,7 +234,9 @@ TURN_REFUSED_UNITS = 1
 ;       a quarter at a time as the beam charges), {4} a turn (move_tick);
 ;       the pour's refill is the next board's, at these
 ;   {5} its boss's name (TEXT_BOSS, _text_data.asm)
-;   {6} its boards' hue (BOARD_LUM in play's turning range, BOARD_DIM_LUM out)
+;   {6} its first board's hue, as an index into BOARD_HUES (HI_*): each
+;       board after it takes the next hue there (BOARD_LUM in play's
+;       turning range, BOARD_DIM_LUM out)
 ; The shapes are still for the first two shifts; from the third they move
 ; as the boss two shifts before them did. Every boss moves.
 SHIFT_COL_MOVE = 0
@@ -260,24 +262,46 @@ SHIFT_COL_HUE = 5
     byte {5}
     ENDIF
     IF SHIFT_COL == SHIFT_COL_HUE
-    byte {6} | BOARD_LUM
+    byte {6}
     ENDIF
+  ENDM
+; each board's hue: board k of a shift (level_counter's low nibble) takes
+; BOARD_HUES[its HI_* + k]. The game's shifts cycle all 7 hues; the
+; tutorial's keep off yellow and red, next to its tints (TINT_SAFE, _UNSAFE)
+HI_YELLOW = 0
+HI_ORANGE = 1
+HI_RED    = 2
+HI_PINK   = 3
+HI_PURPLE = 4
+HI_BLUE   = 5
+HI_SKY    = 6
+HI_TUTOR  = 15
+  MAC BOARD_HUE_TABLE
+    REPEAT 2
+    byte HUE_YELLOW | BOARD_LUM, HUE_ORANGE | BOARD_LUM, HUE_RED | BOARD_LUM
+    byte HUE_PINK | BOARD_LUM, HUE_PURPLE | BOARD_LUM, HUE_BLUE | BOARD_LUM
+    byte HUE_SKY | BOARD_LUM
+    REPEND
+    byte HUE_YELLOW | BOARD_LUM             ; (HI_SKY + the boss's SHIFT_SHAPES)
+    REPEAT 3                                ; HI_TUTOR: the tutorial's 9
+    byte HUE_SKY | BOARD_LUM, HUE_BLUE | BOARD_LUM, HUE_PURPLE | BOARD_LUM
+    REPEND
   ENDM
   MAC SHIFT_COLUMN ; {1}: SHIFT_COL_*
 SHIFT_COL SET {1}
 .shift_column
     ;         shapes       boss         shot turn name hue
-    SHIFT_ROW MOVE_NONE,   MOVE_BOB,    1,   1,   0,   HUE_SKY    ; 0 the tutorial (_tutorial.asm)
-    SHIFT_ROW MOVE_NONE,   MOVE_BOB,    1,   1,   0,   HUE_YELLOW ; 1 FHLANGE
-    SHIFT_ROW MOVE_NONE,   MOVE_SWAY,   1,   1,   1,   HUE_ORANGE ; 2 KOG
-    SHIFT_ROW MOVE_BOB,    MOVE_EIGHT,  1,   1,   2,   HUE_RED    ; 3 FHERRULE
-    SHIFT_ROW MOVE_SWAY,   MOVE_QSPIN,  1,   1,   3,   HUE_PINK   ; 4 KLINKER
-    SHIFT_ROW MOVE_EIGHT,  MOVE_FSPIN,  1,   1,   4,   HUE_PURPLE ; 5 BAFHLE
-    SHIFT_ROW MOVE_QSPIN,  MOVE_PATROL, 1,   1,   5,   HUE_BLUE   ; 6 MANIFHOLD
-    SHIFT_ROW MOVE_FSPIN,  MOVE_WANDER, 1,   1,   6,   HUE_SKY    ; 7 KRUCIBLE
-    SHIFT_ROW MOVE_PATROL, MOVE_QSPIN,  1,   1,   7,   HUE_YELLOW ; 8 FHLYWHEEL
-    SHIFT_ROW MOVE_WANDER, MOVE_CYCLE_A, 1,  1,   8,   HUE_PINK   ; 9 KATALYST
-    SHIFT_ROW MOVE_QSPIN,  MOVE_CYCLE_B, 1,  1,   9,   HUE_RED    ; 10 FHURNACE
+    SHIFT_ROW MOVE_NONE,   MOVE_BOB,    1,   1,   0,   HI_TUTOR   ; 0 the tutorial (_tutorial.asm)
+    SHIFT_ROW MOVE_NONE,   MOVE_BOB,    1,   1,   0,   HI_YELLOW  ; 1 FHLANGE
+    SHIFT_ROW MOVE_NONE,   MOVE_SWAY,   1,   1,   1,   HI_ORANGE  ; 2 KOG
+    SHIFT_ROW MOVE_BOB,    MOVE_EIGHT,  1,   1,   2,   HI_RED     ; 3 FHERRULE
+    SHIFT_ROW MOVE_SWAY,   MOVE_QSPIN,  1,   1,   3,   HI_PINK    ; 4 KLINKER
+    SHIFT_ROW MOVE_EIGHT,  MOVE_FSPIN,  1,   1,   4,   HI_PURPLE  ; 5 BAFHLE
+    SHIFT_ROW MOVE_QSPIN,  MOVE_PATROL, 1,   1,   5,   HI_BLUE    ; 6 MANIFHOLD
+    SHIFT_ROW MOVE_FSPIN,  MOVE_WANDER, 1,   1,   6,   HI_SKY     ; 7 KRUCIBLE
+    SHIFT_ROW MOVE_PATROL, MOVE_QSPIN,  1,   1,   7,   HI_YELLOW  ; 8 FHLYWHEEL
+    SHIFT_ROW MOVE_WANDER, MOVE_CYCLE_A, 1,  1,   8,   HI_PINK    ; 9 KATALYST
+    SHIFT_ROW MOVE_QSPIN,  MOVE_CYCLE_B, 1,  1,   9,   HI_RED     ; 10 FHURNACE
     IF * - .shift_column != NUM_SHIFTS
         ECHO "the shift table: a row a shift"
         ERR
