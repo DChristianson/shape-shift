@@ -322,20 +322,81 @@ OBJ_BY_SLOT
 DRAW_BOARD_0
         jmp draw_board_0_top    ; (below the kernel, so changes there move nothing timed)
 
-    TIMED_AT $830
-;; a stream row's line 0, from _grid_draw_loop below
+;; a stream row with easy mode's blinds (from ._stream_row: X the row, Y = 13,
+;; HMBL set): line 1 here, which keeps the row in blind_row and its blind
+;; values for P0, P1 and M0 in blind_tc, blind_t and blind_bc; lines 2-12 in
+;; stream_blind_loop (_blinds_kernel.asm), line 13 in stream_blind_last.
+;; No branches: these may cross a page
+stream_blind
+        sta WSYNC
+        ; line 1
+        sta HMOVE               ; 3  3
+        lda board_color         ; 3  6
+        sta COLUP0              ; 3  9
+        sta COLUP1              ; 3 12
+        lda (stream_ptr),y      ; 5 17
+        sta ENABL               ; 3 20  the ball from pixel 8 at the least: cycle 25
+        stx blind_row           ; 3 23
+        dey                     ; 2 25
+        nop                     ; 2 27
+        sta HMBL                ; 3 30  HMOVE_SAFE
+        lda blind_rows,x        ; 4 34
+        tax                     ; 2 36
+        lda BLIND_T0,x          ; 4 40
+        sta blind_tc            ; 3 43
+        lda BLIND_T1,x          ; 4 47
+        sta blind_t             ; 3 50
+        lda BLIND_T2,x          ; 4 54
+        sta blind_bc            ; 3 57
+        lda BLIND_T3,x          ; 4 61
+        sta ENAM1               ; 3 64  past M1: blind from line 2
+        jmp stream_blind_loop   ; 3 67
+;; a stream line with no object changes (lines 3, 5, 7, 9, 11): jsr'd from
+;; stream_blind_loop by cycle 70
+stream_blind_plain
+        sta WSYNC
+        sta HMOVE               ; 3  3
+        lda (stream_ptr),y      ; 5  8
+        sta ENABL               ; 3 11
+        jsr BLIND_DELAY_16      ;16 27
+        sta HMBL                ; 3 30  HMOVE_SAFE
+        dey                     ; 2 32
+        rts                     ; 6 38
+;; line 13: the blocks' bottom, as ._stream_line_loop's last
+stream_blind_last
+        sta WSYNC
+        sta HMOVE               ; 3  3
+        lda board_lo            ; 3  6
+        sta COLUP0              ; 3  9
+        sta COLUP1              ; 3 12
+        lda (stream_ptr),y      ; 5 17
+        sta ENABL               ; 3 20
+        ldx blind_row           ; 3 23  the row again
+        SLEEP 3                 ; 3 26
+        sta HMBL                ; 3 29  HMOVE_SAFE
+        SLEEP 2                 ; 2 31
+        jmp ._stream_last       ; 3 34
+
+    ; ._stream_row ends where _grid_draw_loop has always started ($843)
+    TIMED_AT $82b
+;; a stream row's line 0, from _grid_draw_loop below (in its page). With
+;; easy mode's blinds (blind_ptr_n on blind_loop_n: its low byte's bit 7
+;; clear, _grid_draw_line_loop's set), stream_blind draws lines 1-13
 ._stream_row                    ;   46 (the cpx there: Z on the stream's first row)
         bne ._stream_row_on     ; 2 48
         lda stream_hmbl         ; 3 51  a drip starts: the ball to its first offset
-        nop                     ; 2 53
-        jmp ._stream_row_hmbl   ; 3 56
+        bcs ._stream_row_hmbl   ; 3 54  always (the bcs there)
 ._stream_row_on                 ;   49
         ldy #14                 ; 2 51  line 0's entry: its move, for line 1's HMOVE
         lda (stream_ptr),y      ; 5 56  (line 0 has cleared HMBL)
 ._stream_row_hmbl
-        sta HMBL                ; 3 59
-        ldy #13                 ; 2 61
-        jmp ._stream_line_loop  ; 3 64
+        sta HMBL                ; 3 57-59
+        ldy #13                 ; 2 59-61
+        bit blind_ptr_n         ; 3 62-64
+        bpl ._stream_row_blind  ; 2 64-66 (3 63-65)
+        jmp ._stream_line_loop  ; 3 67-69
+._stream_row_blind
+        jmp stream_blind        ; 3 66-68
 
 ;; a row: line 0, lines 1-13, gap lines 1 and 2, line 16. The next row's
 ;; graphics are copied into board_obj on gap line 2 (a

@@ -323,6 +323,11 @@ move_tint
             lsr
             lsr
             lsr
+            tay                             ; the shift's first board's hue
+            lda level_counter
+            and #$0f                        ; and on a hue a board
+            clc
+            adc SHIFT_HUE,y
             tay
             lda board_x
             clc
@@ -333,10 +338,10 @@ move_tint
             clc
             adc #TURN_RANGE_Y
             cmp #TURN_RANGE_Y * 2 + 1
-            lda SHIFT_HUE,y                 ; (keeps the carry)
+            lda BOARD_HUES,y                ; (keeps the carry)
             bcc ._move_near
 ._move_far
-            lda SHIFT_HUE,y
+            lda BOARD_HUES,y
             eor #BOARD_LUM ^ BOARD_DIM_LUM
 ._move_near
             sta board_color
@@ -359,5 +364,7 @@ SHIFT_TURN_LINES
     SHIFT_COLUMN SHIFT_COL_TURN
 SHIFT_HUE
     SHIFT_COLUMN SHIFT_COL_HUE
+BOARD_HUES
+    BOARD_HUE_TABLE
 
     include "_move_data.asm"

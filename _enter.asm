@@ -352,6 +352,8 @@ FAR_NEXT
 
 ENTER_SHIFT_HUE
     SHIFT_COLUMN SHIFT_COL_HUE
+ENTER_BOARD_HUES
+    BOARD_HUE_TABLE
 
     DEF_LBL far_vblank
             ldx game_mode
@@ -374,8 +376,13 @@ ENTER_SHIFT_HUE
             lsr
             lsr
             lsr
+            tay                             ; the shift's first board's hue
+            lda level_counter
+            and #$0f                        ; and on a hue a board
+            clc
+            adc ENTER_SHIFT_HUE,y
             tay
-            lda ENTER_SHIFT_HUE,y
+            lda ENTER_BOARD_HUES,y
 ._far_color
             sta board_color
             sta COLUP0

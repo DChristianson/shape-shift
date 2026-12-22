@@ -175,6 +175,14 @@ blind_build
             sta blind_ptr_t + 1
             rts
 
+; ._stream_row tells the blinds by blind_ptr_n's bit 7 (bit blind_ptr_n):
+; clear on blind_loop_n, set on _grid_draw_line_loop (an undefined symbol,
+; as TIMED_AT's: an early pass may see other addresses)
+    IF ((blind_loop_n & $80) | (~_grid_draw_line_loop & $80)) != 0
+        ECHO "._stream_row: blind_ptr_n's bit 7 no longer tells the blinds"
+        byte STREAM_ROW_BLIND_BIT
+    ENDIF
+
 ; blind values by blind_rows byte: object k shows ($ff: GRPx all 8 pixels,
 ; ENAMx/ENABL bit 1) where bit k is set. 32 bytes each, in one page
         MAC BLIND_TABLE ; {1}: the object's bit
