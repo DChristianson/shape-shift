@@ -15,7 +15,12 @@ BLIND_DELAY_39
     REPEAT 13
         nop
     REPEND
+blind_delay_rts
         rts
+; even delays from 14 to 38: jsr into the nops' run, (n - 12) / 2 before the rts
+BLIND_DELAY_16 = blind_delay_rts - 2
+BLIND_DELAY_18 = blind_delay_rts - 3
+BLIND_DELAY_20 = blind_delay_rts - 4
 
 ;; lines 1-13 of a row of blocks, with blinds (from line 0's jmp: A the
 ;; line's colour, X the row, Y = 13). Here X counts the lines (as Y does in
@@ -172,3 +177,57 @@ blind_loop_t
         ldy #0                  ; 2 17  (gap line 1's CTRLPF)
         jmp ._grid_draw_gap     ; 3 20
 blind_loop_t_end
+
+;; a stream row's lines 2-12 with blinds (stream_blind, in _board.asm, draws
+;; line 1 and comes here; stream_blind_last draws line 13). The stream as
+;; ._stream_line_loop draws it: each line's ENABL by 11 and HMBL from 30
+;; (HMOVE_SAFE). X holds the row's blind_rows byte (the row is in blind_row);
+;; the blind values of P0, P1 and M0 are in blind_tc, blind_t and blind_bc
+;; (the target's row and vblank use them: idle below the target). M1's is
+;; written on the line before, from cycle 63 (past every object), as
+;; blind_loop_n does.
+    IN_ONE_PAGE stream_blind_loop_end - stream_blind_loop
+stream_blind_loop
+        sta WSYNC
+        ; lines 2, 6, 10: blind
+        sta HMOVE               ; 3  3
+        lda (stream_ptr),y      ; 5  8
+        sta ENABL               ; 3 11
+        lda blind_tc            ; 3 14
+        sta GRP0                ; 3 17
+        lda blind_t             ; 3 20
+        sta GRP1                ; 3 23
+        lda blind_bc            ; 3 26
+        sta ENAM0               ; 3 29
+        lda (stream_ptr),y      ; 5 34
+        sta HMBL                ; 3 37  HMOVE_SAFE
+        dey                     ; 2 39
+        jsr stream_blind_plain  ;38 38  lines 3, 7, 11 (its WSYNC by 48)
+        lda board_obj_3         ; 3 41
+        jsr BLIND_DELAY_20      ;20 61
+        sta ENAM1               ; 3 64  past M1: its own from line 4
+        sta WSYNC
+        ; lines 4, 8, 12: their own
+        sta HMOVE               ; 3  3
+        lda (stream_ptr),y      ; 5  8
+        sta ENABL               ; 3 11
+        lda board_obj_0         ; 3 14
+        sta GRP0                ; 3 17
+        lda board_obj_1         ; 3 20
+        sta GRP1                ; 3 23
+        lda board_obj_2         ; 3 26
+        sta ENAM0               ; 3 29
+        lda (stream_ptr),y      ; 5 34
+        sta HMBL                ; 3 37  HMOVE_SAFE
+        dey                     ; 2 39
+        cpy #1                  ; 2 41
+        bne ._sbl_5             ; 2 43 (3 44)
+        jmp stream_blind_last   ; 3 46  line 13 (Y = 1)
+._sbl_5                         ;   44
+        jsr stream_blind_plain  ;38 38  lines 5, 9 (its WSYNC by 50)
+        lda BLIND_T3,x          ; 4 42
+        nop                     ; 2 44
+        jsr BLIND_DELAY_18      ;18 62
+        sta ENAM1               ; 3 65  past M1: blind from line 6
+        jmp stream_blind_loop   ; 3 68
+stream_blind_loop_end
