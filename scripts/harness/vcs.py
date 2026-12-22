@@ -347,6 +347,15 @@ def ntsc_rgb(c):
 
 
 STATE = {}
+# The title (up by frame 150) picks where a new game starts: TUTORIAL, the
+# default, or FIRST SHIFT with left or right. Scripts that press fire every
+# 200 frames take SWCHA from title_stick(i) to press right at frames 190-191
+# and start at shift 1 (the tutorial keeps the tank full and its aids on);
+# a fire press at 240 uses title_stick(i - 40).
+def title_stick(i):
+    return 0x7F if 190 <= i < 192 else 0xFF
+
+
 def render(frame_writes, first_line=None, lines=None):
     """Approximate TIA render; TIA state carries over between calls, so feed
     every frame in order. Returns rows of colour values."""

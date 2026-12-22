@@ -8,6 +8,7 @@ winfirst: a dry tank's wait and a matching board on the same frame: wins
 """
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import vcs
 from vcs import Machine
 rom, symf, case = sys.argv[1:4]
 sym = {}
@@ -26,7 +27,7 @@ def frame(stick=0xFF, fire=False):
     last[0] = w[-1][0]
 def until_play(limit=3000):
     for i in range(limit):
-        frame(fire=(i % 200) < 3)
+        frame(stick=vcs.title_stick(i), fire=(i % 200) < 3)
         if R('game_mode') == 0: return i
     raise SystemExit('no play')
 until_play()

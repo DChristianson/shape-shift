@@ -16,7 +16,7 @@ m = Machine(open(rom, 'rb').read()); m.cpu.pc = m.read(0xFFFC) | (m.read(0xFFFD)
 R = lambda n: m.ram[sym[n] - 0x80]
 def W(n, v): m.ram[sym[n] - 0x80] = v
 for i in range(3000):
-    m.swcha = 0xFF; m.inpt4 = 0 if (i % 200) < 3 else 0x80
+    m.swcha = vcs.title_stick(i); m.inpt4 = 0 if (i % 200) < 3 else 0x80
     render(m.run_frame())
     if R('game_mode') == 0: break
 crops = []

@@ -26,7 +26,9 @@ pngs = set(int(x) for x in a.png)
 m = Machine(open(a.rom, 'rb').read()); m.cpu.pc = m.read(0xFFFC) | (m.read(0xFFFD) << 8)
 rng = random.Random(1)
 def inputs():
-    for _ in range(240): yield 0xFF, False
+    for _ in range(230): yield 0xFF, False
+    for _ in range(2): yield 0x7F, False       # right on the title: FIRST SHIFT
+    for _ in range(8): yield 0xFF, False
     for _ in range(4): yield 0xFF, True
     for _ in range(4): yield 0xFF, False
     while True:

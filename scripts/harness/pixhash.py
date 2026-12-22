@@ -24,7 +24,7 @@ pngs = set(int(x) for x in pngs.split(',') if x)
 m = Machine(open(rom, 'rb').read()); m.cpu.pc = m.read(0xFFFC) | (m.read(0xFFFD) << 8)
 for i in range(int(n)):
     f = (240 <= i < 244) or (500 <= i < 504) or (900 <= i < 904)
-    m.swcha = press.get(i, 0xFF); m.inpt4 = 0 if f else 0x80
+    m.swcha = press.get(i, vcs.title_stick(i - 40)); m.inpt4 = 0 if f else 0x80
     w = m.run_frame()
     rows = render(w)
     print(i, m.ram[sym['game_mode']-0x80], hashlib.md5(repr(rows).encode()).hexdigest()[:10])

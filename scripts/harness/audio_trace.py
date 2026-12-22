@@ -32,7 +32,9 @@ REG = {0x15: 'C0', 0x16: 'C1', 0x17: 'F0', 0x18: 'F1', 0x19: 'V0', 0x1A: 'V1'}
 state = {k: 0 for k in REG.values()}
 rng = random.Random(1)
 def inputs():
-    for _ in range(240): yield 0xFF, False
+    for _ in range(230): yield 0xFF, False
+    for _ in range(2): yield 0x7F, False       # right on the title: FIRST SHIFT
+    for _ in range(8): yield 0xFF, False
     for _ in range(4): yield 0xFF, True
     for _ in range(4): yield 0xFF, False
     while True:

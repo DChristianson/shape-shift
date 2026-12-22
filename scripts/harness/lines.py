@@ -22,7 +22,7 @@ def W(n, v): m.ram[sym[n] - 0x80] = v & 0xff
 def frame():
     w = m.run_frame(); return w, render(w)
 for i in range(3000):
-    m.swcha = 0xFF; m.inpt4 = 0 if (i % 200) < 3 else 0x80
+    m.swcha = vcs.title_stick(i); m.inpt4 = 0 if (i % 200) < 3 else 0x80
     frame()
     if R('game_mode') == 0: break
 for _ in range(5): frame()
