@@ -35,7 +35,7 @@ The tank shows how much power you have left. Shooting and turning use power. Com
 
 ### The tutorial
 
-TUTORIAL, under PRESS START on the title screen, starts with the tutorial (shift 0); FIRST SHIFT skips it. The tutorial is eight boards, each after a page saying what it teaches: melting, turning, turning first, the other way round, a choice of two, one without help, and two slow bosses. Then it carries on into the first shift.
+TUTORIAL, under PRESS START on the title screen, starts with the tutorial (shift 0); FIRST SHIFT skips it. The tutorial is eight boards, each after a page saying what it teaches: melting, turning, turning first, another that needs a turn, a choice of two, one without clues, and two slow bosses. Then it carries on into the first shift.
 
 In the tutorial the tank stays full, and failing a board just tries it again. On the first five boards the block above the pod changes color: green if it's safe to melt, red if melting it would fail the board.
 

@@ -40,19 +40,26 @@ ALL = (1 << N * N) - 1
 AIDS, FLASH, SLOW = 0x10, 0x08, 0x01
 MOVE = {'none': 0, 'sway': 1, 'bob': 2}     # MOVE_NONE, MOVE_SWAY, MOVE_BOB
 
-# The boards, in order. target / grid: rows top first, '#' a block. grid
-# None: full. page: its text (3 lines, scripts/text.py's TUTOR pages; at
+# The boards, in order. target / grid: rows top first, '#' a block, as the
+# board is solved (any turn of the target wins). grid None: full. upright:
+# store the target turned so the tank shows it as written (tank_view),
+# the way the board needs it, not a quarter turn round. page: its text (3 lines, scripts/text.py's TUTOR pages; at
 # most 19 different lines in all, '' one of them: each column's table
 # shares a page with the TEXT table's 160 bytes)
 BOARDS = [
-    dict(name='melt',  # no turns: carve it from below
-         page=['PRESS FIRE', 'TO MELT', 'A BLOCK'],
+    dict(name='melt',  # one way, no turns: one of its two melts done
+         page=['PRESS FIRE', 'MELT ONLY', 'STRIPES'],
          target=['#####',
                  '#####',
                  '#####',
                  '#####',
-                 '#...#'],
-         flags=AIDS | FLASH, lesson='no_turns'),
+                 '#.#.#'],
+         grid=['#####',
+               '#####',
+               '#####',
+               '#####',
+               '#.###'],
+         flags=AIDS | FLASH, lesson='no_turns', upright=True),
     dict(name='turn',  # the same at every turn, but it needs one
          page=['UP OR DOWN', 'TO TURN', 'THE BOARD'],
          target=['.###.',
@@ -74,19 +81,19 @@ BOARDS = [
                '#####',
                '#####'],
          flags=AIDS, lesson='turn_first'),
-    dict(name='the other',  # the same target: a hole leaves the other turn
-         page=['NOW THE', 'OTHER WAY', ''],
+    dict(name='another',  # bars: a hole leaves them across, so turn
+         page=['NOW TRY', 'ANOTHER', ''],
          target=['#####',
-                 '...##',
+                 '.....',
                  '#####',
-                 '##...',
+                 '.....',
                  '#####'],
          grid=['#####',
                '#####',
-               '###.#',
                '#####',
+               '####.',
                '#####'],
-         flags=AIDS, lesson='forced_other'),
+         flags=AIDS, lesson='forced_turn'),
     dict(name='choose',  # two turns fit, a turn each: either will do (the
          page=['TWO WAYS', 'PICK ONE', ''],  # hole: the board isn't the same turned)
          target=['###..',
@@ -101,29 +108,29 @@ BOARDS = [
                '#.###'],
          flags=AIDS, lesson='choice'),
     dict(name='alone',  # no aids
-         page=['NO STRIPES', 'THIS TIME', ''],
-         target=['#####',
+         page=['NO CLUES', 'THIS TIME', ''],
+         target=['#####',  # a hook: every way needs a turn
                  '#####',
                  '##...',
-                 '##...',
-                 '#####'],
-         flags=0, lesson='any'),
+                 '##.##',
+                 '##.##'],
+         flags=0, lesson='needs_turn'),
     dict(name='bob',  # a boss: up and down, slowly
          page=['TURN', 'WHEN IT IS', 'CENTERED'],
-         target=['..#..',
-                 '.###.',
+         target=['#...#',  # an H: every way needs a turn
+                 '#...#',
                  '#####',
-                 '#####',
-                 '#####'],
-         flags=MOVE['bob'] << 1 | SLOW, lesson='any'),
+                 '#...#',
+                 '#...#'],
+         flags=MOVE['bob'] << 1 | SLOW, lesson='needs_turn'),
     dict(name='sway',  # a boss: side to side, slowly
          page=["DON'T", 'OVERSHOOT', ''],
-         target=['#...#',
+         target=['#####',  # carved from below as it stands: no turn
+                 '#####',
+                 '#####',
                  '##.##',
-                 '#####',
-                 '#####',
-                 '#####'],
-         flags=MOVE['sway'] << 1 | SLOW, lesson='any'),
+                 '#...#'],
+         flags=MOVE['sway'] << 1 | SLOW, lesson='no_turns_way', upright=True),
 ]
 
 
@@ -217,6 +224,27 @@ def solutions(grid, target):
     return ends
 
 
+def tank_view(s):
+    """The target image as the tank draws target_shape (TANK_TAIL, _chrome.asm):
+    a column byte a row, column 4 at the top, bit 7 (row 0) at the left, so
+    the cell at (r, c) shows at (4 - c, r): a quarter turn anticlockwise."""
+    rows = [0] * N
+    for r in range(N):
+        for c in range(N):
+            if s >> (N * (N - 1 - r) + (N - 1 - c)) & 1:
+                i, j = N - 1 - c, r
+                rows[i] |= 1 << (N - 1 - j)
+    return shapes.from_rows(rows)
+
+
+def stored(b):
+    """The target as load_shape gets it: turned for the tank if upright."""
+    t = parse(b['target'])
+    if b.get('upright'):
+        t = next(rot(t, k) for k in range(4) if tank_view(rot(t, k)) == t)
+    return t
+
+
 def fit_classes(grid, target):
     """Which of the target's turns (up to the board's own turns) the grid
     still allows: the target turns k with rot(target, k) fitting some turn
@@ -241,10 +269,11 @@ def check(b):
     fit0 = fits(grid, target)
     if lesson == 'no_turns':
         assert first == 0, (b['name'], 'needs turns', first)
+        assert len(solutions(grid, target)) == 1, (b['name'], 'more than one way')
     elif lesson == 'symmetric_turns':
         assert nrot == 1, (b['name'], 'not the same at every turn')
         assert first >= 1, (b['name'], 'needs no turn')
-    elif lesson in ('turn_first', 'forced_other'):
+    elif lesson in ('turn_first', 'forced_turn'):
         assert nrot == 2, (b['name'], 'not two turns', nrot)
         assert len(fit0) == 1, (b['name'], 'a hole should leave one turn', len(fit0))
         assert first >= 1, (b['name'], 'needs no turn')
@@ -252,6 +281,10 @@ def check(b):
             for _, h in moves(grid):
                 if h != rot(grid, 1) and h != rot(grid, 3):
                     assert not fits(h, target), (b['name'], 'a first shot is safe')
+    elif lesson == 'needs_turn':
+        assert min(solutions(grid, target).values()) >= 1, (b['name'], 'a way needs no turn')
+    elif lesson == 'no_turns_way':
+        assert solutions(grid, target).get(target) == 0, (b['name'], 'not carved as written without a turn')
     elif lesson == 'choice':
         assert nrot == 2, (b['name'], 'not two turns', nrot)
         assert len(fit0) == 2, (b['name'], 'both turns should fit', len(fit0))
@@ -261,15 +294,6 @@ def check(b):
     sol = sorted(solutions(grid, target).values())
     return f'{b["name"]:10s} {lesson:15s} turns of the target {nrot}, fitting {len(fit0)}, ' \
            f'shots {shots}, fewest turns {first}, solutions (turns each) {sol}'
-
-
-def check_pair(a, b):
-    """Boards 3 and 4: the same target, each hole leaving the other turn."""
-    ta, tb = parse(a['target']), parse(b['target'])
-    assert ta == tb, 'the turn boards: not the same target'
-    fa = fits(parse(a['grid']), ta)
-    fb = fits(parse(b['grid']), tb)
-    assert fa != fb, 'the turn boards: the holes leave the same turn'
 
 
 def emit_table(name, values):
@@ -289,7 +313,7 @@ def emit():
     print()
     print('; bank 2: the targets and the boards they start from (load_shape)')
     print('  MAC TUTOR_DESIGN_TABLES')
-    shp = [shapes.column_bytes(parse(b['target'])) for b in BOARDS]
+    shp = [shapes.column_bytes(stored(b)) for b in BOARDS]
     grd = [shapes.column_bytes(parse(b['grid']) if b.get('grid') else ALL) for b in BOARDS]
     for k in range(N):
         emit_table(f'TUTOR_SHAPE_{k}', [s[k] for s in shp])
@@ -307,7 +331,6 @@ def emit():
 
 def main():
     lines = [check(b) for b in BOARDS]
-    check_pair(BOARDS[2], BOARDS[3])
     if '--check' in sys.argv:
         for i, l in enumerate(lines):
             print(i + 1, l)
