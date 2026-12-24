@@ -118,8 +118,8 @@ screen_overscan_timed
 ; the audio (bank 7) plays these screens from their clocks: the startup's
 ; mode_timer (static in the blasts BLAST_LENS gives, of LOAD_WINDOW frames
 ; each, before the last LOAD_LOGO_FRAMES; then the rumble), the title's
-; title_tick (the rumble on), and its fade's title_step (the start chime,
-; TITLE_UNFORM_FRAMES a step from TITLE_STEPS - 1)
+; mode_timer (its song, from the title's start), and its fade's title_step
+; (the start chime, TITLE_UNFORM_FRAMES a step from TITLE_STEPS - 1)
 TITLE_STEPS       = 16
 TITLE_UNFORM_FRAMES = 2
 LOAD_WINDOW       = 32
@@ -141,7 +141,7 @@ SHIFT_AT          = 12      ; SHIFT stamps this long after SHAPE
 STAMP_FRAMES      = 4       ; a word's white
 PRESS_AT          = 40      ; PRESS START shows
 ; the title's idle timer (a quarter speed: 4 frames a count). Left this
-; long (from power on or the last pick) it shows how to play
+; long it shows how to play; the title's song fits in it (_audio.asm)
 TITLE_IDLE_FRAMES = $fe     ; 17 s
 
 WORD_SHAPE_X      = 16      ; SHAPE's first pixel (playfield column 4)
@@ -248,8 +248,8 @@ startup_update
 
 ; vblank, on the title: stamp the words, roll their colours, fade on fire
 title_update
-            inc title_tick                  ; (stops at 255: the audio's rumble
-            bne ._title_tick_ok             ; runs on it once)
+            inc title_tick                  ; (stops at 255)
+            bne ._title_tick_ok
             dec title_tick
 ._title_tick_ok
             lda title_unform
@@ -704,7 +704,13 @@ row_color_of
             sta NUSIZ1                      ; 3 17
             ldy #0                          ; 2 19
             ldx #{1} * 5                    ; 2 21
+      IF {1} == 2
+            lda song_audf_mid               ; 3 24  mid-screen: the title song's
+            sta AUDF0                       ; 3 27  ring tuning's second step
+            SLEEP 27                        ;27 54  (the same AUDF0, if not)
+      ELSE
             SLEEP 33                        ;33 54
+      ENDIF
             lda field_f0 + {1} * 5          ; 3 57
             sta PF0                         ; 3 60  after the gap line's right PF0
             lda field_f1 + {1} * 5          ; 3 63
@@ -1009,8 +1015,9 @@ screen_set_mode
 ; frame's input (kept), player_input last frame's. A fresh fire press (not
 ; one held over) fades the title; a fresh stick left or right picks the
 ; other start (OPT_SHIFT1: the tutorial or the first shift), shown under
-; PRESS START (press_msg), and restarts the idle timer (mode_timer), which
-; runs a quarter speed and holds once fire is pressed
+; PRESS START (press_msg). The idle timer (mode_timer) runs a quarter speed
+; from the title's start, whatever is picked (the audio plays the title's
+; song from it), and holds once fire is pressed
 title_input
             tya
             bmi ._title_fire_up
@@ -1028,8 +1035,6 @@ title_input
             lda game_opts
             eor #OPT_SHIFT1
             sta game_opts
-            lda #TITLE_IDLE_FRAMES
-            sta mode_timer
 ._title_no_pick
             lda title_unform
             bne ._title_idle_hold
