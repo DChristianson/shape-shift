@@ -391,15 +391,16 @@ text_vblank_end
 ;; first line's bytes 0 and 1
 ._text_setup
             sta WSYNC
-            SLEEP 5                         ; 5  5
-            lda txt_line_col,x              ; 4  9
-            sta COLUP0                      ; 3 12
-            sta COLUP1                      ; 3 15
-            lda txt_line_ofs,x              ; 4 19
-            sta txt_ofs                     ; 3 22
-            lda txt_line_dig,x              ; 4 26
-            sta txt_dig                     ; 3 29
-            SLEEP 3                         ; 3 32
+            lda song_audf_mid               ; 3  3  a song's ring tuning: AUDF0's
+            sta AUDF0                       ; 3  6  second step (the same, if not)
+            lda txt_line_col,x              ; 4 10
+            sta COLUP0                      ; 3 13
+            sta COLUP1                      ; 3 16
+            lda txt_line_ofs,x              ; 4 20
+            sta txt_ofs                     ; 3 23
+            lda txt_line_dig,x              ; 4 27
+            sta txt_dig                     ; 3 30
+            SLEEP 2                         ; 2 32
             TEXT_TAIL 0, {1}                ;   37
 ;; the text line: TEXT_ROWS rows, each TEXT_ROW_LINES lines
 TXT_ROW_I       SET 0
