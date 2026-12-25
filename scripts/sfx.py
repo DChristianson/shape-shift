@@ -186,12 +186,6 @@ def form():
     return out
 
 
-def shift_title():
-    """A shift's title: a rising fanfare, C, E, G, then a high C held."""
-    return (note(PURE3, 19, fade(6, 9, 7)) + note(PURE3, 15, fade(6, 9, 7)) +
-            note(PURE3, 12, fade(6, 9, 7)) + note(PURE3, 9, fade(24, 10, 1)))
-
-
 def erase():
     """The win's random erase: sparkles as the blocks flash out, thinning
     over its 80 frames."""
@@ -285,7 +279,6 @@ EFFECTS = [
     ('SFX_GAMEOVER', 2, game_over()),
     ('SFX_SINK', 1, sink()),
     ('SFX_FORM', 1, form()),
-    ('SFX_SHIFT', 2, shift_title()),
     ('SFX_ERASE', 1, erase()),
     ('SFX_COLLAPSE', 1, collapse()),
     ('SFX_EXIT_DROP', 2, exit_drop()),

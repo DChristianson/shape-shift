@@ -25,10 +25,17 @@ audio_ptr = hm_vars + 2         ; (2) the effect's table. hm_vars are the
                                 ; kernels' and vblank's scratch: free in
                                 ; overscan in every mode (the title's
                                 ; masks end at hm_vars + 1)
+song_audf_mid = audio_ptr + 1   ; then, once the table's read: AUDF0 for the
+                                ; text kernel to write mid-screen (its first
+                                ; text line's setup line, before the chrome
+                                ; takes hm_vars): a song's ring tuning's
+                                ; second step, else the same AUDF0 again
 
     DEF_LBL audio_tick
 ;; channel 0: the first sounding source's effect, at its frame
-            jsr audio_sources               ; X = SFX_* + 1, A = t; X = 0: none
+            jsr audio_sources               ; X = SFX_* + 1, A = t; X = 0: none;
+            cpx #$80                        ; X = SONG_* ($80 on): a song
+            bcs audio_song
             dex
             bmi ._audio_0_off
             ldy SFX_RATE,x                  ; t >> rate
@@ -56,6 +63,7 @@ audio_ptr = hm_vars + 2         ; (2) the effect's table. hm_vars are the
             iny
             lda (audio_ptr),y
             sta AUDF0
+            sta song_audf_mid               ; the text kernel's: the same
             jmp ._audio_1
 ._audio_0_off
             lda #0
@@ -78,6 +86,86 @@ audio_ptr = hm_vars + 2         ; (2) the effect's table. hm_vars are the
             txa
             tay
             jmp SWITCH_BANKS
+
+;-----------------------------------------------------------------------
+; a song (scripts/songs.py) on channel 0: X = SONG_*, A = t, in its clock's
+; counts. Walk its events to the note at t: the counts since it began, >>
+; its shift, are its envelope's step. Its pitch rings (ring tuning) by
+; RING_BITS at update u = 2 * (frame & 3): AUDF0 now (u), and mid-screen
+; (u + 1, song_audf_mid). No jsr in here: the stack.
+song_t = hm_vars                    ; t, then the counts since the note began
+song_n = hm_vars + 1                ; the note's byte, then its ring bits
+audio_song
+            sta song_t
+            lda SONG_LO - $80,x
+            sta audio_ptr
+            lda SONG_HI - $80,x
+            sta audio_ptr + 1
+            ldy #0
+._song_walk
+            lda (audio_ptr),y               ; its length; 0: the end
+            beq ._audio_0_off
+            lda song_t
+            sec
+            sbc (audio_ptr),y
+            bcc ._song_at
+            sta song_t
+            iny
+            iny
+            bne ._song_walk                 ; (always: 127 events at most)
+._song_at
+            iny
+            lda (audio_ptr),y               ; shift << 5 | pitch
+            sta song_n
+            and #$1f
+            beq ._audio_0_off               ; a rest
+            tax                             ; X = the pitch
+            lda song_n
+            lsr
+            lsr
+            lsr
+            lsr
+            lsr
+            tay                             ; Y = the shift
+            lda song_t
+._song_shift
+            dey
+            bmi ._song_step
+            lsr
+            bpl ._song_shift                ; (always)
+._song_step
+            cmp #SONG_ENV_LEN
+            bcs ._audio_0_off               ; the note has died away
+            tay
+            lda SONG_ENV,y
+            sta AUDV0
+            lda SONG_PITCH_C,x
+            sta AUDC0
+            ldy SONG_PITCH_Q,x
+            lda RING_BITS,y
+            sta song_n
+            lda frame
+            and #3
+            asl
+            tay                             ; u
+            lda song_n
+._song_ring
+            dey
+            bmi ._song_ring_at
+            lsr
+            bpl ._song_ring                 ; (always)
+._song_ring_at
+            lsr                             ; C: update u carries
+            sta song_n                      ; bit 0: update u + 1 does
+            lda SONG_PITCH_F,x
+            adc #0
+            sta AUDF0
+            lda song_n
+            and #1
+            clc
+            adc SONG_PITCH_F,x
+            sta song_audf_mid
+            jmp ._audio_1
 
 ; where each frame loop's tick returns to, by bank
 TICK_RETURN_LO
@@ -271,11 +359,11 @@ src_text
             rts
 
 ; by mode (GM_*): its source; for src_timed and src_text, its frames and
-; its effect (SFX_* + 1)
+; its effect (SFX_* + 1) or song (SONG_*: src_timed, t its clock's counts)
   MAC AUDIO_MODES ; {1}: < or >
     byte {1}(src_play), {1}(src_win), {1}(src_fail)          ; GM_SHAPE, GM_WIN, GM_FAIL
     byte {1}(src_startup), {1}(src_title), {1}(src_intro)    ; GM_STARTUP, GM_TITLE, GM_INTRO
-    byte {1}(src_timed), {1}(src_text), {1}(src_text)        ; GM_ENTER, GM_INSTRUCT, GM_BOSS
+    byte {1}(src_timed), {1}(src_timed), {1}(src_text)       ; GM_ENTER, GM_INSTRUCT (its song: counts), GM_BOSS
     byte {1}(src_text)                                       ; GM_GAMEOVER
     byte {1}(src_timed), {1}(src_timed)                      ; GM_ENTER_COLS, GM_ENTER_ROWS
     byte {1}(src_timed), {1}(src_timed)                      ; GM_WIN_COLLAPSE, GM_WIN_ERASE
@@ -299,7 +387,7 @@ AUDIO_START
     byte HOWTO_FRAMES
 AUDIO_SFX
     byte 0, 0, 0, 0, 0, 0
-    byte SFX_ENTER + 1, SFX_SHIFT + 1, SFX_BOSS + 1, SFX_GAMEOVER + 1
+    byte SFX_ENTER + 1, SONG_WESTMINSTER, SFX_BOSS + 1, SFX_GAMEOVER + 1
     byte SFX_ENTER_DROP + 1, SFX_ENTER_SLIDE + 1
     byte SFX_COLLAPSE + 1, SFX_ERASE + 1
     byte SFX_EXIT_DROP + 1, SFX_EXIT_ROWS + 1, SFX_EXIT_COLS + 1
@@ -309,6 +397,10 @@ AUDIO_SFX
 AUDIO_SFX_END
     IF AUDIO_BY_MODE_HI - AUDIO_BY_MODE_LO != GM_LAST + 1 || AUDIO_SFX - AUDIO_START != GM_LAST + 1 || AUDIO_SFX_END - AUDIO_SFX != GM_LAST + 1
         ECHO "AUDIO_BY_MODE, AUDIO_START, AUDIO_SFX: a byte for every mode, GM_SHAPE to GM_LAST"
+        ERR
+    ENDIF
+    IF SONG_WESTMINSTER_COUNTS > INSTRUCT_FRAMES
+        ECHO "SONG_WESTMINSTER: longer than SHIFT n (INSTRUCT_FRAMES)"
         ERR
     ENDIF
     IF GM_SHAPE != 0 || GM_WIN != 1 || GM_FAIL != 2 || GM_STARTUP != 3 || GM_TITLE != 4 || GM_INTRO != 5 || GM_ENTER != 6 || GM_INSTRUCT != 7 || GM_BOSS != 8 || GM_GAMEOVER != 9 || GM_ENTER_COLS != 10 || GM_WIN_COLLAPSE != 12 || GM_FAIL_SHAKE != 14 || GM_POUR != 17 || GM_SINK != 19 || GM_VICTORY != 20 || GM_HOWTO != 21
@@ -361,3 +453,7 @@ audio_drone
 ; the effects and the drones' settings: scripts/sfx.py, which also writes
 ; a preview .wav of each (--wav DIR)
     include "_sfx.asm"
+
+;-----------------------------------------------------------------------
+; the songs: scripts/songs.py, from assets/songs/ (--wav DIR: previews)
+    include "_songs.asm"
