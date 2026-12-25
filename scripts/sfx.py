@@ -64,16 +64,6 @@ def static():
     return out
 
 
-def rumble():
-    """The SHAPESHIFT logo coming through the static: a low rumble that
-    swells, wavers and dies away."""
-    out = []
-    vols = fade(10, 1, 11) + [11] * 14 + fade(36, 10, 1)
-    for i, v in enumerate(vols):
-        out.append((v, RUMBLE, 24 + (i // 2) % 2))
-    return out
-
-
 def start():
     """PRESS START taken: a bright step up, echoing twice."""
     chime = note(PURE, 29, [10, 10, 9, 9, 8, 8]) + note(PURE, 14, fade(8, 10, 2))
@@ -187,10 +177,10 @@ def form():
 
 
 # the title song's drums (scripts/songs.py plays them on channel 1, a
-# frame a table frame): the logo's rumble cut to a kick, a noise snare and
+# frame a table frame): a low rumble cut to a kick, a noise snare and
 # hat, and the load screen's static as a scratch
 def kick():
-    """The rumble cut to a hit."""
+    """A low rumble (RUMBLE, 24-25) cut to a hit."""
     vols = [11, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1]
     return [(v, RUMBLE, 24 + (i // 2) % 2) for i, v in enumerate(vols)]
 
@@ -218,6 +208,12 @@ def scratch(n, forward):
         sweep = round(7 * (1 - i / max(1, n - 1))) if forward else round(7 * i / max(1, n - 1))
         out.append((max(v, 6), c, max(0, min(7, (sweep + f) // 2))))
     return out
+
+
+def shift_title():
+    """The tutorial's pages: a rising fanfare, C, E, G, then a high C held."""
+    return (note(PURE3, 19, fade(6, 9, 7)) + note(PURE3, 15, fade(6, 9, 7)) +
+            note(PURE3, 12, fade(6, 9, 7)) + note(PURE3, 9, fade(24, 10, 1)))
 
 
 def erase():
@@ -299,8 +295,6 @@ def victory():
 
 # name, rate (frames a table frame), frames, what it is for
 EFFECTS = [
-    ('SFX_STATIC', 1, static()),
-    ('SFX_RUMBLE', 2, rumble()),
     ('SFX_START', 1, start()),
     ('SFX_SHOT', 1, shot()),
     ('SFX_DRIP', 1, drip()),
@@ -313,6 +307,7 @@ EFFECTS = [
     ('SFX_GAMEOVER', 2, game_over()),
     ('SFX_SINK', 1, sink()),
     ('SFX_FORM', 1, form()),
+    ('SFX_SHIFT', 2, shift_title()),
     ('SFX_ERASE', 1, erase()),
     ('SFX_COLLAPSE', 1, collapse()),
     ('SFX_EXIT_DROP', 2, exit_drop()),

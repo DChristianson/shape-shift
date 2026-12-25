@@ -99,6 +99,8 @@ LINES = [
     ("FHORMED", "FHORMED", None),
     ("WELL_DONE", "WELL DONE", None),
     ("FHORM_N", "FHORM {d}", HEX[:10]),  # the shape reached in the shift
+    ("OVER", "OVER<<", None),              # SHIFT n OVER: a shift done (2 pixels left of
+                                           # centre: its column 4 blank, which packs)
 ]
 
 # how to play (GM_HOWTO): 3 lines a page. The last page (power) is skipped
@@ -129,6 +131,8 @@ def slot_width(digs):
 def layout(text, digit=None, slotw=4):
     """48-pixel rows: centred, a slot (slotw wide) pushed into SLOT and
     column 4"""
+    nudge = len(text) - len(text.rstrip("<"))  # each trailing "<": a pixel left
+    text = text.rstrip("<")
     rows = [""] * TEXT_ROWS
     slot = None
     first = True
@@ -154,7 +158,7 @@ def layout(text, digit=None, slotw=4):
     rows = [r.rstrip(".") if slot is None else r for r in rows]
     width = max(len(r) for r in rows)
     assert width <= 48, (text, width)
-    pad = (48 - width) // 2
+    pad = (48 - width) // 2 - nudge
     if slot is not None:
         pad = min(max(pad, SLOT[0] - slot), min(SLOT[1], 40 - slotw) - slot)
         assert pad >= 0 and pad + width <= 48, (text, pad, width)
@@ -183,11 +187,13 @@ def pack(table, data):
 
 
 # the tutorial's pages: a line's name by its text (lines alike share)
-TUTOR_TEXTS = [t for b in tutorial.BOARDS for t in b["page"]]
+TUTOR_TITLE = ["TUTORIAL", "", ""]  # the tutorial's title (GM_TUTORIAL): a page after the boards'
+TUTOR_TEXTS = [t for b in tutorial.BOARDS for t in b["page"]] + TUTOR_TITLE
 assert all(len(b["page"]) == 3 for b in tutorial.BOARDS)
 TUTOR_LINES = [("TUT_%d" % i, t, None)
-               for i, t in enumerate(dict.fromkeys(TUTOR_TEXTS))]
+               for i, t in enumerate(dict.fromkeys(TUTOR_TEXTS)) if t]
 TUTOR_NAME = {t: n for n, t, _ in TUTOR_LINES}
+TUTOR_BLANK = "$ff"  # a blank line ('') in TUTOR_PAGE: no rows of its own (_text.asm)
 
 
 def build(lines=None):
@@ -278,12 +284,15 @@ def main():
         print(f"TUTOR_{name} = {off}")
     n = len(TUTOR_TEXTS)
     print(f"TUTOR_PAGES = {n // 3}")
+    print(f"TUTOR_PAGE_TITLE = {len(tutorial.BOARDS)} ; TUTORIAL (GM_TUTORIAL)")
     print("TUTOR_PAGE")
     for i in range(0, n, 3):
-        print("    byte " + ", ".join(f"TUTOR_{TUTOR_NAME[t]}" for t in TUTOR_TEXTS[i:i + 3]))
+        print("    byte " + ", ".join(f"TUTOR_{TUTOR_NAME[t]}" if t else TUTOR_BLANK
+                                   for t in TUTOR_TEXTS[i:i + 3]))
     print("TUTOR_PAGE_C4")
     for i in range(0, n, 3):
-        print("    byte " + ", ".join(f"TUTOR_{TUTOR_NAME[t]}_C4" for t in TUTOR_TEXTS[i:i + 3]))
+        print("    byte " + ", ".join(f"TUTOR_{TUTOR_NAME[t]}_C4" if t else "0"
+                                   for t in TUTOR_TEXTS[i:i + 3]))
     return 0
 
 

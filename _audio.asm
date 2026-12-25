@@ -374,38 +374,6 @@ src_fail
             ldx #SFX_FAIL + 1
             rts
 
-;; the load screen: static in each blast (as load_update draws them),
-;; then the rumble as the logo comes through
-src_startup
-            lda mode_timer
-            sec
-            sbc #LOAD_LOGO_FRAMES + 1
-            bcc ._src_logo
-            tay
-            and #LOAD_WINDOW - 1
-            sta audio_ptr                   ; frames left in this window
-            tya
-            lsr
-            lsr
-            lsr
-            lsr
-            lsr
-            tay                             ; the window, 0 the last
-            lda AUDIO_BLAST_LEN,y
-            sec
-            sbc #1
-            sec
-            sbc audio_ptr                   ; t = BLAST_LEN - 1 - left
-            bcc src_none                    ; not in its blast
-            ldx #SFX_STATIC + 1
-            rts
-._src_logo
-            lda #LOAD_LOGO_FRAMES
-            sec
-            sbc mode_timer
-            ldx #SFX_RUMBLE + 1
-            rts
-
 src_title_off
             ldx #0
             rts
@@ -448,6 +416,20 @@ src_intro
             ldx #SFX_START + 1
             rts
 
+;; GM_INSTRUCT: a shift's title plays its song (the tutorial's, GM_TUTORIAL,
+;; plays it too); the tutorial's pages, the old title fanfare (src_text's
+;; clock)
+src_instruct
+            lda level_counter
+            cmp #$10
+            bcs src_timed
+            lda #INSTRUCT_FRAMES
+            sec
+            sbc mode_timer
+            asl
+            bcs ._src_text_over
+            ldx #SFX_SHIFT + 1
+            rts
 ;; a transition on its own timer: AUDIO_START[mode] frames, counted down
 ;; by the game bank before the audio runs (t = AUDIO_START - mode_timer),
 ;; plays AUDIO_SFX[mode]
@@ -480,8 +462,8 @@ src_text
 ; its effect (SFX_* + 1) or song (SONG_*: src_timed, t its clock's counts)
   MAC AUDIO_MODES ; {1}: < or >
     byte {1}(src_play), {1}(src_win), {1}(src_fail)          ; GM_SHAPE, GM_WIN, GM_FAIL
-    byte {1}(src_startup), {1}(src_title), {1}(src_intro)    ; GM_STARTUP, GM_TITLE, GM_INTRO
-    byte {1}(src_timed), {1}(src_timed), {1}(src_text)       ; GM_ENTER, GM_INSTRUCT (its song: counts), GM_BOSS
+    byte {1}(src_none), {1}(src_title), {1}(src_intro)       ; GM_STARTUP (quiet), GM_TITLE, GM_INTRO
+    byte {1}(src_timed), {1}(src_instruct), {1}(src_text)    ; GM_ENTER, GM_INSTRUCT (its song: counts), GM_BOSS
     byte {1}(src_text)                                       ; GM_GAMEOVER
     byte {1}(src_timed), {1}(src_timed)                      ; GM_ENTER_COLS, GM_ENTER_ROWS
     byte {1}(src_timed), {1}(src_timed)                      ; GM_WIN_COLLAPSE, GM_WIN_ERASE
@@ -489,6 +471,8 @@ src_text
     byte {1}(src_none), {1}(src_timed), {1}(src_timed)       ; GM_POUR (its drone), GM_FORM, GM_SINK
     byte {1}(src_text)                                       ; GM_VICTORY
     byte {1}(src_text)                                       ; GM_HOWTO
+    byte {1}(src_timed)                                      ; GM_SHIFT_OVER (its song: counts)
+    byte {1}(src_timed)                                      ; GM_TUTORIAL (its song: counts)
   ENDM
 AUDIO_BY_MODE_LO
     AUDIO_MODES <
@@ -503,6 +487,8 @@ AUDIO_START
     byte 0, FORM_FRAMES, POUR_B_AT
     byte VICTORY_FRAMES
     byte HOWTO_FRAMES
+    byte SHIFT_OVER_FRAMES
+    byte INSTRUCT_FRAMES
 AUDIO_SFX
     byte 0, 0, 0, 0, 0, 0
     byte SFX_ENTER + 1, SONG_WESTMINSTER, SFX_BOSS + 1, SFX_GAMEOVER + 1
@@ -512,6 +498,8 @@ AUDIO_SFX
     byte 0, SFX_FORM + 1, SFX_SINK + 1
     byte SFX_VICTORY + 1
     byte SFX_ENTER + 1                                       ; a page: a blip
+    byte SONG_YUUYAKE
+    byte SONG_WESTMINSTER
 AUDIO_SFX_END
     IF AUDIO_BY_MODE_HI - AUDIO_BY_MODE_LO != GM_LAST + 1 || AUDIO_SFX - AUDIO_START != GM_LAST + 1 || AUDIO_SFX_END - AUDIO_SFX != GM_LAST + 1
         ECHO "AUDIO_BY_MODE, AUDIO_START, AUDIO_SFX: a byte for every mode, GM_SHAPE to GM_LAST"
@@ -525,17 +513,18 @@ AUDIO_SFX_END
         ECHO "SONG_LANTERN: longer than the title's idle (TITLE_IDLE_FRAMES)"
         ERR
     ENDIF
+    IF SONG_YUUYAKE_COUNTS > SHIFT_OVER_FRAMES
+        ECHO "SONG_YUUYAKE: longer than SHIFT n OVER (SHIFT_OVER_FRAMES)"
+        ERR
+    ENDIF
     IF SONG_WESTMINSTER_COUNTS > INSTRUCT_FRAMES
         ECHO "SONG_WESTMINSTER: longer than SHIFT n (INSTRUCT_FRAMES)"
         ERR
     ENDIF
-    IF GM_SHAPE != 0 || GM_WIN != 1 || GM_FAIL != 2 || GM_STARTUP != 3 || GM_TITLE != 4 || GM_INTRO != 5 || GM_ENTER != 6 || GM_INSTRUCT != 7 || GM_BOSS != 8 || GM_GAMEOVER != 9 || GM_ENTER_COLS != 10 || GM_WIN_COLLAPSE != 12 || GM_FAIL_SHAKE != 14 || GM_POUR != 17 || GM_SINK != 19 || GM_VICTORY != 20 || GM_HOWTO != 21
+    IF GM_SHAPE != 0 || GM_WIN != 1 || GM_FAIL != 2 || GM_STARTUP != 3 || GM_TITLE != 4 || GM_INTRO != 5 || GM_ENTER != 6 || GM_INSTRUCT != 7 || GM_BOSS != 8 || GM_GAMEOVER != 9 || GM_ENTER_COLS != 10 || GM_WIN_COLLAPSE != 12 || GM_FAIL_SHAKE != 14 || GM_POUR != 17 || GM_SINK != 19 || GM_VICTORY != 20 || GM_HOWTO != 21 || GM_SHIFT_OVER != 22 || GM_TUTORIAL != 23
         ECHO "AUDIO_BY_MODE: the modes' order changed"
         ERR
     ENDIF
-; the load screen's blasts, by window (as BLAST_LEN, _screens.asm)
-AUDIO_BLAST_LEN
-    BLAST_LENS
 
 ; channel 1: A = volume, X = control, Y = frequency for this frame. No jsr
 ; in here. In play, the beam's hum as it charges, lower as the charge

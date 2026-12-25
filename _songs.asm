@@ -6,26 +6,34 @@
 
 SONG_WESTMINSTER = $80 ; a shift starts (GM_INSTRUCT): 120 counts of 2 frames (4.00 s)
 SONG_WESTMINSTER_COUNTS = 120
-SONG_LANTERN = $81 ; the title (GM_TITLE), with drums: 992 counts of 1 frames (16.55 s)
+SONG_YUUYAKE = $81 ; a shift ends (GM_SHIFT_OVER): 240 counts of 2 frames (8.01 s)
+SONG_YUUYAKE_COUNTS = 240
+SONG_LANTERN = $82 ; the title (GM_TITLE), with drums: 992 counts of 1 frames (16.55 s)
 SONG_LANTERN_COUNTS = 992
 
 SONG_WESTMINSTER_DATA
-    byte 10, $06, 10, $03, 10, $04, 30, $41, 10, $01, 10, $04, 10, $06, 30, $43
+    byte 10, $07, 10, $04, 10, $05, 30, $41, 10, $01, 10, $05, 10, $07, 30, $44
+    byte 0
+
+SONG_YUUYAKE_DATA
+    byte 15, $06, 7, $06, 8, $08, 15, $06, 15, $04, 7, $06, 8, $06, 7, $04
+    byte 8, $03, 30, $42, 15, $06, 7, $06, 8, $08, 7, $06, 8, $04, 7, $03
+    byte 8, $04, 15, $03, 7, $02, 8, $03, 18, $02, 12, $00
     byte 0
 
 SONG_LANTERN_DATA
-    byte 20, $60, 10, $2a, 10, $2c, 10, $2e, 10, $2e, 10, $2c, 10, $2a, 10, $2d
-    byte 10, $2f, 10, $2d, 10, $2c, 10, $2b, 10, $2a, 10, $29, 10, $2b, 10, $2e
-    byte 10, $2b, 10, $29, 10, $27, 10, $2a, 10, $2b, 10, $2a, 10, $29, 10, $28
-    byte 10, $27, 10, $2a, 10, $2c, 10, $2e, 10, $2e, 10, $2c, 10, $2a, 10, $2d
-    byte 10, $2f, 10, $2d, 10, $2c, 10, $2b, 10, $2a, 10, $29, 10, $2b, 10, $2e
-    byte 10, $2d, 10, $2b, 10, $29, 30, $6a, 30, $62, 10, $24, 10, $27, 10, $2a
-    byte 10, $24, 10, $27, 10, $2a, 10, $25, 10, $28, 10, $2a, 10, $25, 10, $28
-    byte 10, $2a, 10, $27, 10, $29, 10, $2b, 10, $27, 10, $29, 10, $2b, 10, $2a
-    byte 10, $29, 10, $28, 20, $67, 10, $25, 10, $24, 10, $27, 10, $2a, 10, $24
-    byte 10, $27, 10, $2a, 10, $25, 10, $28, 10, $2a, 10, $2d, 10, $2c, 10, $2b
-    byte 7, $2c, 7, $2d, 6, $2e, 10, $2b, 10, $29, 10, $28, 10, $29, 30, $6a
-    byte 30, $62
+    byte 20, $60, 10, $2b, 10, $2d, 10, $2f, 10, $2f, 10, $2d, 10, $2b, 10, $2e
+    byte 10, $30, 10, $2e, 10, $2d, 10, $2c, 10, $2b, 10, $2a, 10, $2c, 10, $2f
+    byte 10, $2c, 10, $2a, 10, $28, 10, $2b, 10, $2c, 10, $2b, 10, $2a, 10, $29
+    byte 10, $28, 10, $2b, 10, $2d, 10, $2f, 10, $2f, 10, $2d, 10, $2b, 10, $2e
+    byte 10, $30, 10, $2e, 10, $2d, 10, $2c, 10, $2b, 10, $2a, 10, $2c, 10, $2f
+    byte 10, $2e, 10, $2c, 10, $2a, 30, $6b, 30, $63, 10, $25, 10, $28, 10, $2b
+    byte 10, $25, 10, $28, 10, $2b, 10, $26, 10, $29, 10, $2b, 10, $26, 10, $29
+    byte 10, $2b, 10, $28, 10, $2a, 10, $2c, 10, $28, 10, $2a, 10, $2c, 10, $2b
+    byte 10, $2a, 10, $29, 20, $68, 10, $26, 10, $25, 10, $28, 10, $2b, 10, $25
+    byte 10, $28, 10, $2b, 10, $26, 10, $29, 10, $2b, 10, $2e, 10, $2d, 10, $2c
+    byte 7, $2d, 7, $2e, 6, $2f, 10, $2c, 10, $2a, 10, $29, 10, $2a, 30, $6b
+    byte 30, $63
     byte 0
 ; its drums: the intro's counts, then each bar's pattern
 DRUM_INTRO_COUNTS = 5
@@ -40,9 +48,9 @@ SONG_LANTERN_BARS
 
 ; by song (its number & $7f)
 SONG_LO
-    byte <SONG_WESTMINSTER_DATA, <SONG_LANTERN_DATA
+    byte <SONG_WESTMINSTER_DATA, <SONG_YUUYAKE_DATA, <SONG_LANTERN_DATA
 SONG_HI
-    byte >SONG_WESTMINSTER_DATA, >SONG_LANTERN_DATA
+    byte >SONG_WESTMINSTER_DATA, >SONG_YUUYAKE_DATA, >SONG_LANTERN_DATA
 
 ; the drum patterns (1 on): INTRO, A, B, FILL, END
 DRUM_INTRO
@@ -61,15 +69,15 @@ DRUM_PAT_HI = . - 1
     byte >DRUM_INTRO, >DRUM_A, >DRUM_B, >DRUM_FILL, >DRUM_END
 
 ; by pitch (1 on): control, AUDF, the ring tuning's eighths
-; b3 (+16 cents), d4 (-17 cents), e4 (-13 cents), f#4 (+18 cents), g4 (-3 cents), g#4 (-3 cents)
-; a4 (-15 cents), b4 (-11 cents), c#5 (+20 cents), d5 (-17 cents), e5 (-13 cents), f#5 (+18 cents)
-; g5 (+3 cents), a5 (-15 cents), b5 (-11 cents)
+; b3 (+16 cents), c4 (+1 cents), d4 (-17 cents), e4 (-13 cents), f#4 (+18 cents), g4 (-3 cents)
+; g#4 (-3 cents), a4 (-15 cents), b4 (-11 cents), c#5 (+20 cents), d5 (-17 cents), e5 (-13 cents)
+; f#5 (+18 cents), g5 (+3 cents), a5 (-15 cents), b5 (-11 cents)
 SONG_PITCH_C = . - 1
-    byte 12, 12, 12, 12, 12, 12, 12, 4, 4, 4, 4, 4, 4, 4, 4
+    byte 12, 12, 12, 12, 12, 12, 12, 12, 4, 4, 4, 4, 4, 4, 4, 4
 SONG_PITCH_F = . - 1
-    byte 20, 17, 15, 13, 12, 11, 11, 31, 27, 26, 23, 20, 19, 17, 15
+    byte 20, 19, 17, 15, 13, 12, 11, 11, 31, 27, 26, 23, 20, 19, 17, 15
 SONG_PITCH_Q = . - 1
-    byte 0, 0, 0, 0, 3, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0
+    byte 0, 0, 0, 0, 0, 3, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0
 
 ; the envelope: volume by counts since the note began, >> its shift;
 ; quiet notes' from SONG_ENV_LEN on

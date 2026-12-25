@@ -260,6 +260,8 @@ FAR_VBLANK_LO
     byte <(pour_vblank - 1)         ; GM_SINK
     byte <(text_vblank - 1)         ; GM_VICTORY
     byte <(text_vblank - 1)         ; GM_HOWTO
+    byte <(text_vblank - 1)         ; GM_SHIFT_OVER
+    byte <(text_vblank - 1)         ; GM_TUTORIAL
 FAR_VBLANK_HI
     byte >(enter_vblank - 1)        ; GM_ENTER
     byte >(text_vblank - 1)         ; GM_INSTRUCT
@@ -277,6 +279,8 @@ FAR_VBLANK_HI
     byte >(pour_vblank - 1)         ; GM_SINK
     byte >(text_vblank - 1)         ; GM_VICTORY
     byte >(text_vblank - 1)         ; GM_HOWTO
+    byte >(text_vblank - 1)         ; GM_SHIFT_OVER
+    byte >(text_vblank - 1)         ; GM_TUTORIAL
 FAR_VBLANK_BANK
     byte enter_vblank_BANK          ; GM_ENTER
     byte text_vblank_BANK           ; GM_INSTRUCT
@@ -294,6 +298,8 @@ FAR_VBLANK_BANK
     byte pour_vblank_BANK           ; GM_SINK
     byte text_vblank_BANK           ; GM_VICTORY
     byte text_vblank_BANK           ; GM_HOWTO
+    byte text_vblank_BANK           ; GM_SHIFT_OVER
+    byte text_vblank_BANK           ; GM_TUTORIAL
 FAR_FRAMES
     byte ENTER_FRAMES               ; GM_ENTER
     byte INSTRUCT_FRAMES            ; GM_INSTRUCT: 5 s (half speed: _text.asm)
@@ -311,6 +317,8 @@ FAR_FRAMES
     byte POUR_B_AT                  ; GM_SINK
     byte VICTORY_FRAMES             ; GM_VICTORY: 8 s (half speed)
     byte HOWTO_FRAMES               ; GM_HOWTO: 4 s a page (half speed)
+    byte SHIFT_OVER_FRAMES          ; GM_SHIFT_OVER: 8 s (half speed)
+    byte INSTRUCT_FRAMES            ; GM_TUTORIAL: 5 s, as a shift's title
 FAR_COLOR
     byte 0                          ; GM_ENTER
     byte WHITE                      ; GM_INSTRUCT
@@ -328,6 +336,8 @@ FAR_COLOR
     byte WHITE                      ; GM_SINK
     byte WHITE                      ; GM_VICTORY
     byte WHITE                      ; GM_HOWTO
+    byte WHITE                      ; GM_SHIFT_OVER
+    byte WHITE                      ; GM_TUTORIAL
 FAR_NEXT
     byte GM_SHAPE                   ; GM_ENTER
     byte GM_POUR                    ; GM_INSTRUCT: then the pour fills the tank
@@ -345,6 +355,8 @@ FAR_NEXT
     byte NEXT_LEVEL                 ; GM_SINK: the next level, its title or pour
     byte GM_TITLE                   ; GM_VICTORY
     byte NEXT_HOWTO                 ; GM_HOWTO: its next page, or the first shift
+    byte GM_INSTRUCT                ; GM_SHIFT_OVER: the next shift's title
+    byte GM_INSTRUCT                ; GM_TUTORIAL: its first board's page
     IF FAR_NEXT - FAR_COLOR != GM_LAST - GM_FAR + 1
         ECHO "the dispatcher's tables: a line per transition, GM_FAR to GM_LAST"
         ERR
@@ -438,16 +450,21 @@ ENTER_BOARD_HUES
             cpy #$10                        ; (each of the tutorial's has its page)
             bcc ._far_next_pour
             tya                             ; a shift's first shows the shift's
-            and #$0f                        ; title before, and the boss its
-            beq ._far_next_pour             ; announcement
+            and #$0f                        ; title before (and the one done,
+            beq ._far_next_over             ; over), and the boss its announcement
             ldx #GM_BOSS
             cmp #SHIFT_SHAPES
             beq ._far_next_pour
             ldx #GM_POUR
 ._far_next_pour
             jmp far_start
+._far_next_over                             ; a new shift: the one done (the
+            ldx #GM_SHIFT_OVER              ; tutorial too) is over, then its
+            jmp far_start                   ; title (FAR_NEXT)
 ._far_next_load
             JMP_LBL timeout_load
+._far_next_entrance
+            JMP_LBL next_board_mode
 ; the how-to pages (from the title's idle, OPT_ATTRACT): the next, if
 ; any, then the title again. Fire skips the rest (text_vblank: how_page
 ; past them, OPT_ATTRACT cleared) and starts the game: its shift's title
@@ -468,7 +485,9 @@ ENTER_BOARD_HUES
             ldx #GM_TITLE
             JMP_LBL screen_start
 ._far_howto_play
-            ldx #GM_INSTRUCT
+            ldx #GM_INSTRUCT                ; its shift's title (the tutorial's
+            lda level_counter               ; own, GM_TUTORIAL, at board 0)
+            bne ._far_howto_shift
+            ldx #GM_TUTORIAL
+._far_howto_shift
             jmp far_start
-._far_next_entrance
-            JMP_LBL next_board_mode

@@ -64,11 +64,14 @@ TEXT_GAP_3 = 175 - 36 - TEXT_GAP_0 - TEXT_GAP_1 - TEXT_GAP_2 - 3 * (1 + TEXT_LIN
             sta ENABL
             sta COLUBK
     CHROME_TREAD txt_tread
-            lda game_mode                   ; a shift's title, the win: the tank
-            cmp #GM_VICTORY                 ; without a target (the last
-            beq ._text_no_target_go         ; dissolved; the next forms after the
-            cmp #GM_INSTRUCT                ; pour, which loads it again), the
-            beq ._text_no_target_go         ; boss's announcement: the same
+            lda game_mode                   ; a shift's title, the win, a shift
+            cmp #GM_VICTORY                 ; over: the tank without a target (the
+            beq ._text_no_target_go         ; last dissolved; the next forms after
+            cmp #GM_SHIFT_OVER              ; the pour, which loads it again), the
+            bcs ._text_no_target_go         ; boss's announcement: the same (the
+                                            ; tutorial's title too, past it)
+            cmp #GM_INSTRUCT
+            beq ._text_no_target_go
             cmp #GM_BOSS
             bne ._text_target
 ._text_no_target_go
@@ -122,6 +125,10 @@ TEXT_GAP_3 = 175 - 36 - TEXT_GAP_0 - TEXT_GAP_1 - TEXT_GAP_2 - 3 * (1 + TEXT_LIN
             bne ._text_not_victory
             jmp ._text_victory              ; (out of a branch's reach)
 ._text_not_victory
+            cmp #GM_SHIFT_OVER
+            bcc ._text_not_over
+            jmp ._text_over                 ; (out of a branch's reach; and
+._text_not_over                             ; the tutorial's title, past it)
             cmp #GM_BOSS
             beq ._text_boss
             bcs ._text_gameover
@@ -444,6 +451,35 @@ text_vblank_tutor
             SLEEP 21                        ;21 32
             jmp tutor_kernel                ; 3 35
 
+;; GM_SHIFT_OVER: SHIFT n / OVER, n the shift done (level_counter has
+;; the next: X - 5; the tutorial's, 0); the third line drawn black
+._text_over
+            cmp #GM_TUTORIAL
+            beq ._text_tutorial
+            lda #TEXT_SHIFT_N
+            sta txt_line_ofs
+            txa
+            sec
+            sbc #5 - TEXT_DIG_SHIFT_N       ; (TEXT_ROWS 5: a digit's rows)
+            sta txt_line_dig
+            lda #TEXT_OVER
+            sta txt_line_ofs + 1
+            sta txt_line_ofs + 2
+            lda #TEXT_OVER_C4
+            sta txt_line_dig + 1
+            sta txt_line_dig + 2
+            lda #ENERGY_COLOR
+            sta txt_line_col
+            lda #WHITE
+            sta txt_line_col + 1
+            lda #0
+            sta txt_line_col + 2
+            jmp text_vblank_end
+
+;; GM_TUTORIAL: the tutorial's title, a page of its own after the boards'
+._text_tutorial
+            lda #TUTOR_PAGE_TITLE
+
 ;; GM_INSTRUCT in shift 0 (A = level_counter, the board): its page's 3
 ;; lines, from the TUTOR tables
 text_tutor_page
@@ -453,12 +489,16 @@ text_tutor_page
             tay
             ldx #0
 .text_tutor_line
+            lda HOWTO_COLOR,x
+            sta txt_line_col,x
             lda TUTOR_PAGE,y
+            bpl .text_tutor_shown           ; $ff: a blank line, no rows of its
+            lda #0                          ; own: the first, drawn black
+            sta txt_line_col,x
+.text_tutor_shown
             sta txt_line_ofs,x
             lda TUTOR_PAGE_C4,y
             sta txt_line_dig,x
-            lda HOWTO_COLOR,x
-            sta txt_line_col,x
             iny
             inx
             cpx #3

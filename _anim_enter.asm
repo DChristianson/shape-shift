@@ -15,13 +15,18 @@
             lda game_mode
             cmp #GM_POUR
             beq ._next_board_start
-            cmp #GM_INTRO                   ; a new game: its shift's title;
-            bne ._next_board_play           ; the title's idle: how to play
-            ldx #GM_INSTRUCT
+            cmp #GM_INTRO                   ; a new game: its shift's title (the
+            bne ._next_board_play           ; tutorial's own at board 0); the
+            ldx #GM_HOWTO                   ; title's idle: how to play
             lda game_opts
             and #OPT_ATTRACT
-            beq ._next_board_start
-            ldx #GM_HOWTO
+            bne ._next_board_how
+            ldx #GM_INSTRUCT
+            lda level_counter
+            bne ._next_board_start
+            ldx #GM_TUTORIAL
+            bne ._next_board_start          ; always
+._next_board_how
             lda #0
             sta how_page
             beq ._next_board_start          ; always
