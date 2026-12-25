@@ -186,6 +186,40 @@ def form():
     return out
 
 
+# the title song's drums (scripts/songs.py plays them on channel 1, a
+# frame a table frame): the logo's rumble cut to a kick, a noise snare and
+# hat, and the load screen's static as a scratch
+def kick():
+    """The rumble cut to a hit."""
+    vols = [11, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1]
+    return [(v, RUMBLE, 24 + (i // 2) % 2) for i, v in enumerate(vols)]
+
+
+def snare():
+    return [(v, NOISE, f) for v, f in zip([10, 9, 7, 5, 4, 3, 2, 1], [6, 6, 7, 7, 8, 8, 9, 9])]
+
+
+def hat():
+    return [(4, NOISE, 1), (2, NOISE, 1)]
+
+
+def blast():
+    """The static blast at double speed."""
+    return static()[::2]
+
+
+def scratch(n, forward):
+    """The static blast as a scratch, n frames: its first n swept up in
+    pitch (forward), or its next n backwards, swept down."""
+    blast = static()
+    src = blast[:n] if forward else blast[n:2 * n][::-1]
+    out = []
+    for i, (v, c, f) in enumerate(src):
+        sweep = round(7 * (1 - i / max(1, n - 1))) if forward else round(7 * i / max(1, n - 1))
+        out.append((max(v, 6), c, max(0, min(7, (sweep + f) // 2))))
+    return out
+
+
 def erase():
     """The win's random erase: sparkles as the blocks flash out, thinning
     over its 80 frames."""
@@ -287,6 +321,14 @@ EFFECTS = [
     ('SFX_ENTER_DROP', 1, enter_drop()),
     ('SFX_ENTER_SLIDE', 1, enter_slide()),
     ('SFX_VICTORY', 2, victory()),
+    ('SFX_KICK', 1, kick()),
+    ('SFX_SNARE', 1, snare()),
+    ('SFX_HAT', 1, hat()),
+    ('SFX_BLAST', 1, blast()),
+    ('SFX_SCRATCH_F4', 1, scratch(4, True)),
+    ('SFX_SCRATCH_B4', 1, scratch(4, False)),
+    ('SFX_SCRATCH_F5', 1, scratch(5, True)),
+    ('SFX_SCRATCH_B5', 1, scratch(5, False)),
 ]
 
 # channel 1's drones: (control, frequency, volume) and how the driver moves
@@ -334,10 +376,14 @@ def emit(out):
                                                 for v, c, f in frames[i:i + 8]))
     shifts = {1: 0, 2: 1, 4: 2, 8: 3}
     out.write('\n; by effect: its table, its length (table frames), its rate (a shift)\n')
-    out.write('SFX_LO\n    byte %s\n' % ', '.join('<%s_DATA' % n for n, _, _ in EFFECTS))
-    out.write('SFX_HI\n    byte %s\n' % ', '.join('>%s_DATA' % n for n, _, _ in EFFECTS))
-    out.write('SFX_LEN\n    byte %s\n' % ', '.join('%d' % len(f) for _, _, f in EFFECTS))
-    out.write('SFX_RATE\n    byte %s\n' % ', '.join('%d' % shifts[r] for _, r, _ in EFFECTS))
+    def table(label, items):                    # 8 a line: dasm's lines are short
+        out.write('%s\n' % label)
+        for k in range(0, len(items), 8):
+            out.write('    byte %s\n' % ', '.join(items[k:k + 8]))
+    table('SFX_LO', ['<%s_DATA' % n for n, _, _ in EFFECTS])
+    table('SFX_HI', ['>%s_DATA' % n for n, _, _ in EFFECTS])
+    table('SFX_LEN', ['%d' % len(f) for _, _, f in EFFECTS])
+    table('SFX_RATE', ['%d' % shifts[r] for _, r, _ in EFFECTS])
 
 
 def wavs(path):
