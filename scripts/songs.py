@@ -63,6 +63,8 @@ DRUM_BAR = 60                                   # a bar's frames
 SONGS = [
     ('SONG_WESTMINSTER', 'westminster.tmt', 2, 150, 0, False, None,
      'a shift starts (GM_INSTRUCT)'),
+    ('SONG_YUUYAKE', 'yuuyake_koyake.tmt', 2, 255, 0, False, None,
+     'a shift ends (GM_SHIFT_OVER)'),
     ('SONG_LANTERN', 'lantern_street.tmt', 1, 4 * 254, 20, True, TITLE_DRUMS,
      'the title (GM_TITLE), with drums'),
 ]
@@ -148,7 +150,7 @@ def tiamat_notes(path, frames=4000):
         m = re.match(r'(\d+): Ch0: *(\S+) ', line)
         if m:
             name = m.group(2)
-            starts.append((int(m.group(1)), 0 if name in ('~', '--') else note_number(name)))
+            starts.append((int(m.group(1)), 0 if name.strip('~-') == '' else note_number(name)))
         m = re.match(r'(\d+): END', line)
         if m:
             end = int(m.group(1))
@@ -168,11 +170,14 @@ def load():
         if rest:
             starts = [(-rest, 0)] + starts
         events = []
+        # on the clock: each start rounded down to a count (TIAMAT's weights
+        # can split a step on odd frames)
+        starts = [(at - at % unit, n) for at, n in starts]
+        end -= end % unit
         for (at, n), (nxt, _) in zip(starts, starts[1:] + [(end, 0)]):
-            if at % unit or nxt % unit:
-                sys.exit('%s: a note at frame %d, not on the clock (%d frames a count)'
-                         % (name, at if at % unit else nxt, unit))
             frames = nxt - at
+            if frames <= 0:
+                sys.exit('%s: two notes in a count at frame %d' % (name, at))
             s = max(0, int(math.log2(frames / 10))) if frames >= 10 else 0
             shift = min(SHIFT_MAX, max(0, s - int(math.log2(unit))))
             length = frames // unit

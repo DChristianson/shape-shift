@@ -115,17 +115,11 @@ screen_overscan_timed
 ;-----------------------------------------------------------------------
 ; the startup and the title
 
-; the audio (bank 7) plays these screens from their clocks: the startup's
-; mode_timer (static in the blasts BLAST_LENS gives, of LOAD_WINDOW frames
-; each, before the last LOAD_LOGO_FRAMES; then the rumble), the title's
-; mode_timer (its song, from the title's start), and its fade's title_step
+; the audio (bank 7) plays these screens from their clocks (the startup
+; is quiet): the title's mode_timer (its song, from the title's start), and its fade's title_step
 ; (the start chime, TITLE_UNFORM_FRAMES a step from TITLE_STEPS - 1)
 TITLE_STEPS       = 16
 TITLE_UNFORM_FRAMES = 2
-LOAD_WINDOW       = 32
-  MAC BLAST_LENS ; no static: the startup is quiet until the rows come
-    byte 0, 0, 0, 0, 0
-  ENDM
 
 ; the startup's clock (title_tick; title_step 1 through it)
 ROW_SLIDE         = 20      ; frames a row takes to slide in, 2 pixels a frame
@@ -134,7 +128,7 @@ T_ROW4            = 4 * ROW_SLIDE + ROW4_BEAT
 T_LOCK            = T_ROW4 + ROW_SLIDE ; and lands: the flash
 LOCK_FLASH        = 6
 STAGE1_FRAMES     = T_LOCK + 18 ; then the title
-LOAD_LOGO_FRAMES  = STAGE1_FRAMES ; the rumble: from stage 1's start
+LOAD_LOGO_FRAMES  = STAGE1_FRAMES ; the startup's timer: stage 1
 SCROLL_MASK       = 7       ; the rows drift a pixel every 8 frames
 ; the title's clock (title_tick)
 SHIFT_AT          = 12      ; SHIFT stamps this long after SHAPE

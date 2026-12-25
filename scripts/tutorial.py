@@ -44,8 +44,10 @@ MOVE = {'none': 0, 'sway': 1, 'bob': 2}     # MOVE_NONE, MOVE_SWAY, MOVE_BOB
 # board is solved (any turn of the target wins). grid None: full. upright:
 # store the target turned so the tank shows it as written (tank_view),
 # the way the board needs it, not a quarter turn round. page: its text (3 lines, scripts/text.py's TUTOR pages; at
-# most 19 different lines in all, '' one of them: each column's table
-# shares a page with the TEXT table's 160 bytes)
+# most 17 different lines in all (and the title's TUTORIAL, scripts/text.py),
+# not counting '' (a blank line takes no
+# rows: _text.asm draws another line black): each column's table shares a
+# page with the TEXT table's 165 bytes)
 BOARDS = [
     dict(name='melt',  # one way, no turns: one of its two melts done
          page=['PRESS FIRE', 'MELT ONLY', 'STRIPES'],
@@ -69,7 +71,7 @@ BOARDS = [
                  '.###.'],
          flags=AIDS, lesson='symmetric_turns'),
     dict(name='turn first',  # two turns of the target fit; a hole leaves one,
-         page=['TURN', 'THE BOARD', 'FIRST'],  # and every shot from here fails
+         page=['TURN', 'THE BOARD', ''],  # and every shot from here fails
          target=['#####',
                  '...##',
                  '#####',

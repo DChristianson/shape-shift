@@ -374,7 +374,11 @@ GM_VICTORY = 20 ; the last shift's boss beaten: the win screen (bank 5, text),
                ; then the title
 GM_HOWTO   = 21 ; how to play: HOW_PAGES text pages (bank 5), before a new
                ; game's first shift, or from the title left idle (attract)
-GM_LAST    = 21
+GM_SHIFT_OVER = 22 ; a shift done (the tutorial too, not the last): SHIFT n
+               ; OVER (bank 5, text), then the next shift's title
+GM_TUTORIAL = 23 ; the tutorial's title: TUTORIAL (bank 5, text), then its
+               ; first page (a new game at board 0: next_board_mode, the how-to)
+GM_LAST    = 23
 ; the text screens' timers (half speed: _text.asm), for the dispatcher
 ; and the audio
 INSTRUCT_FRAMES = 150 ; 5 s
@@ -382,6 +386,7 @@ BOSS_FRAMES = 120     ; 4 s
 GAMEOVER_FRAMES = 180 ; 6 s
 VICTORY_FRAMES = 240  ; 8 s
 HOWTO_FRAMES = 120    ; 4 s a page
+SHIFT_OVER_FRAMES = 245 ; 8 s: its song (SONG_YUUYAKE) and a beat
 HOWTO_SKIP_AFTER = 15 ; fire skips the pages once a page has shown this long
                       ; (a fire still held from the title skips nothing)
 ; a transition's next mode (FAR_NEXT, bank 3) can also be one of these
