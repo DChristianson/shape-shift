@@ -34,7 +34,11 @@ DONE
   - visual of target shape shifts
   - refhraktor style beam charge
  - sounds
-    - start, new shape, beam and game over effects (23 effects, 2 drones)
+    - start, new shape, beam and game over effects (21 effects, 2 drones)
+    - songs (TIAMAT notation, ring-tuned): Westminster quarters on SHIFT n and
+      TUTORIAL, Yuuyake Koyake on SHIFT n OVER, Lantern Street (hip hop, with
+      drums on channel 1) on the title
+    - quiet startup (no rumble)
  - complications
   - grid moves downwards (bosses, and Fhorms from shift 3)
   - grid shifts side to side
@@ -46,9 +50,6 @@ DONE
   - play online (Stellerator), playtest page
 
 TODO
- - sounds
-    - attract song (the title has no music)
-    - start / end songs (now short effects)
  - gameplay
   - target completed counter or score
  - complications
