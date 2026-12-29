@@ -121,13 +121,10 @@ POUR_DROP_COLOR = ENERGY_HUE | $0e ; fresh pixels: lighter than the tank's
 ;; (SHIFT_FIRST_4), or at SHIFT_SHAPES the boss's (a shift's first, at 0,
 ;; fills the tank instead)
             lda level_counter
-            lsr
-            lsr
-            lsr
-            lsr
+            LEVEL_SHIFT
             tax                             ; the shift
             lda level_counter
-            and #$0f                        ; the position
+            and #LEVEL_POS                  ; the position
             cmp #SHIFT_SHAPES
             bcs ._pour_gain_boss
             adc SHIFT_FIRST_4,x             ; carry clear
@@ -230,7 +227,7 @@ pour_stream
             bcc ._pour_dry                  ; the head is above the waves
             beq ._pour_dry                  ; (just above them)
             lda level_counter               ; the stream hits the water: it fills,
-            and #$0f                        ; for a shift's first to the top, a
+            and #LEVEL_POS                  ; for a shift's first to the top, a
             beq ._pour_fill                 ; line a frame
             lda frame                       ; else a line every few frames,
             and #POUR_FILL_MASK             ; to the next board's need

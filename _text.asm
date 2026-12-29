@@ -6,8 +6,8 @@
 ; draws three lines of text (text_kernel) and the
 ; chrome (CHROME_TAIL), ending at the game bank's far_footer.
 ;
-; level_counter: the shift in its high nibble, the shape in the shift in
-; its low (0-7 the shapes, 8 the boss).
+; level_counter: shift * LEVEL_STEP + the shape in the shift (0 to
+; SHIFT_SHAPES - 1 the shapes, SHIFT_SHAPES the boss).
 ;
 ; The text: three lines of the 48 pixel kind (as the title's PRESS START),
 ; centred on the board (CENTER_X), each from scripts/text.py's tables
@@ -119,14 +119,11 @@ TEXT_GAP_3 = 175 - 36 - TEXT_GAP_0 - TEXT_GAP_1 - TEXT_GAP_2 - 3 * (1 + TEXT_LIN
 
 ;; the lines: their text and colour, for this mode
             lda level_counter               ; the shift's digit: X = shift * 5
-            lsr
-            lsr
-            lsr
-            lsr
+            LEVEL_SHIFT
             sta txt_tmp
             asl
             asl
-            adc txt_tmp                     ; (carry clear: shift < 16)
+            adc txt_tmp                     ; (carry clear: shift < 32)
             tax
             lda game_mode
             cmp #GM_HOWTO
@@ -145,10 +142,10 @@ TEXT_GAP_3 = 175 - 36 - TEXT_GAP_0 - TEXT_GAP_1 - TEXT_GAP_2 - 3 * (1 + TEXT_LIN
             beq ._text_boss
             bcs ._text_gameover
 
-;; GM_INSTRUCT: SHIFT n / FHORM 0x8 / SHAPES; in shift 0, the tutorial,
+;; GM_INSTRUCT: SHIFT n / FHORM 0x7 / SHAPES; in shift 0, the tutorial,
 ;; the board's page (scripts/tutorial.py) from the TUTOR tables
             lda level_counter
-            cmp #$10
+            cmp #LEVEL_STEP
             bcs ._text_instruct_shift
             jmp text_tutor_page             ; (after the kernels: room)
 ._text_instruct_shift
@@ -158,9 +155,9 @@ TEXT_GAP_3 = 175 - 36 - TEXT_GAP_0 - TEXT_GAP_1 - TEXT_GAP_2 - 3 * (1 + TEXT_LIN
             txa
             adc #TEXT_DIG_SHIFT_N           ; carry clear
             sta txt_line_dig
-            lda #TEXT_FHORM_0X8
+            lda #TEXT_FHORM_0X7
             sta txt_line_ofs + 1
-            lda #TEXT_FHORM_0X8_C4
+            lda #TEXT_FHORM_0X7_C4
             sta txt_line_dig + 1
             lda #TEXT_SHAPES
             sta txt_line_ofs + 2
@@ -215,8 +212,8 @@ TEXT_GAP_3 = 175 - 36 - TEXT_GAP_0 - TEXT_GAP_1 - TEXT_GAP_2 - 3 * (1 + TEXT_LIN
             adc #TEXT_DIG_SHIFT_N
             sta txt_line_dig + 1
             lda level_counter
-            and #$0f
-            cmp #8
+            and #LEVEL_POS
+            cmp #SHIFT_SHAPES
             bcs ._text_gameover_boss
             sta txt_tmp                     ; FHORM position + 1: X = that * 5
             asl
@@ -535,7 +532,7 @@ TEXT_HI_5
 text_tutor_page
             sta txt_tmp                     ; board * 3
             asl
-            adc txt_tmp                     ; (carry clear: A < $10)
+            adc txt_tmp                     ; (carry clear: A < LEVEL_STEP)
             tay
             ldx #0
 .text_tutor_line
@@ -597,10 +594,7 @@ TEXT_GAP
 ; column 4's
 text_boss_name
             lda level_counter
-            lsr
-            lsr
-            lsr
-            lsr
+            LEVEL_SHIFT
             tay
             lda SHIFT_NAME,y
             tay

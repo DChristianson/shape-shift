@@ -138,16 +138,28 @@ TANK_TREAD = ball_l0  ; the ship's tread frame * 8, for the track (TANK_TAIL): f
                       ; below the board, and in every mode that draws the chrome
 PLAYER_START_X = CENTER_X - PLAYER_CENTER ; the ship under the board's middle column
 
-; the shifts: level_counter is the shift (high nibble, 0 to NUM_SHIFTS - 1)
-; and the position in it (low nibble): SHIFT_SHAPES shapes from 0, then
-; the shift's boss at SHIFT_SHAPES. A win moves on a position; the boss's
+; the shifts: level_counter is the shift (its top bits: shift * LEVEL_STEP,
+; 0 to NUM_SHIFTS - 1) and the position in it (its low bits, LEVEL_POS):
+; SHIFT_SHAPES shapes from 0, then the shift's boss at SHIFT_SHAPES. A win moves on a position; the boss's
 ; to the next shift's first (past the last shift: the victory). Shift 0 is
 ; the tutorial; the game's shifts are 1 to NUM_SHIFTS - 1 (SHIFT n on the
 ; screens).
 ; load_shape (bank 2) picks each one's shape, next_board_mode (bank 6)
 ; announces the shift and the boss, move_tick (bank 6) moves them.
-SHIFT_SHAPES = 8
+SHIFT_SHAPES = 7
 NUM_SHIFTS = 11 ; the tutorial and 10
+LEVEL_STEP = 8  ; a shift in level_counter: shift * LEVEL_STEP + position
+LEVEL_POS = LEVEL_STEP - 1
+    IF SHIFT_SHAPES != LEVEL_POS || NUM_SHIFTS * LEVEL_STEP > 256
+        ECHO "level_counter: a shift's shapes and its boss fill LEVEL_STEP (far_timeout), every shift in a byte"
+        ERR
+    ENDIF
+; A = level_counter: its shift
+  MAC LEVEL_SHIFT
+            lsr
+            lsr
+            lsr
+  ENDM
 
 ; the movement engine's patterns (move_tick, bank 6)
 MOVE_NONE   = 0       ; still
@@ -187,13 +199,15 @@ TANK_DRY = TANK_EMPTY + 1
 TURN_REFUSED_UNITS = 1
 
 ; the shapes of game shift X (from 1; .g below is X - 1): SHIFT_SHAPES in a
-; row from SHIFT_FIRST, two shifts a tier (the odd shift the easier half),
+; row from SHIFT_FIRST, two shifts a tier (the odd shift the easier half,
+; from the tier's start; the even from TIER_HALF),
 ; then SHIFT_BOSS: one of the next tier's other 4, a step harder; the last
 ; tier's two shifts have no next tier: theirs are the final bosses
 ; (scripts/final_bosses.py: shape NUM_SHAPES and up, harder than the
 ; library). load_shape (bank 2) and the pour (bank 4, for the next board's
 ; need) each build them. The tutorial's row (shift 0) is shift 1's: a
 ; placeholder (the tutorial's boards are its own)
+TIER_HALF = 8
   MAC SHIFT_FIRST_TABLE
 .shift SET 0
     REPEAT NUM_SHIFTS
@@ -201,7 +215,7 @@ TURN_REFUSED_UNITS = 1
       IF .shift == 0
 .g SET 0
       ENDIF
-    byte TIER_0_START + (.g / 2) * (TIER_1_START - TIER_0_START) + (.g & 1) * SHIFT_SHAPES
+    byte TIER_0_START + (.g / 2) * (TIER_1_START - TIER_0_START) + (.g & 1) * TIER_HALF
 .shift SET .shift + 1
     REPEND
   ENDM
@@ -213,13 +227,13 @@ TURN_REFUSED_UNITS = 1
 .g SET 0
       ENDIF
       IF .g / 2 + 1 < NUM_TIERS
-    byte TIER_0_START + (.g / 2 + 1) * (TIER_1_START - TIER_0_START) + 2 * SHIFT_SHAPES + (.g & 1)
+    byte TIER_0_START + (.g / 2 + 1) * (TIER_1_START - TIER_0_START) + 2 * TIER_HALF + (.g & 1)
       ELSE
     byte NUM_SHAPES + .g - 2 * (NUM_TIERS - 1) ; a final boss
       ENDIF
 .shift SET .shift + 1
     REPEND
-    IF TIER_1_START - TIER_0_START < 2 * SHIFT_SHAPES + 4 || NUM_SHIFTS / 2 > NUM_TIERS
+    IF TIER_1_START - TIER_0_START < 2 * TIER_HALF + 4 || TIER_HALF < SHIFT_SHAPES || NUM_SHIFTS / 2 > NUM_TIERS
         ECHO "SHIFT_FIRST, SHIFT_BOSS: a tier is two shifts' shapes and 4 bosses"
         ERR
     ENDIF
@@ -265,9 +279,11 @@ SHIFT_COL_HUE = 5
     byte {6}
     ENDIF
   ENDM
-; each board's hue: board k of a shift (level_counter's low nibble) takes
-; BOARD_HUES[its HI_* + k]. The game's shifts cycle all 7 hues; the
-; tutorial's keep off yellow and red, next to its tints (TINT_SAFE, _UNSAFE)
+; each board's hue: board k of a shift (level_counter's LEVEL_POS bits) takes
+; BOARD_HUES[its HI_* + k], the boss (k = SHIFT_SHAPES) one past: HI_* +
+; SHIFT_SHAPES + 1, the hue after the shift's first. The game's shifts cycle
+; all 7 hues; the tutorial's keep off yellow and red, next to its tints
+; (TINT_SAFE, _UNSAFE); its last board (k = SHIFT_SHAPES too) reads one past
 HI_YELLOW = 0
 HI_ORANGE = 1
 HI_RED    = 2
@@ -282,10 +298,15 @@ HI_TUTOR  = 15
     byte HUE_PINK | BOARD_LUM, HUE_PURPLE | BOARD_LUM, HUE_BLUE | BOARD_LUM
     byte HUE_SKY | BOARD_LUM
     REPEND
-    byte HUE_YELLOW | BOARD_LUM             ; (HI_SKY + the boss's SHIFT_SHAPES)
-    REPEAT 3                                ; HI_TUTOR: the tutorial's 9
+    byte HUE_YELLOW | BOARD_LUM             ; (HI_SKY + the boss's SHIFT_SHAPES + 1)
+    REPEAT 2                                ; HI_TUTOR: the tutorial's 8, its
     byte HUE_SKY | BOARD_LUM, HUE_BLUE | BOARD_LUM, HUE_PURPLE | BOARD_LUM
-    REPEND
+    REPEND                                  ; last one past (its 8th unread)
+    byte HUE_SKY | BOARD_LUM, HUE_BLUE | BOARD_LUM, HUE_BLUE | BOARD_LUM
+    IF SHIFT_SHAPES != 7 || HI_TUTOR != 15
+        ECHO "BOARD_HUE_TABLE: laid out for 7 shapes a shift"
+        ERR
+    ENDIF
   ENDM
   MAC SHIFT_COLUMN ; {1}: SHIFT_COL_*
 SHIFT_COL SET {1}

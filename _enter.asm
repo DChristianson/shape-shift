@@ -384,15 +384,12 @@ ENTER_BOARD_HUES
             lda FAR_COLOR-GM_FAR,x
             bne ._far_color                 ; 0: the shift's colour (an entrance)
             lda level_counter
-            lsr
-            lsr
-            lsr
-            lsr
+            LEVEL_SHIFT
             tay                             ; the shift's first board's hue
             lda level_counter
-            and #$0f                        ; and on a hue a board
-            clc
-            adc ENTER_SHIFT_HUE,y
+            and #LEVEL_POS                  ; and on a hue a board (the
+            cmp #SHIFT_SHAPES               ; boss, carry set, one more:
+            adc ENTER_SHIFT_HUE,y           ; BOARD_HUE_TABLE)
             tay
             lda ENTER_BOARD_HUES,y
 ._far_color
@@ -424,21 +421,18 @@ ENTER_BOARD_HUES
             ldy level_counter               ; NEXT_LEVEL: the next position
             iny
             tya
-            and #$0f
-            cpy #$10
+            and #LEVEL_POS
+            cpy #LEVEL_STEP
             bcs ._far_next_in_shift
             cmp #TUTOR_BOARDS               ; the tutorial's: TUTOR_BOARDS,
             bcc ._far_next_level            ; no boss, then the first shift
-            ldy #$10
+            ldy #LEVEL_STEP
             bne ._far_next_level            ; always
 ._far_next_in_shift
-            cmp #SHIFT_SHAPES + 1
-            bcc ._far_next_level            ; (the boss is SHIFT_SHAPES)
-            tya                             ; past the boss: the next shift
-            and #$f0
-            clc
-            adc #$10
-            cmp #NUM_SHIFTS << 4
+            tax                             ; (the boss is SHIFT_SHAPES, the
+            bne ._far_next_level            ; last position: past it, Y is
+            tya                             ; the next shift's first)
+            cmp #NUM_SHIFTS * LEVEL_STEP
             bcc ._far_next_shift
             ldx #GM_VICTORY                 ; past the last shift: won
             jmp far_start
@@ -447,10 +441,10 @@ ENTER_BOARD_HUES
 ._far_next_level
             sty level_counter
             ldx #GM_INSTRUCT                ; the pour fills the tank for it, but
-            cpy #$10                        ; (each of the tutorial's has its page)
+            cpy #LEVEL_STEP                 ; (each of the tutorial's has its page)
             bcc ._far_next_pour
             tya                             ; a shift's first shows the shift's
-            and #$0f                        ; title before (and the one done,
+            and #LEVEL_POS                  ; title before (and the one done,
             beq ._far_next_over             ; over), and the boss its announcement
             ldx #GM_BOSS
             cmp #SHIFT_SHAPES

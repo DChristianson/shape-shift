@@ -85,7 +85,7 @@ easy_tick
             and #OPT_FLAGS                  ; no tint
             sta game_opts
             lda level_counter
-            cmp #$10
+            cmp #LEVEL_STEP
             bcs ._easy_done                 ; not the tutorial
             lda game_mode
             bne ._easy_done                 ; not play

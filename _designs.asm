@@ -9,7 +9,7 @@
 
     DEF_LBL load_shape
             lda level_counter
-            cmp #$10
+            cmp #LEVEL_STEP
             bcs ._load_full                 ; shift 0, the tutorial: the board's
             tay                             ; target and the grid it starts
             lda TUTOR_SHAPE_0,y             ; from (holes and all)
@@ -41,13 +41,10 @@
             dex
             bpl ._load_full_loop
             lda level_counter
-            lsr
-            lsr
-            lsr
-            lsr
+            LEVEL_SHIFT
             tax                             ; the shift
             lda level_counter
-            and #$0f                        ; the position
+            and #LEVEL_POS                  ; the position
             cmp #SHIFT_SHAPES
             bcs ._load_boss
             adc SHIFT_FIRST,x               ; carry clear

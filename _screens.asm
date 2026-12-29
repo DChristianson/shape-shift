@@ -933,8 +933,7 @@ screen_timeout
             ; a new game: a full tank, the board in
             ; its place, the picked shift's (0, the tutorial, or 1) first shape
             lda game_opts
-            and #OPT_SHIFT1
-            asl
+            and #OPT_SHIFT1                 ; (1: LEVEL_STEP, shift 1)
             asl
             asl
             asl

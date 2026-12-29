@@ -57,6 +57,7 @@ def main():
     a = ap.parse_args()
 
     study = json.load(open(a.study))
+    LS = study.get('level_step', 16)  # level_counter: shift * LS + position
     sym = {}
     for line in open(a.sym):
         p = line.split()
@@ -116,14 +117,14 @@ def main():
             if mode == M['title']:
                 ram[study['ram']['game_opts']] &= ~study['opt_shift1'] & 0xff
         elif st['handoff'] and mode in M['win_exit']:
-            ram[off('level_counter')] = a.shift << 4
+            ram[off('level_counter')] = a.shift * LS
         elif q and mode in M['override']:
             cols = q['shape']['cols']
             for k in range(5):
                 ram[off('target_shape', k)] = cols[k]
                 ram[study['ram']['grid_test'] + k] = cols[k]
             ram[study['ram']['test_rot']] = 0
-            ram[off('level_counter')] = (a.shift << 4) | 1
+            ram[off('level_counter')] = a.shift * LS + 1
             ram[off('tank_dry')] = 0
         if st['handoff'] and mode in M['override']:
             st['handoff'] = False
@@ -132,7 +133,7 @@ def main():
                 st['here'] += 1
                 st['attempt'] = {
                     'kind': q['kind'], 'id': q['shape']['id'], 'index': st['qi'],
-                    'attempt': st['here'], 'shift': ram[off('level_counter')] >> 4,
+                    'attempt': st['here'], 'shift': ram[off('level_counter')] // LS,
                     'start_n': st['n'], 'start_ms': st['n'] * 17,
                     'target_ok': ram[off('level_counter')] == q['board'] if q['kind'] == 'tutorial' else
                     all(ram[off('target_shape', k)] == q['shape']['cols'][k] for k in range(5)),

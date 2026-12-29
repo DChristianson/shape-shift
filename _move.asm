@@ -110,10 +110,7 @@ move_tick
 ._move_turn_ok
             stx shape_rot_dir
             lda level_counter               ; the shift's turn cost
-            lsr
-            lsr
-            lsr
-            lsr
+            LEVEL_SHIFT
             tay
             lda SHIFT_TURN_LINES,y
             asl                             ; in units (TANK_UNITS 4)
@@ -150,11 +147,8 @@ move_tick
 ;; the shape's pattern at move_t
 ._move_pattern
             lda level_counter               ; the shift's pattern: its boss's,
-            lsr                             ; or its shapes'; the tutorial's
-            lsr                             ; from its board's flags
-            lsr
-            lsr
-            tax
+            LEVEL_SHIFT                     ; or its shapes'; the tutorial's
+            tax                             ; from its board's flags
             bne ._move_shift
             lda tutor_flags
             and #TUTOR_MOVE
@@ -162,7 +156,7 @@ move_tick
             bpl ._move_regular              ; always
 ._move_shift
             lda level_counter
-            and #$0f
+            and #LEVEL_POS
             cmp #SHIFT_SHAPES
             lda SHIFT_MOVE,x
             bcc ._move_regular
@@ -319,15 +313,12 @@ move_tint
             lda game_mode
             bne ._move_tint_done
             lda level_counter
-            lsr
-            lsr
-            lsr
-            lsr
+            LEVEL_SHIFT
             tay                             ; the shift's first board's hue
             lda level_counter
-            and #$0f                        ; and on a hue a board
-            clc
-            adc SHIFT_HUE,y
+            and #LEVEL_POS                  ; and on a hue a board (the
+            cmp #SHIFT_SHAPES               ; boss, carry set, one more:
+            adc SHIFT_HUE,y                 ; BOARD_HUE_TABLE)
             tay
             lda board_x
             clc

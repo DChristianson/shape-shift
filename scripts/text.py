@@ -98,7 +98,7 @@ MAX_SHIFT = 24  # SHIFT n's digits: 0 (the tutorial) to the last shift
 # (name, text, digits a live line can show)
 LINES = [
     ("SHIFT_N", "SHIFT {d}", [str(n) for n in range(MAX_SHIFT + 1)]), # the shift (0 the tutorial)
-    ("FHORM_0X8", "FHORM 0x8", None),
+    ("FHORM_0X7", "FHORM 0x7", None),
     ("SHAPES", "SHAPES", None),
     ("SHIFT_SHAPE", "SHIFT SHAPE", None),
     ("INCOMING", "INCOMING", None),
@@ -107,7 +107,7 @@ LINES = [
     ("ALL_SHIFTS", "ALL SHIFTS", None),
     ("FHORMED", "FHORMED", None),
     ("WELL_DONE", "WELL DONE", None),
-    ("FHORM_N", "FHORM {d}", HEX[1:9]),  # the shape reached in the shift, from 1
+    ("FHORM_N", "FHORM {d}", HEX[1:8]),  # the shape reached in the shift, from 1
     ("OVER", "OVER<<", None),              # SHIFT n OVER: a shift done (2 pixels left of
                                            # centre: its column 4 blank, which packs)
 ]

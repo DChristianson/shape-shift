@@ -2,7 +2,7 @@
 TEXT_ROWS = 5
 TEXT_ROW_LINES = 2
 TEXT_B_LOW = $9c ; set B's columns 0-3 and 5: their pages' first byte
-TEXT_FHORM_0X8 = 0
+TEXT_FHORM_0X7 = 0
 TEXT_SHAPES = 5
 TEXT_SHIFT_SHAPE = 10
 TEXT_INCOMING = 15
@@ -47,7 +47,7 @@ TEXT_HOW_8 = 205
 TEXT_HOW_9 = 210
 TEXT_HOW_10 = 215
 TEXT_HOW_11 = 220
-TEXT_FHORM_0X8_C4 = 0
+TEXT_FHORM_0X7_C4 = 0
 TEXT_SHAPES_C4 = 5
 TEXT_SHIFT_SHAPE_C4 = 10
 TEXT_INCOMING_C4 = 15
@@ -114,24 +114,24 @@ TUTOR_TUT_15 = 236
 TUTOR_TUT_16 = 241
 TUTOR_TUT_17 = 246
 TUTOR_TUT_18 = 251
-TUTOR_TUT_0_C4 = 165
-TUTOR_TUT_1_C4 = 170
-TUTOR_TUT_2_C4 = 175
-TUTOR_TUT_3_C4 = 180
-TUTOR_TUT_4_C4 = 185
-TUTOR_TUT_5_C4 = 190
-TUTOR_TUT_6_C4 = 195
-TUTOR_TUT_8_C4 = 200
-TUTOR_TUT_9_C4 = 205
-TUTOR_TUT_10_C4 = 210
-TUTOR_TUT_11_C4 = 215
-TUTOR_TUT_12_C4 = 220
-TUTOR_TUT_13_C4 = 225
-TUTOR_TUT_14_C4 = 230
-TUTOR_TUT_15_C4 = 235
-TUTOR_TUT_16_C4 = 240
-TUTOR_TUT_17_C4 = 245
-TUTOR_TUT_18_C4 = 250
+TUTOR_TUT_0_C4 = 160
+TUTOR_TUT_1_C4 = 165
+TUTOR_TUT_2_C4 = 170
+TUTOR_TUT_3_C4 = 175
+TUTOR_TUT_4_C4 = 180
+TUTOR_TUT_5_C4 = 185
+TUTOR_TUT_6_C4 = 190
+TUTOR_TUT_8_C4 = 195
+TUTOR_TUT_9_C4 = 200
+TUTOR_TUT_10_C4 = 205
+TUTOR_TUT_11_C4 = 210
+TUTOR_TUT_12_C4 = 215
+TUTOR_TUT_13_C4 = 220
+TUTOR_TUT_14_C4 = 225
+TUTOR_TUT_15_C4 = 230
+TUTOR_TUT_16_C4 = 235
+TUTOR_TUT_17_C4 = 240
+TUTOR_TUT_18_C4 = 245
 TEXT_BOSSES = 24
 HOW_PAGES = 4
 TUTOR_PAGES = 9
@@ -302,7 +302,7 @@ TEXT_A_C4
     byte $92, $8c, $b8, $90, $90, $90, $90, $92, $5a, $d6, $52, $52, $4e, $50, $4c, $42
     byte $9c, $e0, $90, $e0, $a0, $90
   ENDM
-  MAC TEXT_B_C4_TABLE ; 255 bytes
+  MAC TEXT_B_C4_TABLE ; 250 bytes
 TEXT_B_C4
     byte $e0, $a0, $a0, $a0, $e0, $40, $c0, $40, $40, $e0, $e0, $20, $e0, $80, $e0, $e0
     byte $20, $60, $20, $e0, $a0, $a0, $e0, $20, $20, $e0, $80, $e0, $20, $e0, $e0, $80
@@ -314,16 +314,16 @@ TEXT_B_C4
     byte $ee, $88, $ee, $ee, $22, $e6, $82, $ee, $ea, $2a, $ee, $82, $e2, $84, $8c, $84
     byte $84, $8e, $8e, $82, $8e, $88, $8e, $8e, $82, $86, $82, $8e, $8a, $8a, $8e, $82
     byte $82, $8e, $88, $8e, $82, $8e, $8e, $88, $8e, $8a, $8e, $8e, $82, $82, $84, $84
-    byte $8e, $8a, $8e, $8a, $8e, $ae, $29, $2e, $2a, $29, $50, $50, $d0, $50, $5e, $ce
-    byte $10, $8c, $02, $dc, $c8, $28, $2a, $2d, $c8, $24, $b4, $2c, $24, $a4, $9c, $52
-    byte $dc, $54, $52, $80, $80, $80, $80, $80, $91, $4a, $84, $84, $44, $ee, $09, $ce
-    byte $0a, $e9, $44, $29, $10, $10, $11, $2f, $a8, $6e, $28, $2f, $79, $42, $71, $40
-    byte $7b, $17, $b4, $57, $14, $17, $89, $0a, $09, $08, $0b, $3d, $a1, $39, $21, $bd
-    byte $c0, $80, $80, $80, $80, $31, $4a, $4a, $4a, $31, $64, $94, $f4, $94, $97
+    byte $ae, $29, $2e, $2a, $29, $50, $50, $d0, $50, $5e, $ce, $10, $8c, $02, $dc, $c8
+    byte $28, $2a, $2d, $c8, $24, $b4, $2c, $24, $a4, $9c, $52, $dc, $54, $52, $80, $80
+    byte $80, $80, $80, $91, $4a, $84, $84, $44, $ee, $09, $ce, $0a, $e9, $44, $29, $10
+    byte $10, $11, $2f, $a8, $6e, $28, $2f, $79, $42, $71, $40, $7b, $17, $b4, $57, $14
+    byte $17, $89, $0a, $09, $08, $0b, $3d, $a1, $39, $21, $bd, $c0, $80, $80, $80, $80
+    byte $31, $4a, $4a, $4a, $31, $64, $94, $f4, $94, $97
   ENDM
   MAC TEXT_A_C5_TABLE ; 225 bytes
 TEXT_A_C5
-    byte $e0, $a0, $e0, $a0, $e0, $00, $00, $00, $00, $00, $9e, $50, $9c, $10, $1e, $80
+    byte $e0, $20, $20, $40, $40, $00, $00, $00, $00, $00, $9e, $50, $9c, $10, $1e, $80
     byte $00, $80, $80, $80, $80, $00, $00, $00, $80, $00, $00, $00, $00, $00, $e0, $00
     byte $c0, $00, $e0, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $70, $48, $48
     byte $48, $70, $c0, $00, $80, $00, $c0, $d0, $10, $90, $10, $de, $e0, $40, $40, $40

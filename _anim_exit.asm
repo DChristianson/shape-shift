@@ -513,10 +513,7 @@ tank_tick
             bmi ._tank_empty                ; always
 ._tank_drain
             lda level_counter               ; the shift's shot cost: a unit
-            lsr                             ; a line, a step
-            lsr
-            lsr
-            lsr
+            LEVEL_SHIFT                     ; a line, a step
             tay
             lda SHIFT_SHOT_LINES,y
             clc

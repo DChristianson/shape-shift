@@ -6,15 +6,16 @@
 // The override (checked on the headless harness: scripts/playtest/poke_check.py):
 // whenever the target forms or a board enters (study.modes.override), write
 // the shape into target_shape and grid_test, clear test_rot, set
-// level_counter to (shift << 4) | 1 (never a shift's first board or its boss)
+// level_counter to shift * LS + 1 (LS: study.level_step; never a shift's
+// first board or its boss)
 // and fill the tank. Only bytes that differ are written, and the writes are
 // idempotent, so it doesn't matter where in a frame they land.
 //
 // The tutorial: first, study.tutorial of the game's own tutorial boards
 // (shift 0, its first boards: no override; the page holds the title on
 // TUTORIAL, clearing game_opts' OPT_SHIFT1). After the last one's win, in its
-// exit (study.modes.win_exit), level_counter goes to (shift << 4): the
-// position before the shift's first, so the next level is (shift << 4) | 1,
+// exit (study.modes.win_exit), level_counter goes to shift * LS: the
+// position before the shift's first, so the next level is shift * LS + 1,
 // a pour and the override, not the tutorial's next page. Its attempts are
 // kind 'tutorial', id 'tutorial-<board>': no rating, no limit (the game
 // tries a failed tutorial board again itself).
@@ -39,6 +40,7 @@
   const Stellerator = $6502.Stellerator;
 
   let study = null;
+  let LS = 16; // level_counter's shift step (study.level_step)
   let stellerator = null;
   let session = null;
   let queue = [];
@@ -60,6 +62,7 @@
 
   async function load() {
     study = await (await fetch('study.json', { cache: 'no-cache' })).json();
+    LS = study.level_step || 16;
     offsets = [];
     for (const f of study.fields) {
       for (let k = 0; k < f.size; k++) offsets.push(f.offset + k);
@@ -205,7 +208,7 @@
     const mode = ram[off('game_mode')];
     const q = queue[qi];
     if (q && q.kind === 'tutorial') tutorialHold(ram, mode);
-    else if (handoff && study.modes.win_exit.includes(mode)) poke(ram, [[off('level_counter'), SHIFT << 4]]);
+    else if (handoff && study.modes.win_exit.includes(mode)) poke(ram, [[off('level_counter'), SHIFT * LS]]);
     else if (q && study.modes.override.includes(mode)) override(ram, q.shape);
     if (handoff && study.modes.override.includes(mode)) handoff = false;
     if (mode !== prevMode) modeChange(prevMode, mode, ram);
@@ -232,7 +235,7 @@
 
   function override(ram, shape) {
     const want = [];
-    const level = (SHIFT << 4) | 1;
+    const level = SHIFT * LS + 1;
     for (let k = 0; k < 5; k++) {
       want.push([off('target_shape', k), shape.cols[k]]);
       want.push([study.ram.grid_test + k, shape.cols[k]]);
@@ -258,7 +261,7 @@
         id: q.shape.id,
         index: qi,
         attempt: attemptsHere,
-        shift: ram[off('level_counter')] >> 4,
+        shift: Math.floor(ram[off('level_counter')] / LS),
         start_n: n,
         start_ms: Math.round(performance.now() - t0),
         target_ok: q.kind === 'tutorial'
