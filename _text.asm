@@ -43,6 +43,8 @@ txt_line_col = grid_copy    ; (3) and colour; bit 0 (the TIA ignores it):
                             ; the tutorial's tables (TUTOR_*), set at
                             ; vblank's end
 
+    include "_text_data.asm"   ; (constants and macros: no bytes here)
+
 TEXT_X = CENTER_X - 24      ; the 48 pixels' first: centred on the board
 TEXT_LINES = TEXT_ROWS * TEXT_ROW_LINES ; a text line's scanlines
 ; the screen's lines, as the entrance's (scripts/enter.py): 36 is the
@@ -169,6 +171,7 @@ TEXT_GAP_3 = 175 - 36 - TEXT_GAP_0 - TEXT_GAP_1 - TEXT_GAP_2 - 3 * (1 + TEXT_LIN
             lda #WHITE
             sta txt_line_col + 1
             sta txt_line_col + 2
+            ldy #%001                       ; SHIFT n: set B
             jmp text_vblank_end
 
 ;; GM_BOSS: SHIFT SHAPE / INCOMING (flashing) / the boss's name
@@ -195,6 +198,7 @@ TEXT_GAP_3 = 175 - 36 - TEXT_GAP_0 - TEXT_GAP_1 - TEXT_GAP_2 - 3 * (1 + TEXT_LIN
             sta txt_line_col + 1
             lda #ENERGY_COLOR
             sta txt_line_col + 2
+            ldy #0                          ; all set A
             jmp text_vblank_end
 
 ;; GM_GAMEOVER: GAME OVER / SHIFT n / FHORM m (the shape reached, from 1),
@@ -222,11 +226,13 @@ TEXT_GAP_3 = 175 - 36 - TEXT_GAP_0 - TEXT_GAP_1 - TEXT_GAP_2 - 3 * (1 + TEXT_LIN
             sta txt_line_dig + 2
             lda #TEXT_FHORM_N
             sta txt_line_ofs + 2
+            ldy #%110                       ; SHIFT n, FHORM m: set B
             bne ._text_gameover_color       ; always
 ._text_gameover_boss
             jsr text_boss_name
             sta txt_line_ofs + 2
             stx txt_line_dig + 2
+            ldy #%010                       ; SHIFT n: set B
 ._text_gameover_color
             lda #RED
             sta txt_line_col
@@ -260,6 +266,7 @@ TEXT_GAP_3 = 175 - 36 - TEXT_GAP_0 - TEXT_GAP_1 - TEXT_GAP_2 - 3 * (1 + TEXT_LIN
 ._text_victory_teal
             lda #ENERGY_COLOR
             sta txt_line_col + 1
+            ldy #0                          ; all set A
             jmp text_vblank_end
 
 
@@ -296,44 +303,31 @@ TEXT_GAP_3 = 175 - 36 - TEXT_GAP_0 - TEXT_GAP_1 - TEXT_GAP_2 - 3 * (1 + TEXT_LIN
             lda #1                          ; out this frame
             sta mode_timer
 ._text_howto_done
+            ldy #0                          ; all set A
             jmp text_vblank_end
 
 HOWTO_COLOR
     byte ENERGY_COLOR, WHITE, WHITE
 
-; A = the shift's boss's line (its name: the shift table's), X its
-; column 4's
-text_boss_name
-            lda level_counter
-            lsr
-            lsr
-            lsr
-            lsr
-            tay
-            lda SHIFT_NAME,y
-            tay
-            ldx TEXT_BOSS_C4,y
-            lda TEXT_BOSS,y
-            rts
-
-; the shift table's column this bank reads (shape-shift.asm)
-SHIFT_NAME
-    SHIFT_COLUMN SHIFT_COL_NAME
-
 ; A = x, X = object (0 P0, 1 P1, 2 M0, 3 M1, 4 BL): as the game's resp_obj
     CHROME_RESP text_resp
 
-; the end of vblank: the lines' tables (bit 0 of their colours: 0 TEXT,
-; or from text_vblank_tutor 1, TUTOR); wait out the timer, then the screen
-; at cycle 35 of its first line
+; the end of vblank, Y = the lines in set B (bit k: line k): bit 0 of
+; each line's colour says which tables it is drawn from (the gap line's
+; TEXT_HI); wait out the timer, then the screen at cycle 35 of its first
+; line
 text_vblank_end
-            ldx #2
-._text_vblank_even
-            lsr txt_line_col,x
-            asl txt_line_col,x
-            dex
-            bpl ._text_vblank_even
-._text_vblank_go
+            sty txt_tmp
+            ldx #0
+._text_vblank_set
+            lda txt_line_col,x
+            lsr
+            lsr txt_tmp
+            rol
+            sta txt_line_col,x
+            inx
+            cpx #3
+            bne ._text_vblank_set
             ldx #0
 ._text_vblank_wait
             cpx INTIM
@@ -475,31 +469,36 @@ TXT_ROW_I       SET TXT_ROW_I + 1
 text_kernel
     TEXT_KERNEL
 
-; each column's table pages: TEXT's, the tutorial's (TUTOR). A line's
-; offset is its pointers' low byte: TEXT's columns start their pages, and
-; the tutorial's 0-3 and 5 share one low byte (text_tutor_page adds it)
+; each column's table pages, set A's then set B's (_text_data.asm,
+; scripts/text.py). A line's offset is its pointers' low byte: set A's
+; columns start their pages, set B's 0-3 and 5 start theirs at
+; TEXT_B_LOW, its column 4 at the start
     MAC TEXT_LOW_CHECK
-      IF (TEXT_C0 | TEXT_C1 | TEXT_C2 | TEXT_C3 | TEXT_C4 | TEXT_C5) & $ff
-        ECHO "TEXT_C*: each must start a page (a line's offset is its pointers' low byte)"
+      IF (TEXT_A_C0 | TEXT_A_C1 | TEXT_A_C2 | TEXT_A_C3 | TEXT_A_C4 | TEXT_A_C5 | TEXT_B_C4) & $ff
+        ECHO "TEXT_A_C*, TEXT_B_C4: each must start a page (a line's offset is its pointers' low byte)"
         ERR
       ENDIF
-      IF ((TUTOR_C1 ^ TUTOR_C0) | (TUTOR_C2 ^ TUTOR_C0) | (TUTOR_C3 ^ TUTOR_C0) | (TUTOR_C5 ^ TUTOR_C0)) & $ff
-        ECHO "TUTOR_C*: columns 0-3 and 5 must share a low byte (text_tutor_page)"
+      IF ((TEXT_B_C0 & TEXT_B_C1 & TEXT_B_C2 & TEXT_B_C3 & TEXT_B_C5) & $ff) != TEXT_B_LOW || ((TEXT_B_C0 | TEXT_B_C1 | TEXT_B_C2 | TEXT_B_C3 | TEXT_B_C5) & $ff) != TEXT_B_LOW
+        ECHO "TEXT_B_C*: columns 0-3 and 5 must start at TEXT_B_LOW in their pages"
         ERR
       ENDIF
     ENDM
+; pad to the next address whose low byte is {1}
+    MAC TEXT_AT
+      ds ({1} - .) & $ff, 0
+    ENDM
 TEXT_HI_0
-    byte >TEXT_C0, >TUTOR_C0
+    byte >TEXT_A_C0, >TEXT_B_C0
 TEXT_HI_1
-    byte >TEXT_C1, >TUTOR_C1
+    byte >TEXT_A_C1, >TEXT_B_C1
 TEXT_HI_2
-    byte >TEXT_C2, >TUTOR_C2
+    byte >TEXT_A_C2, >TEXT_B_C2
 TEXT_HI_3
-    byte >TEXT_C3, >TUTOR_C3
+    byte >TEXT_A_C3, >TEXT_B_C3
 TEXT_HI_4
-    byte >TEXT_C4, >TUTOR_C4
+    byte >TEXT_A_C4, >TEXT_B_C4
 TEXT_HI_5
-    byte >TEXT_C5, >TUTOR_C5
+    byte >TEXT_A_C5, >TEXT_B_C5
 
 ;; GM_SHIFT_OVER: SHIFT n / OVER, n the shift done (level_counter has
 ;; the next: X - 5; the tutorial's, 0); the third line drawn black
@@ -524,6 +523,7 @@ TEXT_HI_5
             sta txt_line_col + 1
             lda #0
             sta txt_line_col + 2
+            ldy #%001                       ; SHIFT n: set B
             jmp text_vblank_end
 
 ;; GM_TUTORIAL: the tutorial's title, a page of its own after the boards'
@@ -542,32 +542,31 @@ text_tutor_page
             lda HOWTO_COLOR,x
             sta txt_line_col,x
             lda TUTOR_PAGE,y
-            bpl .text_tutor_shown           ; $ff: a blank line, no rows of its
-            lda #0                          ; own: the first, drawn black
+            cmp #TUTOR_BLANK                ; a blank line, no rows of its
+            bne .text_tutor_shown           ; own: any, drawn black
+            lda #0
             sta txt_line_col,x
 .text_tutor_shown
-            clc                             ; (A < $80: carry clear after)
-            adc #<TUTOR_C0                  ; the pointers' low bytes: the
-            sta txt_line_ofs,x              ; tables start partway into
-            lda TUTOR_PAGE_C4,y             ; their pages (TEXT_* at the
-            adc #<TUTOR_C4                  ; start: TEXT_LOW_CHECK)
+            sta txt_line_ofs,x
+            lda TUTOR_PAGE_C4,y
             sta txt_line_dig,x
             iny
             inx
             cpx #3
             bne .text_tutor_line
-            jmp text_vblank_tutor
+            ldy #%111                       ; all set B
+            jmp text_vblank_end
 
-; text_vblank_end's, for the tutorial's pages: their tables
-text_vblank_tutor
-            ldx #2
-._text_vblank_odd
-            lda txt_line_col,x
-            ora #1
-            sta txt_line_col,x
-            dex
-            bpl ._text_vblank_odd
-            jmp ._text_vblank_go
+; the text's tables, each in the page the layout gives it, with the rest
+; of the bank in the room they leave (TEXT_LOW_CHECK):
+;   page 4: the kernel's end, the code above, set B's column 0
+;   page 5: the chrome's tail and its tables, set B's column 1
+;   page 6: set B's column 4; pages 7-11: set A's columns 0-3 and 5
+;   page 12: the bosses' names, set B's column 2; page 13: the lines'
+;   indexes, set B's column 3; page 14: set B's column 5
+;   page 15: set A's column 4, then the hotspots
+    TEXT_AT TEXT_B_LOW
+    TEXT_B_C0_TABLE
 
 TEXT_GAP
     byte TEXT_GAP_1, TEXT_GAP_2, TEXT_GAP_3
@@ -578,5 +577,49 @@ TEXT_GAP
     IN_ONE_PAGE 32 + 8 + 3
     SHIP_TABLES TEXT_SHIP_GFX, TEXT_SHIP_COLOR, TEXT_RAIL_COLOR
 
-    include "_text_data.asm"
+    TEXT_AT TEXT_B_LOW
+    TEXT_B_C1_TABLE
+    TEXT_AT 0
+    TEXT_B_C4_TABLE
+    TEXT_AT 0
+    TEXT_A_C0_TABLE
+    TEXT_AT 0
+    TEXT_A_C1_TABLE
+    TEXT_AT 0
+    TEXT_A_C2_TABLE
+    TEXT_AT 0
+    TEXT_A_C3_TABLE
+    TEXT_AT 0
+    TEXT_A_C5_TABLE
+
+    TEXT_AT 0
+; A = the shift's boss's line (its name: the shift table's), X its
+; column 4's
+text_boss_name
+            lda level_counter
+            lsr
+            lsr
+            lsr
+            lsr
+            tay
+            lda SHIFT_NAME,y
+            tay
+            ldx TEXT_BOSS_C4,y
+            lda TEXT_BOSS,y
+            rts
+
+; the shift table's column this bank reads (shape-shift.asm)
+SHIFT_NAME
+    SHIFT_COLUMN SHIFT_COL_NAME
+
+    TEXT_AT TEXT_B_LOW
+    TEXT_B_C2_TABLE
+
+    TEXT_LINE_TABLES
+    TEXT_AT TEXT_B_LOW
+    TEXT_B_C3_TABLE
+    TEXT_AT TEXT_B_LOW
+    TEXT_B_C5_TABLE
+    TEXT_AT 0
+    TEXT_A_C4_TABLE
     TEXT_LOW_CHECK
