@@ -385,6 +385,9 @@ src_title_off
 src_title
             lda title_unform
             bne ._src_start
+            lda mode_timer                  ; the idle's last count (its song
+            cmp #2                          ; long over): quiet, as that
+            bcc src_title_off               ; overscan starts the new game's pages
             TITLE_BAR src_title_off
             ldy #0
             bcs ._src_title_at
