@@ -20,16 +20,28 @@
 
 ; RAM, in these modes only (the game bank resets or recomputes it all
 ; before it reads it: not drip_state, which it reads first)
-txt_ofs      = target_row   ; this line's TEXT_<NAME>: columns 0-3 and 5 (Y)
-txt_dig      = target_col   ; and its column 4's (X): a digit's, or the same
+; the kernel reads a line's six columns through six pointers (lda (ptr),y,
+; Y the row): each column's rows, from its table's page (TEXT_HI_k: bit 0
+; of the line's colour picks TEXT or the tutorial's TUTOR) at the line's
+; offset (column 4's own). The gap line before the line sets their high
+; bytes, its setup line their low
+txt_p0       = target_row   ; (2) column 0's pointer
+txt_p1       = hm_vars + 1  ; (2) column 1's (the chrome's once the text is
+                            ; drawn; hm_vars + 2: the audio's in overscan)
+txt_p2       = board_ball_x ; (2) column 2's
+txt_p3       = grid_test_0  ; (2) column 3's
+txt_p4       = grid_test_2  ; (2) column 4's
+txt_p5       = beam_fire    ; (2) column 5's
 txt_tmp      = ball_slot    ; the kernel's: column 4's byte
-txt_k        = beam_fire    ; the text line drawn next, 0-2; in vblank,
-                            ; bit 7: the tutorial's tables (TUTOR_*)
-txt_tread    = beam_enabl   ; the ship's tread frame * 8, for the track
-txt_line_ofs = board_pos    ; (3) each line's txt_ofs,
-txt_line_dig = board_pos + 3 ; (3) txt_dig (the third: hm_vars, the
-                            ; chrome's once the text is drawn)
-txt_line_col = grid_copy    ; (3) and colour
+txt_k        = hm_vars + 4  ; the text line drawn next, 0-2
+txt_tread    = grid_test_4  ; the ship's tread frame * 8, for the track
+txt_line_ofs = board_pos    ; (3) each line's TEXT_<NAME>: columns 0-3 and 5,
+txt_line_dig = board_pos + 3 ; (3) column 4's: a digit's, or the line's _C4
+                            ; (the third: hm_vars, the chrome's once the
+                            ; text is drawn)
+txt_line_col = grid_copy    ; (3) and colour; bit 0 (the TIA ignores it):
+                            ; the tutorial's tables (TUTOR_*), set at
+                            ; vblank's end
 
 TEXT_X = CENTER_X - 24      ; the 48 pixels' first: centred on the board
 TEXT_LINES = TEXT_ROWS * TEXT_ROW_LINES ; a text line's scanlines
@@ -104,8 +116,6 @@ TEXT_GAP_3 = 175 - 36 - TEXT_GAP_0 - TEXT_GAP_1 - TEXT_GAP_2 - 3 * (1 + TEXT_LIN
             sta NUSIZ1
 
 ;; the lines: their text and colour, for this mode
-            lda #0                          ; the tables: TEXT_* (but the
-            sta txt_k                       ; tutorial's pages)
             lda level_counter               ; the shift's digit: X = shift * 5
             lsr
             lsr
@@ -313,66 +323,66 @@ SHIFT_NAME
 ; A = x, X = object (0 P0, 1 P1, 2 M0, 3 M1, 4 BL): as the game's resp_obj
     CHROME_RESP text_resp
 
-; the end of vblank: wait out the timer, then the screen at cycle 35 of
-; its first line
+; the end of vblank: the lines' tables (bit 0 of their colours: 0 TEXT,
+; or from text_vblank_tutor 1, TUTOR); wait out the timer, then the screen
+; at cycle 35 of its first line
 text_vblank_end
+            ldx #2
+._text_vblank_even
+            lsr txt_line_col,x
+            asl txt_line_col,x
+            dex
+            bpl ._text_vblank_even
+._text_vblank_go
             ldx #0
 ._text_vblank_wait
             cpx INTIM
             bmi ._text_vblank_wait
             sta WSYNC
             stx VBLANK                      ; 3
-            bit txt_k                       ; 3  6  the tutorial's pages: theirs
-            bpl ._text_vblank_text          ; 2  8
-            jmp text_vblank_tutor           ; 3 11
-._text_vblank_text                          ;    9
-    IF (._text_vblank_text & $ff00) != ((._text_vblank_text - 3) & $ff00)
-        ECHO "text_vblank_end: its branch crosses a page"
-        ERR
-    ENDIF
-            SLEEP 23                        ;23 32
+            SLEEP 29                        ;29 32
             jmp text_kernel                 ; 3 35
 
-; TEXT_TAIL row, tables: the rest of a text line (or the setup line before one),
-; from cycle 35 or more: the next line's first two bytes
-; (row `row`), stored now that this line's copies are drawn (past pixel 86:
-; cycle 52). The players are delayed: GRP0, GRP1 here put byte 0 on screen
-; for P0's first copy, byte 1 waits for P1's
+; TEXT_TAIL row: the rest of a text line (or the setup line before one),
+; from cycle 48: the next line's first two bytes (row `row`), stored now
+; that this line's copies are drawn (past pixel 86: cycle 52). The players
+; are delayed: GRP0, GRP1 here put byte 0 on screen for P0's first copy,
+; byte 1 waits for P1's. Leaves Y the row, for TEXT_HEAD
   MAC TEXT_TAIL
             SLEEP 5                         ; 5 53
-            ldy txt_ofs                     ; 3 56
-            lda {2}_C0 + {1},y              ; 4 60
+            ldy #{1}                        ; 2 55
+            lda (txt_p0),y                  ; 5 60
             sta GRP0                        ; 3 63
-            lda {2}_C1 + {1},y              ; 4 67
-            sta GRP1                        ; 3 70
-            sta WSYNC                       ; 3 73
+            lda (txt_p1),y                  ; 5 68
+            sta GRP1                        ; 3 71
+            sta WSYNC                       ; 3 74
   ENDM
 
-; TEXT_HEAD row, tables: a text line to cycle 48: byte 2,
+; TEXT_HEAD: a text line's row (Y, from TEXT_TAIL) to cycle 48: byte 2,
 ; then bytes 3, 4, 5 and a last write, 3 cycles apart, each as the copy
 ; before it ends (P0 at TEXT_X: its copies end at pixels 45, 61, 77 and
 ; P1's at 53, 69: cycles 38, 43, 48 and 41, 46)
   MAC TEXT_HEAD
-            SLEEP 5                         ; 5  5
-            lda {2}_C2 + {1},y              ; 4  9
+            lda (txt_p2),y                  ; 5  5
+            SLEEP 4                         ; 4  9
             sta GRP0                        ; 3 12  byte 2 (and P1's byte 1)
-            ldx txt_dig                     ; 3 15
-            lda {2}_C4 + {1},x              ; 4 19
-            sta txt_tmp                     ; 3 22
-            ldx {2}_C5 + {1},y              ; 4 26
-            lda {2}_C3 + {1},y              ; 4 30
-            ldy txt_tmp                     ; 3 33
-            SLEEP 3                         ; 3 36
+            lda (txt_p4),y                  ; 5 17
+            sta.w txt_tmp                   ; 4 21
+            lda (txt_p5),y                  ; 5 26
+            tax                             ; 2 28
+            lda (txt_p3),y                  ; 5 33
+            ldy txt_tmp                     ; 3 36
             sta GRP1                        ; 3 39  byte 3 (P0: byte 2)
             sty GRP0                        ; 3 42  byte 4 (P1: byte 3)
             stx GRP1                        ; 3 45  byte 5 (P0: byte 4)
             sta GRP0                        ; 3 48  (P1: byte 5)
   ENDM
 
-; TEXT_KERNEL tables: the screen, from the first line after vblank (36),
-; cycle 35: the gaps and the three text lines (from tables: TEXT, or the
-; tutorial's TUTOR), to line 175; then the chrome. Every line ends with
-; a WSYNC; all but the text lines' are the gap's, with nothing on them
+; TEXT_KERNEL: the screen, from the first line after vblank (36), cycle
+; 35: the gaps and the three text lines (each from its tables: TEXT, or
+; the tutorial's TUTOR), to line 175; then the chrome. Every line ends
+; with a WSYNC; all but the text lines' are the gap's, with nothing on
+; them (the last before a text line sets its pointers' high bytes)
   MAC TEXT_KERNEL
             SUBROUTINE
             ldx #0
@@ -384,7 +394,7 @@ text_vblank_end
             dey                             ; 2  2
             bne ._text_gap_line             ; 3  5
             cpx #3                          ; 2  6
-            bne ._text_setup                ; 3  9
+            bne ._text_pointers             ; 3  9
             lda #0                          ; 2 10  the text is done
             sta VDELP0                      ; 3 13
             sta VDELP1                      ; 3 16
@@ -394,9 +404,26 @@ text_vblank_end
         ERR
     ENDIF
 
-;; a text line's setup line: its colour and its columns' indexes, then the
-;; first line's bytes 0 and 1
-._text_setup
+;; the gap's last line, from cycle 9 (10 past a page): the pointers'
+;; high bytes, the line's tables' pages
+._text_pointers
+            lda txt_line_col,x              ; 4 13
+            and #1                          ; 2 15
+            tay                             ; 2 17  0 TEXT, 1 TUTOR
+            lda TEXT_HI_0,y                 ; 4 21
+            sta txt_p0 + 1                  ; 3 24
+            lda TEXT_HI_1,y                 ; 4 28
+            sta txt_p1 + 1                  ; 3 31
+            lda TEXT_HI_2,y                 ; 4 35
+            sta txt_p2 + 1                  ; 3 38
+            lda TEXT_HI_3,y                 ; 4 42
+            sta txt_p3 + 1                  ; 3 45
+            lda TEXT_HI_4,y                 ; 4 49
+            sta txt_p4 + 1                  ; 3 52
+            lda TEXT_HI_5,y                 ; 4 56
+            sta txt_p5 + 1                  ; 3 59
+;; a text line's setup line: its colour and its pointers' low bytes, then
+;; the first line's bytes 0 and 1
             sta WSYNC
             lda song_audf_mid               ; 3  3  a song's ring tuning: AUDF0's
             sta AUDF0                       ; 3  6  second step (the same, if not)
@@ -404,22 +431,26 @@ text_vblank_end
             sta COLUP0                      ; 3 13
             sta COLUP1                      ; 3 16
             lda txt_line_ofs,x              ; 4 20
-            sta txt_ofs                     ; 3 23
-            lda txt_line_dig,x              ; 4 27
-            sta txt_dig                     ; 3 30
-            SLEEP 2                         ; 2 32
-            TEXT_TAIL 0, {1}                ;   37
+            sta txt_p0                      ; 3 23
+            sta txt_p1                      ; 3 26
+            sta txt_p2                      ; 3 29
+            sta txt_p3                      ; 3 32
+            sta txt_p5                      ; 3 35
+            lda txt_line_dig,x              ; 4 39
+            sta txt_p4                      ; 3 42
+            SLEEP 6                         ; 6 48
+            TEXT_TAIL 0
 ;; the text line: TEXT_ROWS rows, each TEXT_ROW_LINES lines
 TXT_ROW_I       SET 0
     REPEAT TEXT_ROWS
 TXT_LINE_I      SET 1
       REPEAT TEXT_ROW_LINES
-            TEXT_HEAD TXT_ROW_I, {1}
+            TEXT_HEAD
         IF TXT_LINE_I < TEXT_ROW_LINES
-            TEXT_TAIL TXT_ROW_I, {1}
+            TEXT_TAIL TXT_ROW_I
         ELSE
           IF TXT_ROW_I < TEXT_ROWS - 1
-            TEXT_TAIL TXT_ROW_I + 1, {1}
+            TEXT_TAIL TXT_ROW_I + 1
           ENDIF
         ENDIF
 TXT_LINE_I      SET TXT_LINE_I + 1
@@ -442,14 +473,33 @@ TXT_ROW_I       SET TXT_ROW_I + 1
 
     TIMED_AT $200
 text_kernel
-    TEXT_KERNEL TEXT
-tutor_kernel                                ; the tutorial's pages
-    TEXT_KERNEL TUTOR
+    TEXT_KERNEL
 
-; text_vblank_end's, for the tutorial's kernel: cycle 11
-text_vblank_tutor
-            SLEEP 21                        ;21 32
-            jmp tutor_kernel                ; 3 35
+; each column's table pages: TEXT's, the tutorial's (TUTOR). A line's
+; offset is its pointers' low byte: TEXT's columns start their pages, and
+; the tutorial's 0-3 and 5 share one low byte (text_tutor_page adds it)
+    MAC TEXT_LOW_CHECK
+      IF (TEXT_C0 | TEXT_C1 | TEXT_C2 | TEXT_C3 | TEXT_C4 | TEXT_C5) & $ff
+        ECHO "TEXT_C*: each must start a page (a line's offset is its pointers' low byte)"
+        ERR
+      ENDIF
+      IF ((TUTOR_C1 ^ TUTOR_C0) | (TUTOR_C2 ^ TUTOR_C0) | (TUTOR_C3 ^ TUTOR_C0) | (TUTOR_C5 ^ TUTOR_C0)) & $ff
+        ECHO "TUTOR_C*: columns 0-3 and 5 must share a low byte (text_tutor_page)"
+        ERR
+      ENDIF
+    ENDM
+TEXT_HI_0
+    byte >TEXT_C0, >TUTOR_C0
+TEXT_HI_1
+    byte >TEXT_C1, >TUTOR_C1
+TEXT_HI_2
+    byte >TEXT_C2, >TUTOR_C2
+TEXT_HI_3
+    byte >TEXT_C3, >TUTOR_C3
+TEXT_HI_4
+    byte >TEXT_C4, >TUTOR_C4
+TEXT_HI_5
+    byte >TEXT_C5, >TUTOR_C5
 
 ;; GM_SHIFT_OVER: SHIFT n / OVER, n the shift done (level_counter has
 ;; the next: X - 5; the tutorial's, 0); the third line drawn black
@@ -496,16 +546,28 @@ text_tutor_page
             lda #0                          ; own: the first, drawn black
             sta txt_line_col,x
 .text_tutor_shown
-            sta txt_line_ofs,x
-            lda TUTOR_PAGE_C4,y
+            clc                             ; (A < $80: carry clear after)
+            adc #<TUTOR_C0                  ; the pointers' low bytes: the
+            sta txt_line_ofs,x              ; tables start partway into
+            lda TUTOR_PAGE_C4,y             ; their pages (TEXT_* at the
+            adc #<TUTOR_C4                  ; start: TEXT_LOW_CHECK)
             sta txt_line_dig,x
             iny
             inx
             cpx #3
             bne .text_tutor_line
-            lda #$80                        ; the tutorial's kernel
-            sta txt_k
-            jmp text_vblank_end
+            jmp text_vblank_tutor
+
+; text_vblank_end's, for the tutorial's pages: their tables
+text_vblank_tutor
+            ldx #2
+._text_vblank_odd
+            lda txt_line_col,x
+            ora #1
+            sta txt_line_col,x
+            dex
+            bpl ._text_vblank_odd
+            jmp ._text_vblank_go
 
 TEXT_GAP
     byte TEXT_GAP_1, TEXT_GAP_2, TEXT_GAP_3
@@ -517,3 +579,4 @@ TEXT_GAP
     SHIP_TABLES TEXT_SHIP_GFX, TEXT_SHIP_COLOR, TEXT_RAIL_COLOR
 
     include "_text_data.asm"
+    TEXT_LOW_CHECK
