@@ -1,6 +1,9 @@
 """Win every board in turn from a level, checking each shift's flow.
 
-    python3 shift_walk.py ROM SYM START END     (levels: 0x00, 0x11 ...)
+    python3 shift_walk.py ROM SYM START END     (levels: 0x00, 0x09 ...)
+
+Levels are shift * LEVEL_STEP + position (the ROM's symbols; 16 and a
+boss at 8 for a ROM from before the layout change).
 
 Starts play, sets level_counter to START, then wins each board (grid =
 target) after 120 frames of play, with the tank set to 30 lines dry (120
@@ -20,6 +23,7 @@ for l in open(symf):
     try: sym[p[0]] = int(p[1], 16)
     except (IndexError, ValueError): pass
 data = open(rom, 'rb').read()
+LS = sym.get('LEVEL_STEP', 16); SS = sym.get('SHIFT_SHAPES', 8)
 def romb(label, i): a = sym[label]; return data[2 * 4096 + (a & 0xfff) + i]
 m = Machine(data); m.cpu.pc = m.read(0xFFFC) | (m.read(0xFFFD) << 8)
 R = lambda n, k=0: m.ram[sym[n] - 0x80 + k]
@@ -58,8 +62,8 @@ for i in range(60000):
             m.ram[sym['tank_dry'] - 0x80] = 120
         if play_t == 1:
             tank0 = R('tank_dry')
-            s, p = lv >> 4, lv & 15
-            idx = romb('SHIFT_BOSS', s) if p == 8 else romb('SHIFT_FIRST', s) + p
+            s, p = lv // LS, lv % LS
+            idx = romb('SHIFT_BOSS', s) if p == SS else romb('SHIFT_FIRST', s) + p
             if idx >= sym['NUM_SHAPES']:
                 want = [romb('FINAL_%d' % k, idx - sym['NUM_SHAPES']) for k in range(5)]
             else:
@@ -67,8 +71,8 @@ for i in range(60000):
             got = [R('target_shape', k) for k in range(5)]
             (shapes_ok := shapes_ok + 1) if want == got else shapes_bad.append((hex(lv), idx))
         if play_t == 120:
-            s_, p_ = lv >> 4, lv & 15
-            idx_ = romb('SHIFT_BOSS', s_) if p_ == 8 else romb('SHIFT_FIRST', s_) + p_
+            s_, p_ = lv // LS, lv % LS
+            idx_ = romb('SHIFT_BOSS', s_) if p_ == SS else romb('SHIFT_FIRST', s_) + p_
             fin_ = idx_ >= sym['NUM_SHAPES']
             shots_ = 25 - sum(bin((romb('FINAL_%d' % k, idx_ - sym['NUM_SHAPES']) if fin_ else romb('SHAPES_%d' % k, idx_)) >> 3).count('1') for k in range(5))
             seq.append((hex(lv), 'shape', idx_, 'shots', shots_, 'need', shots_ + 4, 'tank dry at start', tank0, 'poured lines', (120 - tank0) / 4 if p_ else ('full' if tank0 == 0 else tank0)))
@@ -76,7 +80,7 @@ for i in range(60000):
             for k in range(5): m.ram[sym['grid'] - 0x80 + k] = R('target_shape', k)
     else:
         if play_t: play_t = 0; xs = set(); ys = set()
-    if g == 18 and modes[-2:] == [17, 18] and (lv & 15) == 0 and not boss_pour or (g == 18 and (lv & 15) == 0 and (not boss_pour or boss_pour[-1][0] != lv)):
+    if g == 18 and modes[-2:] == [17, 18] and lv % LS == 0 and not boss_pour or (g == 18 and lv % LS == 0 and (not boss_pour or boss_pour[-1][0] != lv)):
         boss_pour.append((lv, R('tank_dry')))
     if len(seq) > 1 and seq[-1][0] == START_END: break
     if g == 20 and not seq_won: seq_won = True; print('won: GM_VICTORY at frame', i, 'after', seq[-1][0])

@@ -36,13 +36,10 @@
             cmp #TANK_EMPTY                 ; a fail: nothing left to shoot)
             bcs ._next_board_start
             lda level_counter               ; the entrance: by position plus
-            lsr                             ; shift, mod 3
-            lsr
-            lsr
-            lsr
+            LEVEL_SHIFT                     ; shift, mod 3
             sta hm_vars
             lda level_counter
-            and #$0f
+            and #LEVEL_POS
             clc
             adc hm_vars
             tay
@@ -53,7 +50,7 @@
 ; (by position + shift - 1: the game's shifts start at 1)
 ENTER_BY_LEVEL
 .level SET 0
-    REPEAT 16 + NUM_SHIFTS
+    REPEAT LEVEL_STEP + NUM_SHIFTS
       IF (.level + 2) % 3 == 0
     byte GM_ENTER
       ENDIF

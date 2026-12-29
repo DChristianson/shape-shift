@@ -6,7 +6,7 @@ The playtest page (site/playtest/) picks each board's shape and shift
 without a ROM change: whenever it sees a target forming or a board
 entering (GM_FORM, GM_ENTER, GM_ENTER_COLS, GM_ENTER_ROWS) it writes
 the shape into target_shape and grid_test, clears test_rot, sets
-level_counter to (shift << 4) | 1 (never a shift's first board or its
+level_counter to shift * LEVEL_STEP + 1 (never a shift's first board or its
 boss, so no instructions or boss screens) and fills the tank. The writes
 are idempotent, so it doesn't matter when in the frame they land.
 
@@ -61,6 +61,7 @@ def main():
             sym[p[0]] = int(p[1], 16)
         except (IndexError, ValueError):
             pass
+    LS = sym.get('LEVEL_STEP', 16)  # level_counter: shift * LS + position
     m = Machine(open(rom, 'rb').read())
     m.cpu.pc = m.read(0xFFFC) | (m.read(0xFFFD) << 8)
 
@@ -84,7 +85,7 @@ def main():
             W('target_shape', cols[k], k)
             W('grid_test', cols[k], k)
         W('test_rot', 0)
-        W('level_counter', (shift << 4) | 1)
+        W('level_counter', shift * LS + 1)
         W('tank_dry', 0)
 
     failures = []
@@ -104,7 +105,7 @@ def main():
     # the first board was the ROM's own (the tutorial's first, the title's
     # default): win it, and as the page does after the tutorial, move the
     # level to the first case's shift in its exit, to reach the first override
-    handoff = [CASES[0][1] << 4]
+    handoff = [CASES[0][1] * LS]
     cols0 = [R('target_shape', k) for k in range(5)]
     for k in range(5):
         W('grid', cols0[k], k)
@@ -138,7 +139,7 @@ def main():
                 frame()
             got = [R('target_shape', k) for k in range(5)]
             check(got == want, 'target_shape is the chosen shape (%s)' % ' '.join('%02x' % b for b in got))
-            check(R('level_counter') >> 4 == shift, 'level_counter is shift %d ($%02x)' % (shift, R('level_counter')))
+            check(R('level_counter') // LS == shift, 'level_counter is shift %d ($%02x)' % (shift, R('level_counter')))
             check(R('tank_dry') < 8, 'the tank is full (tank_dry %d)' % R('tank_dry'))
 
             if outcome == 'fail' and attempt == 0:

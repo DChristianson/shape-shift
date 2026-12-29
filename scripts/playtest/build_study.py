@@ -115,6 +115,7 @@ def main():
         'modes': {'shape': 0, 'win': 1, 'fail': 2, 'title': 4, 'gameover': 9,
                   'override': [6, 10, 11, 18], 'win_exit': [1, 12, 13, 19]},
         'opt_shift1': 1,
+        'level_step': sym.get('LEVEL_STEP', 16),  # level_counter: shift * level_step + position
         'tutorial': a.tutorial,
         'warmups': warmups,
         'study': study,

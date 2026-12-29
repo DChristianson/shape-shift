@@ -424,7 +424,7 @@ src_intro
 ;; clock)
 src_instruct
             lda level_counter
-            cmp #$10
+            cmp #LEVEL_STEP
             bcs src_timed
             lda #INSTRUCT_FRAMES
             sec
