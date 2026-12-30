@@ -94,9 +94,13 @@ POUR_DROP_COLOR = ENERGY_HUE | $0e ; fresh pixels: lighter than the tank's
     CHROME_TREAD pour_tread
             lda game_mode
             cmp #GM_FORM
-            beq ._pour_form
+            bne ._pour_not_form
+            jmp ._pour_form
+._pour_not_form
             cmp #GM_SINK
-            beq ._pour_sink
+            bne ._pour_not_sink
+            jmp ._pour_sink
+._pour_not_sink
             lda #POUR_FRAMES                ; GM_POUR: the frames in, from its
             sec                             ; stream's start (POUR_B_AT: its
             sbc mode_timer                  ; timer leaves out GM_SINK's)
@@ -117,22 +121,15 @@ POUR_DROP_COLOR = ENERGY_HUE | $0e ; fresh pixels: lighter than the tank's
 ._pour_start_dry
 ;; the gain: the board's blocks to shoot (SHAPE_SHOTS) at the shift's
 ;; shot cost, and POUR_TURNS turns at its turn cost. The board: the
-;; level's (GM_SINK's end moved it on), its position's shape
-;; (SHIFT_FIRST_4), or at SHIFT_SHAPES the boss's (a shift's first, at 0,
-;; fills the tank instead)
+;; level's (GM_SINK's end moved it on): its position's shape, or at
+;; SHIFT_SHAPES the boss's, picked as load_shape does (SHAPE_PICK). A
+;; shift's first, at 0, fills the tank instead
             lda level_counter
             LEVEL_SHIFT
             tax                             ; the shift
             lda level_counter
             and #LEVEL_POS                  ; the position
-            cmp #SHIFT_SHAPES
-            bcs ._pour_gain_boss
-            adc SHIFT_FIRST_4,x             ; carry clear
-            tay
-            bcc ._pour_gain_shape           ; always
-._pour_gain_boss
-            ldy SHIFT_BOSS_4,x
-._pour_gain_shape
+            SHAPE_PICK SHIFT_POOL_4, SHIFT_BOSS_4, SHIFT_SALT_4, PICK_STEPS_4, pour_gain
             lda SHAPE_SHOTS,y
             sta pour_gain                   ; the blocks
             lda #0
@@ -517,10 +514,14 @@ SHIFT_SHOT_LINES_4
     SHIFT_COLUMN SHIFT_COL_SHOT
 SHIFT_TURN_LINES_4
     SHIFT_COLUMN SHIFT_COL_TURN
-SHIFT_FIRST_4
-    SHIFT_FIRST_TABLE
+SHIFT_POOL_4
+    SHIFT_POOL_TABLE
 SHIFT_BOSS_4
     SHIFT_BOSS_TABLE
+SHIFT_SALT_4
+    SHIFT_SALT_TABLE
+PICK_STEPS_4
+    PICK_STEPS_TABLE
     include "_shape_shots.asm"
     IF SHAPE_SHOTS_MAX + POUR_TURNS > POUR_GAIN_MAX
         ECHO "POUR_GAIN_MAX: less than the hardest board's need at a line a shot and turn"

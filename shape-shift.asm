@@ -198,56 +198,91 @@ TANK_EMPTY = (IMAGE_LINES - 1) * TANK_UNITS ; all dry but the image's lowest lin
 TANK_DRY = TANK_EMPTY + 1
 TURN_REFUSED_UNITS = 1
 
-; the shapes of game shift X (from 1; .g below is X - 1): SHIFT_SHAPES in a
-; row from SHIFT_FIRST, two shifts a tier (the odd shift the easier half,
-; from the tier's start; the even from TIER_HALF),
-; then SHIFT_BOSS: one of the next tier's other 4, a step harder; the last
-; tier's two shifts have no next tier: theirs are the final bosses
-; (scripts/final_bosses.py: shape NUM_SHAPES and up, harder than the
-; library). load_shape (bank 2) and the pour (bank 4, for the next board's
-; need) each build them. The tutorial's row (shift 0) is shift 1's: a
-; placeholder (the tutorial's boards are its own). Shifts from
-; STANDIN_FROM are stand-ins until the library grows: shifts STANDIN_BASE
-; to 10's shapes and bosses again, in turn (SHIFT_G)
-TIER_HALF = 8
-STANDIN_FROM = 11
-STANDIN_BASE = 5
-  MAC SHIFT_G ; SHIFT_I -> SHIFT_GI (globals: a macro's .labels are its own)
-SHIFT_GI SET SHIFT_I - 1
-      IF SHIFT_I == 0
-SHIFT_GI SET 0
-      ENDIF
-      IF SHIFT_I >= STANDIN_FROM
-SHIFT_GI SET STANDIN_BASE - 1 + (SHIFT_I - STANDIN_FROM) % (STANDIN_FROM - STANDIN_BASE)
-      ENDIF
-  ENDM
-  MAC SHIFT_FIRST_TABLE
-SHIFT_I SET 0
-    REPEAT NUM_SHIFTS
-    SHIFT_G
-    byte TIER_0_START + (SHIFT_GI / 2) * (TIER_1_START - TIER_0_START) + (SHIFT_GI & 1) * TIER_HALF
-SHIFT_I SET SHIFT_I + 1
-    REPEND
+; the shapes of game shift s (1 to NUM_SHIFTS - 1), picked at random for
+; each game: its SHIFT_SHAPES from its pool, the POOL_SIZE library shapes
+; from SHIFT_POOL (easiest first; a pool overlaps its neighbours'), and its
+; boss from the BOSS_CHOICES from SHIFT_BOSS, a step harder. The last
+; POOL_FINALS shifts' bosses are the final bosses (scripts/final_bosses.py:
+; shape NUM_SHAPES and up, harder than the library), always. The library
+; and the pools are scripts/shapes.py --pools's (_shapes.asm).
+;
+; The pick: h = game_seed eor SHIFT_SALT[s] (a byte a shift); position p's
+; shape is SHIFT_POOL[s] + (h + PICK_STEPS[(h >> 4 & 7) * 8 + p]) mod
+; POOL_SIZE: the steps are p * an odd stride, so a shift's shapes are
+; distinct. The boss: SHIFT_BOSS[s] + h >> 6. load_shape (bank 2) and the
+; pour (bank 4, for the next board's need) each pick (SHAPE_PICK), so
+; they agree. The tutorial's row (shift 0) is a placeholder (its boards are
+; its own).
+  MAC SHIFT_POOL_TABLE
+    byte 0
+    POOL_STARTS
   ENDM
   MAC SHIFT_BOSS_TABLE
+    byte 0
+    POOL_BOSSES
 SHIFT_I SET 0
-    REPEAT NUM_SHIFTS
-    SHIFT_G
-      IF SHIFT_GI / 2 + 1 < NUM_TIERS
-    byte TIER_0_START + (SHIFT_GI / 2 + 1) * (TIER_1_START - TIER_0_START) + 2 * TIER_HALF + (SHIFT_GI & 1)
-      ELSE
-    byte NUM_SHAPES + SHIFT_GI - 2 * (NUM_TIERS - 1) ; a final boss
-      ENDIF
+    REPEAT POOL_FINALS
+    byte NUM_SHAPES + SHIFT_I
 SHIFT_I SET SHIFT_I + 1
     REPEND
-    IF TIER_1_START - TIER_0_START < 2 * TIER_HALF + 4 || TIER_HALF < SHIFT_SHAPES || (STANDIN_FROM - 1) / 2 > NUM_TIERS
-        ECHO "SHIFT_FIRST, SHIFT_BOSS: a tier is two shifts' shapes and 4 bosses"
+    IF NUM_POOLS != NUM_SHIFTS - 1 || POOL_SIZE != 16 || BOSS_CHOICES != 4 || SHIFT_SHAPES > 8 || POOL_FINALS != FINAL_BOSSES
+        ECHO "the pools: a game shift each, POOL_SIZE 16, BOSS_CHOICES 4 (SHAPE_PICK), a final boss a final shift"
         ERR
     ENDIF
   ENDM
+  MAC SHIFT_SALT_TABLE
+    byte 0
+    POOL_SALTS
+  ENDM
+; (stride * 2 + 1) * position mod POOL_SIZE, 8 a stride
+  MAC PICK_STEPS_TABLE
+SHIFT_I SET 0
+    REPEAT 64
+    byte ((SHIFT_I / 8) * 2 + 1) * (SHIFT_I & 7) & (POOL_SIZE - 1)
+SHIFT_I SET SHIFT_I + 1
+    REPEND
+  ENDM
+; X = the shift, A = the position (the boss at SHIFT_SHAPES): Y = its
+; shape (NUM_SHAPES and up: a final boss). {1}-{4}: this bank's
+; SHIFT_POOL, SHIFT_BOSS, SHIFT_SALT and PICK_STEPS; {5} a scratch byte.
+; Keeps X; carry clear after (but a final boss: set)
+  MAC SHAPE_PICK
+            cmp #SHIFT_SHAPES
+            bcs .pick_boss
+            sta {5}                         ; the position
+            lda game_seed
+            eor {3},x                       ; h
+            lsr                             ; (its bits 4-6, the stride, to 3-5)
+            and #$38
+            ora {5}
+            tay
+            lda game_seed
+            eor {3},x
+            clc
+            adc {4},y                       ; + the step
+            and #POOL_SIZE - 1
+            clc                             ; (h + the step can carry)
+            adc {1},x                       ; (carry clear after: < 256)
+            tay
+            bcc .pick_done                  ; always
+.pick_boss
+            ldy {2},x
+            cpy #NUM_SHAPES
+            bcs .pick_done                  ; a final boss, as it is
+            lda game_seed
+            eor {3},x
+            asl                             ; h >> 6
+            rol
+            rol
+            and #BOSS_CHOICES - 1
+            clc
+            adc {2},x
+            tay
+.pick_done
+  ENDM
 
 ; the shift table: a row a shift, everything that sets a shift apart but
-; its shapes (load_shape takes those from its tier). Each bank builds the
+; its shapes (load_shape picks those from its pools). Each bank builds the
 ; columns it reads (SHIFT_COLUMN SHIFT_COL_*, a byte a shift), so a shift
 ; is tuned here alone.
 ;   {1} its shapes' movement, {2} its boss's (MOVE_*)
@@ -563,7 +598,10 @@ grid_copy_2 ds 1
 grid_copy_3 ds 1
 grid_copy_4 ds 1
 
+; an exit (bank 6) keeps its state on grid_test (exit_state, 3 bytes): no
+; grid test runs then, and timeout_load starts a fresh one (test_grid_copy)
 grid_test
+exit_state
 grid_test_0 ds 1
 grid_test_1 ds 1
 grid_test_2 ds 1
@@ -634,7 +672,7 @@ CODE_RAM = .
     ORG CODE_RAM
 
 grid_draw_line ds __grid_draw_line_code_size
-anim_state    ds 3 ; a board transition's own (the one running); in play,
+anim_state    ds 2 ; in play, move_cycle and tutor_flags; the screens bank's
 move_cycle    = anim_state ; the final bosses' pattern count (move_tick); the screens bank's
                    ; and text screens' borrowed RAM never includes these
 how_page      = anim_state ; the how-to page showing (GM_HOWTO)
@@ -642,6 +680,9 @@ tutor_flags   = anim_state + 1 ; in play and the entrances before it: the
                    ; board's flags (TUTOR_FLAGS: the tutorial's, else 0), set
                    ; in overscan (tutor_flags_tick, bank 7) for the next frame
 press_msg     = anim_state ; the title's strip: its message's first line (PRESS_MSG_*)
+game_seed     ds 1 ; the game's seed (never 0): picks each shift's shapes
+                   ; from its pools (load_shape, the pour). Set as a game
+                   ; starts; no screen borrows it
 game_opts     ds 1 ; the player's options (OPT_*, low nibble), kept from game
                    ; to game (CleanStart clears them). Its high nibble is the
                    ; easy mode's tint for the block above the pod: the play

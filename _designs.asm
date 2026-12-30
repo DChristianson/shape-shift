@@ -4,8 +4,8 @@
 ; board it starts from (full, but for the tutorial's), and jumps back to
 ; load_shape_return.
 ;
-; A shift's shapes and its boss: SHIFT_FIRST_TABLE and SHIFT_BOSS_TABLE
-; (shape-shift.asm).
+; A shift's shapes and its boss: picked from its pools for the game
+; (SHAPE_PICK, shape-shift.asm).
 
     DEF_LBL load_shape
             lda level_counter
@@ -34,24 +34,18 @@
             sta grid+4
             JMP_LBL load_shape_return
 ._load_full
-            ldx #NUM_COLUMNS-1              ; the rest start from a full grid
-            lda #$f8
-._load_full_loop
-            sta grid,x
-            dex
-            bpl ._load_full_loop
+            lda #$f8                        ; the rest start from a full grid
+            sta grid+0                      ; (unrolled: this is the entrance's
+            sta grid+1                      ; overscan, and it has the pick)
+            sta grid+2
+            sta grid+3
+            sta grid+4
             lda level_counter
             LEVEL_SHIFT
             tax                             ; the shift
             lda level_counter
             and #LEVEL_POS                  ; the position
-            cmp #SHIFT_SHAPES
-            bcs ._load_boss
-            adc SHIFT_FIRST,x               ; carry clear
-            tay
-            bcc ._load_shape                ; always
-._load_boss
-            ldy SHIFT_BOSS,x
+            SHAPE_PICK SHIFT_POOL, SHIFT_BOSS, SHIFT_SALT, PICK_STEPS, grid_copy
             cpy #NUM_SHAPES
             bcs ._load_final                ; a final boss (_final_bosses.asm)
 ._load_shape
@@ -118,10 +112,14 @@
 
     TUTOR_DESIGN_TABLES
 
-; by shift: its first shape, and its boss
-SHIFT_FIRST
-    SHIFT_FIRST_TABLE
+    include "_shapes.asm"
+
+; by shift: its pool's first shape, its first boss, its salt (SHAPE_PICK)
+SHIFT_POOL
+    SHIFT_POOL_TABLE
 SHIFT_BOSS
     SHIFT_BOSS_TABLE
-
-    include "_shapes.asm"
+SHIFT_SALT
+    SHIFT_SALT_TABLE
+PICK_STEPS
+    PICK_STEPS_TABLE

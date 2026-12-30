@@ -54,8 +54,8 @@ move_tick
             sty rail_hue
             cmp #GM_ENTER                   ; a board entering: the final bosses'
             beq ._move_cycle_reset          ; patterns start from their first
-            cmp #GM_ENTER_COLS              ; (anim_state is the exits' own:
-            beq ._move_cycle_reset          ; the entrances leave it alone)
+            cmp #GM_ENTER_COLS              ; (the entrances leave anim_state
+            beq ._move_cycle_reset          ; alone: the reset is theirs)
             cmp #GM_ENTER_ROWS
             bne ._move_cycle_kept
 ._move_cycle_reset

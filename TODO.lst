@@ -20,7 +20,8 @@ DONE
   - does fail color glitch
   - is xpos of fail less somehow or is that an artifact
  - shapes
-  - shape library, ten shifts of eight plus bosses
+  - shape library: 254 shapes and 2 final bosses, 24 shifts of seven
+    plus a boss, picked at random each game from overlapping pools
   - categorize shape difficulty (shape features)
  - transitions
   - play
@@ -50,8 +51,6 @@ DONE
   - play online (Stellerator), playtest page
 
 TODO
- - gameplay
-  - target completed counter or score
  - complications
   - grids can regrow parts
 

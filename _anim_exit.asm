@@ -10,7 +10,7 @@
 ; An exit ends with board_x and board_y 0 (the next board draws with them)
 ; and needn't clear the board: its end loads the next.
 ;
-; anim_state (3 bytes) is an exit's own while it runs; hm_vars is scratch
+; exit_state (3 bytes, on grid_test) is an exit's own while it runs; hm_vars is scratch
 ; within the step (the kernels set it later in vblank).
 
 EXIT_ERASE_FRAMES = 96  ; GM_WIN_ERASE
@@ -61,9 +61,9 @@ DROP_STEP_MASK = 1      ; a falling cell moves a row every 2 frames
 ;-----------------------------------------------------------------------
 ; GM_WIN_ERASE, "random erase": the blocks flash and go one at a time, in
 ; random order, EXIT_ERASE_SPAN frames shared among them (ERASE_PERIOD).
-;   anim_state    the random byte
-;   anim_state+1  the flashing cell; $ff: pick one, $fe: none left
-;   anim_state+2  the cell's period << 4 | its frames left
+;   exit_state    the random byte
+;   exit_state+1  the flashing cell; $ff: pick one, $fe: none left
+;   exit_state+2  the cell's period << 4 | its frames left
 anim_win_erase
             lda #EXIT_ERASE_FRAMES
             sec
@@ -79,20 +79,20 @@ anim_win_erase
             dex
             bpl ._erase_count
             lda ERASE_PERIOD,y
-            sta anim_state+2                ; (no frames left)
-            stx anim_state+1                ; X = $ff: pick one
+            sta exit_state+2                ; (no frames left)
+            stx exit_state+1                ; X = $ff: pick one
             lda frame
             ora #1                          ; (never 0)
-            sta anim_state
+            sta exit_state
 ._erase_run
             jsr exit_rand
-            ldx anim_state+1
+            ldx exit_state+1
             inx
             beq ._erase_pick                ; $ff
             bmi ._erase_done                ; $fe: none left
             dex
-            dec anim_state+2
-            lda anim_state+2
+            dec exit_state+2
+            lda exit_state+2
             and #$0f
             beq ._erase_clear
             and #2                          ; flash: 2 frames on, 2 off
@@ -105,7 +105,7 @@ anim_win_erase
 ._erase_clear
             sta grid_gfx,x                  ; A = 0: gone
 ._erase_pick
-            lda anim_state                  ; a random cell to start from
+            lda exit_state                  ; a random cell to start from
             and #31
             cmp #NUM_COLUMNS * NUM_COLUMNS
             bcc ._erase_from
@@ -116,8 +116,8 @@ anim_win_erase
             bcc ._erase_found
             ldx #$fe                        ; none left
 ._erase_found
-            stx anim_state+1
-            lda anim_state+2                ; its frames: the period
+            stx exit_state+1
+            lda exit_state+2                ; its frames: the period
             and #$f0
             sta hm_vars
             lsr
@@ -125,7 +125,7 @@ anim_win_erase
             lsr
             lsr
             ora hm_vars
-            sta anim_state+2
+            sta exit_state+2
             rts
 
 ;-----------------------------------------------------------------------
@@ -135,9 +135,9 @@ anim_win_erase
 ; it falls, and goes below the board. Two fall at once; the next starts
 ; as one goes. A column's falling blocks are always below its others, so
 ; a block only ever falls into empty cells.
-;   anim_state    the random byte
-;   anim_state+1  the falling blocks, one a byte: rows fallen (0-3: it
-;   anim_state+2  fades no more after 3) << 5 | its cell; $ff: none
+;   exit_state    the random byte
+;   exit_state+1  the falling blocks, one a byte: rows fallen (0-3: it
+;   exit_state+2  fades no more after 3) << 5 | its cell; $ff: none
 anim_fail_shake
             lda #EXIT_DROP_FRAMES
             sec
@@ -145,11 +145,11 @@ anim_fail_shake
             tay                             ; t
             bne ._drop_run
             lda #$ff                        ; the first frame
-            sta anim_state+1
-            sta anim_state+2
+            sta exit_state+1
+            sta exit_state+2
             lda frame
             ora #1                          ; (never 0)
-            sta anim_state
+            sta exit_state
 ._drop_run
             jsr exit_shake
             bcs ._drop_fall
@@ -161,7 +161,7 @@ anim_fail_shake
             ; a step: take the falling blocks out, then put them a row down
             ldx #2
 ._drop_clear
-            lda anim_state,x
+            lda exit_state,x
             bmi ._drop_clear_next
             and #$1f
             tay
@@ -172,25 +172,25 @@ anim_fail_shake
             bne ._drop_clear
             ldx #2
 ._drop_move
-            lda anim_state,x
+            lda exit_state,x
             bmi ._drop_move_next
             and #$1f
             tay
             lda EXIT_ROW,y
             cmp #NUM_COLUMNS - 1
             beq ._drop_out                  ; off the bottom
-            lda anim_state,x
+            lda exit_state,x
             cmp #$60                        ; carry set: faded as far as it goes,
             bcc ._drop_fade
             sbc #$20                        ;   so the row only
 ._drop_fade
             clc
             adc #$21                        ; a row down, a row fallen
-            sta anim_state,x
+            sta exit_state,x
             bpl ._drop_move_next            ; always
 ._drop_out
             lda #$ff
-            sta anim_state,x
+            sta exit_state,x
 ._drop_move_next
             dex
             bne ._drop_move
@@ -198,7 +198,7 @@ anim_fail_shake
             ; (none there: the next column's to the left)
             ldx #2
 ._drop_free
-            lda anim_state,x
+            lda exit_state,x
             bmi ._drop_pick
             dex
             bne ._drop_free
@@ -217,12 +217,12 @@ anim_fail_shake
             bcs ._drop_draw                 ; none left
             txa
             ldx hm_vars
-            sta anim_state,x
+            sta exit_state,x
 ._drop_draw
             ; every frame: a falling block shows on the frames its fade allows
             ldx #2
 ._drop_draw_loop
-            lda anim_state,x
+            lda exit_state,x
             bmi ._drop_draw_next
             lsr
             lsr
@@ -235,7 +235,7 @@ anim_fail_shake
             tay
             lda DROP_FADE,y
             sta hm_vars
-            lda anim_state,x
+            lda exit_state,x
             and #$1f
             tay
             lda hm_vars
@@ -249,7 +249,7 @@ anim_fail_shake
 ; GM_FAIL_ROWS, "row, then line": the shake, then the blocks close on the
 ; centre row a row at a time; the row becomes a solid line, which shrinks
 ; to its centre cell from the ends, and that blinks out.
-;   anim_state    the line: $ff, or 0 if there were no blocks
+;   exit_state    the line: $ff, or 0 if there were no blocks
 anim_fail_rows
             lda #EXIT_ROWS_FRAMES
             sec
@@ -283,7 +283,7 @@ anim_fail_rows
             ora grid_gfx + 2 * NUM_COLUMNS + 2
             ora grid_gfx + 3 * NUM_COLUMNS + 2
             ora grid_gfx + 4 * NUM_COLUMNS + 2
-            sta anim_state
+            sta exit_state
             sta grid_gfx + 0 * NUM_COLUMNS + 2
             sta grid_gfx + 1 * NUM_COLUMNS + 2
             sta grid_gfx + 2 * NUM_COLUMNS + 2
@@ -305,7 +305,7 @@ anim_fail_rows
 ; GM_FAIL_COLS, "column, then collapse": the shake, then the blocks close
 ; on the centre column a column at a time, then the column closes on its
 ; centre cell, and that blinks out.
-;   anim_state    the centre cell: $ff, or 0 if there were no blocks
+;   exit_state    the centre cell: $ff, or 0 if there were no blocks
 anim_fail_cols
             lda #EXIT_COLS_FRAMES
             sec
@@ -325,7 +325,7 @@ anim_fail_cols
             bne ._cols_rts
             jsr exit_close_rows
             lda grid_gfx + 2 * NUM_COLUMNS + 2
-            sta anim_state
+            sta exit_state
 ._cols_rts
             rts
 ._cols_close_cols
@@ -340,7 +340,7 @@ anim_fail_cols
 ;-----------------------------------------------------------------------
 ; the exit_ helpers: no jsr in them
 
-; A = frames into the blink: the centre cell (if anim_state) on and off,
+; A = frames into the blink: the centre cell (if exit_state) on and off,
 ; then gone
 exit_blink
             ldx #0
@@ -348,7 +348,7 @@ exit_blink
             bcs ._blink_save
             and #4
             beq ._blink_save
-            ldx anim_state
+            ldx exit_state
 ._blink_save
             stx grid_gfx + 2 * NUM_COLUMNS + 2
             rts
@@ -403,14 +403,14 @@ exit_shake
             clc
             rts
 
-; the next random byte, in A and anim_state (an 8 bit LFSR: never 0)
+; the next random byte, in A and exit_state (an 8 bit LFSR: never 0)
 exit_rand
-            lda anim_state
+            lda exit_state
             lsr
             bcc ._rand_save
             eor #$b4
 ._rand_save
-            sta anim_state
+            sta exit_state
             rts
 
 ; X = a cell: the first block from it, down (col * 5 + row: up the column,

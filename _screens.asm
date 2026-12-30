@@ -931,7 +931,11 @@ screen_timeout
             jmp ._screen_overscan_wait
 ._timeout_new_game
             ; a new game: a full tank, the board in
-            ; its place, the picked shift's (0, the tutorial, or 1) first shape
+            ; its place, the picked shift's (0, the tutorial, or 1) first shape,
+            ; and its seed: the frame (when fire was pressed, the intro
+            ; after it the same length), for its shifts' picks
+            lda frame
+            sta game_seed
             lda game_opts
             and #OPT_SHIFT1                 ; (1: LEVEL_STEP, shift 1)
             asl
