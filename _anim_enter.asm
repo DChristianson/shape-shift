@@ -36,31 +36,39 @@
             cmp #TANK_EMPTY                 ; a fail: nothing left to shoot)
             bcs ._next_board_start
             lda level_counter               ; the entrance: by position plus
-            LEVEL_SHIFT                     ; shift, mod 3
-            sta hm_vars
-            lda level_counter
-            and #LEVEL_POS
+            LEVEL_SHIFT                     ; shift, mod 3 (the shift's mod 3
+            tay                             ; first: two lookups, no loop, as
+            lda level_counter               ; this overscan has little to
+            and #LEVEL_POS                  ; spare)
             clc
-            adc hm_vars
+            adc SHIFT_MOD3,y
             tay
-            ldx ENTER_BY_LEVEL,y
+            ldx ENTER_BY_MOD3,y
 ._next_board_start
             JMP_LBL start_mode
 
-; (by position + shift - 1: the game's shifts start at 1)
-ENTER_BY_LEVEL
-.level SET 0
-    REPEAT LEVEL_STEP + NUM_SHIFTS
-      IF (.level + 2) % 3 == 0
-    byte GM_ENTER
-      ENDIF
-      IF (.level + 2) % 3 == 1
-    byte GM_ENTER_COLS
-      ENDIF
-      IF (.level + 2) % 3 == 2
+; each shift's number mod 3
+SHIFT_MOD3
+SHIFT_I SET 0
+    REPEAT NUM_SHIFTS
+    byte SHIFT_I % 3
+SHIFT_I SET SHIFT_I + 1
+    REPEND
+; by (position + shift) mod 3, position + the shift's mod 3 (0 to
+; LEVEL_POS + 2) (the game's shifts start at 1)
+ENTER_BY_MOD3
+SHIFT_I SET 0
+    REPEAT LEVEL_POS + 3
+      IF SHIFT_I % 3 == 0
     byte GM_ENTER_ROWS
       ENDIF
-.level SET .level + 1
+      IF SHIFT_I % 3 == 1
+    byte GM_ENTER
+      ENDIF
+      IF SHIFT_I % 3 == 2
+    byte GM_ENTER_COLS
+      ENDIF
+SHIFT_I SET SHIFT_I + 1
     REPEND
 
 ;-----------------------------------------------------------------------

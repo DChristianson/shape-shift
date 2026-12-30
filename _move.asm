@@ -112,7 +112,8 @@ move_tick
             lda level_counter               ; the shift's turn cost
             LEVEL_SHIFT
             tay
-            lda SHIFT_TURN_LINES,y
+            lda SHIFT_COSTS,y
+            and #$0f                        ; the turn's
             asl                             ; in units (TANK_UNITS 4)
             asl
             ldy #TURN_OK_HUE
@@ -349,10 +350,8 @@ SHIFT_MOVE
     SHIFT_COLUMN SHIFT_COL_MOVE
 SHIFT_BOSS_MOVE
     SHIFT_COLUMN SHIFT_COL_BOSS_MOVE
-SHIFT_SHOT_LINES
-    SHIFT_COLUMN SHIFT_COL_SHOT
-SHIFT_TURN_LINES
-    SHIFT_COLUMN SHIFT_COL_TURN
+SHIFT_COSTS                                 ; shot << 4 | turn (the lines)
+    SHIFT_COLUMN SHIFT_COL_COSTS
 SHIFT_HUE
     SHIFT_COLUMN SHIFT_COL_HUE
 BOARD_HUES
