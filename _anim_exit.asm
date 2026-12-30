@@ -483,7 +483,7 @@ exit_close_cols
 ; BLOCK_FIRE_THRESHOLD frames (player_fire counts them, jx_game_fire), and
 ; at TANK_UNITS steps of it (TANK_DRAIN_AT: its first frame, then every
 ; quarter) the tank pays a unit per line of the shift's shot cost
-; (SHIFT_SHOT_LINES): a full charge, the cost in lines. Letting go halves
+; (SHIFT_COSTS' shot): a full charge, the cost in lines. Letting go halves
 ; the charge (jx_game_no_fire), so charging again pays again; a charge
 ; held at full, waiting for a block, pays nothing more. Not while the
 ; board turns (the charge holds).
@@ -515,7 +515,11 @@ tank_tick
             lda level_counter               ; the shift's shot cost: a unit
             LEVEL_SHIFT                     ; a line, a step
             tay
-            lda SHIFT_SHOT_LINES,y
+            lda SHIFT_COSTS,y               ; the shot's
+            lsr
+            lsr
+            lsr
+            lsr
             clc
             adc tank_dry
             cmp #TANK_DRY

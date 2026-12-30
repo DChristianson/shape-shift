@@ -147,7 +147,7 @@ PLAYER_START_X = CENTER_X - PLAYER_CENTER ; the ship under the board's middle co
 ; load_shape (bank 2) picks each one's shape, next_board_mode (bank 6)
 ; announces the shift and the boss, move_tick (bank 6) moves them.
 SHIFT_SHAPES = 7
-NUM_SHIFTS = 11 ; the tutorial and 10
+NUM_SHIFTS = 25 ; the tutorial and 24
 LEVEL_STEP = 8  ; a shift in level_counter: shift * LEVEL_STEP + position
 LEVEL_POS = LEVEL_STEP - 1
     IF SHIFT_SHAPES != LEVEL_POS || NUM_SHIFTS * LEVEL_STEP > 256
@@ -206,34 +206,41 @@ TURN_REFUSED_UNITS = 1
 ; (scripts/final_bosses.py: shape NUM_SHAPES and up, harder than the
 ; library). load_shape (bank 2) and the pour (bank 4, for the next board's
 ; need) each build them. The tutorial's row (shift 0) is shift 1's: a
-; placeholder (the tutorial's boards are its own)
+; placeholder (the tutorial's boards are its own). Shifts from
+; STANDIN_FROM are stand-ins until the library grows: shifts STANDIN_BASE
+; to 10's shapes and bosses again, in turn (SHIFT_G)
 TIER_HALF = 8
-  MAC SHIFT_FIRST_TABLE
-.shift SET 0
-    REPEAT NUM_SHIFTS
-.g SET .shift - 1
-      IF .shift == 0
-.g SET 0
+STANDIN_FROM = 11
+STANDIN_BASE = 5
+  MAC SHIFT_G ; SHIFT_I -> SHIFT_GI (globals: a macro's .labels are its own)
+SHIFT_GI SET SHIFT_I - 1
+      IF SHIFT_I == 0
+SHIFT_GI SET 0
       ENDIF
-    byte TIER_0_START + (.g / 2) * (TIER_1_START - TIER_0_START) + (.g & 1) * TIER_HALF
-.shift SET .shift + 1
+      IF SHIFT_I >= STANDIN_FROM
+SHIFT_GI SET STANDIN_BASE - 1 + (SHIFT_I - STANDIN_FROM) % (STANDIN_FROM - STANDIN_BASE)
+      ENDIF
+  ENDM
+  MAC SHIFT_FIRST_TABLE
+SHIFT_I SET 0
+    REPEAT NUM_SHIFTS
+    SHIFT_G
+    byte TIER_0_START + (SHIFT_GI / 2) * (TIER_1_START - TIER_0_START) + (SHIFT_GI & 1) * TIER_HALF
+SHIFT_I SET SHIFT_I + 1
     REPEND
   ENDM
   MAC SHIFT_BOSS_TABLE
-.shift SET 0
+SHIFT_I SET 0
     REPEAT NUM_SHIFTS
-.g SET .shift - 1
-      IF .shift == 0
-.g SET 0
-      ENDIF
-      IF .g / 2 + 1 < NUM_TIERS
-    byte TIER_0_START + (.g / 2 + 1) * (TIER_1_START - TIER_0_START) + 2 * TIER_HALF + (.g & 1)
+    SHIFT_G
+      IF SHIFT_GI / 2 + 1 < NUM_TIERS
+    byte TIER_0_START + (SHIFT_GI / 2 + 1) * (TIER_1_START - TIER_0_START) + 2 * TIER_HALF + (SHIFT_GI & 1)
       ELSE
-    byte NUM_SHAPES + .g - 2 * (NUM_TIERS - 1) ; a final boss
+    byte NUM_SHAPES + SHIFT_GI - 2 * (NUM_TIERS - 1) ; a final boss
       ENDIF
-.shift SET .shift + 1
+SHIFT_I SET SHIFT_I + 1
     REPEND
-    IF TIER_1_START - TIER_0_START < 2 * TIER_HALF + 4 || TIER_HALF < SHIFT_SHAPES || NUM_SHIFTS / 2 > NUM_TIERS
+    IF TIER_1_START - TIER_0_START < 2 * TIER_HALF + 4 || TIER_HALF < SHIFT_SHAPES || (STANDIN_FROM - 1) / 2 > NUM_TIERS
         ECHO "SHIFT_FIRST, SHIFT_BOSS: a tier is two shifts' shapes and 4 bosses"
         ERR
     ENDIF
@@ -259,6 +266,7 @@ SHIFT_COL_SHOT = 2
 SHIFT_COL_TURN = 3
 SHIFT_COL_NAME = 4
 SHIFT_COL_HUE = 5
+SHIFT_COL_COSTS = 6 ; {3} << 4 | {4}: bank 6's, both costs in a byte
   MAC SHIFT_ROW
     IF SHIFT_COL == SHIFT_COL_MOVE
     byte {1}
@@ -277,6 +285,13 @@ SHIFT_COL_HUE = 5
     ENDIF
     IF SHIFT_COL == SHIFT_COL_HUE
     byte {6}
+    ENDIF
+    IF SHIFT_COL == SHIFT_COL_COSTS
+      IF {3} > 15 || {4} > 15
+        ECHO "the shift table: a cost is a nibble (SHIFT_COL_COSTS)"
+        ERR
+      ENDIF
+    byte {3} << 4 | {4}
     ENDIF
   ENDM
 ; each board's hue: board k of a shift (level_counter's LEVEL_POS bits) takes
@@ -323,6 +338,22 @@ SHIFT_COL SET {1}
     SHIFT_ROW MOVE_PATROL, MOVE_QSPIN,  1,   1,   7,   HI_YELLOW  ; 8 FHLYWHEEL
     SHIFT_ROW MOVE_WANDER, MOVE_CYCLE_A, 1,  1,   8,   HI_PINK    ; 9 KATALYST
     SHIFT_ROW MOVE_QSPIN,  MOVE_CYCLE_B, 1,  1,   9,   HI_RED     ; 10 FHURNACE
+    ; 11-24: a first pass, stretching 1-10's curve (shapes move as the
+    ; boss two shifts before; stand-in shapes, SHIFT_G)
+    SHIFT_ROW MOVE_CYCLE_A, MOVE_PATROL, 1,  1,  10,   HI_ORANGE  ; 11 KAMSHAFT
+    SHIFT_ROW MOVE_CYCLE_B, MOVE_WANDER, 1,  1,  11,   HI_PURPLE  ; 12 FHULKRUM
+    SHIFT_ROW MOVE_PATROL, MOVE_FSPIN,  1,   1,  12,   HI_BLUE    ; 13 KOUPLING
+    SHIFT_ROW MOVE_WANDER, MOVE_EIGHT,  1,   1,  13,   HI_SKY     ; 14 FHORGE
+    SHIFT_ROW MOVE_FSPIN,  MOVE_CYCLE_A, 1,  1,  14,   HI_YELLOW  ; 15 KONDUIT
+    SHIFT_ROW MOVE_EIGHT,  MOVE_CYCLE_B, 1,  1,  15,   HI_ORANGE  ; 16 KASTING
+    SHIFT_ROW MOVE_CYCLE_A, MOVE_QSPIN, 1,   1,  16,   HI_RED     ; 17 KRANK
+    SHIFT_ROW MOVE_CYCLE_B, MOVE_WANDER, 1,  1,  17,   HI_PINK    ; 18 FHUNNEL
+    SHIFT_ROW MOVE_QSPIN,  MOVE_PATROL, 1,   1,  18,   HI_PURPLE  ; 19 KONVEYOR
+    SHIFT_ROW MOVE_WANDER, MOVE_FSPIN,  1,   1,  19,   HI_BLUE    ; 20 FHITTING
+    SHIFT_ROW MOVE_PATROL, MOVE_CYCLE_A, 1,  1,  20,   HI_SKY     ; 21 KOLLET
+    SHIFT_ROW MOVE_FSPIN,  MOVE_CYCLE_B, 1,  1,  21,   HI_YELLOW  ; 22 FHLUE
+    SHIFT_ROW MOVE_CYCLE_A, MOVE_CYCLE_A, 1, 1,  22,   HI_ORANGE  ; 23 KANISTER
+    SHIFT_ROW MOVE_CYCLE_B, MOVE_CYCLE_B, 1, 1,  23,   HI_RED     ; 24 FHILAMENT
     IF * - .shift_column != NUM_SHIFTS
         ECHO "the shift table: a row a shift"
         ERR
