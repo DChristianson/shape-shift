@@ -62,6 +62,8 @@ def read_library(path):
         if line.startswith('; tier '):
             tier = int(line.split()[2])
             continue
+        if line.startswith('; the bosses'):
+            break                           # (a --pools library: shapes only)
         m = LINE.match(line)
         if not m:
             continue

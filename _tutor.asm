@@ -3,7 +3,7 @@
 ; tutor_flags_tick, first: the board's flags (TUTOR_FLAGS, from
 ; scripts/tutorial.py: the tutorial's, else 0) in tutor_flags, for the
 ; movement (bank 6, this frame) and the blinds (bank 0, the next): in play
-; and the entrances before it (anim_state is the exits' own).
+; and the entrances before it.
 ;
 ; tutor_tick, after tank_tick: in the tutorial the tank stays full in play
 ; (a fail tries the board again: never game over); with the board's aids

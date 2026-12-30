@@ -3,7 +3,7 @@
     python3 scripts/playtest/shape_features.py [--study STUDY_JSON] [--out CSV]
                                                [--outcomes SHAPES_CSV]
 
-By default it scores the 100 library shapes in _shapes.asm; with --study,
+By default it scores the library shapes in _shapes.asm; with --study,
 only the playtest study's shapes (its warm-ups and study set). It writes
 one row a shape (default shape_features.csv), keyed by the library id, so
 it joins with analyze.py's shapes.csv. With --outcomes SHAPES_CSV it also

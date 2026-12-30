@@ -348,7 +348,7 @@ def describe(s, d):
         popcount(s), frames / FPS, shots, turns, stops, aim, nrot)
 
 
-def emit(shapes, diffs, tiers, packed, argv, out):
+def emit(shapes, diffs, tiers, packed, argv, out, pools=None):
     if len(shapes) > 256:
         sys.exit('--emit: %d shapes, the striped tables index at most 256'
                  % len(shapes))
@@ -359,6 +359,8 @@ def emit(shapes, diffs, tiers, packed, argv, out):
     out.write('SHAPES_PACKED = %d ; %s\n' % (
         int(packed), '25 bits left aligned in 4 bytes, column 0 first, row 0 first'
         if packed else '5 bytes, one per column, row 0 in bit 7'))
+    if pools:
+        emit_pools(pools, out)
     if tiers:
         out.write('NUM_TIERS = %d\n' % len(tiers))
         for n, (lo, _) in enumerate(tiers):
@@ -369,6 +371,11 @@ def emit(shapes, diffs, tiers, packed, argv, out):
         for n, (lo, _) in enumerate(tiers or []):
             if i == lo:
                 out.write('; tier %d\n' % n)
+        if pools and i == pools['pool_shapes']:
+            out.write('; the bosses: BOSS_CHOICES a shift, shift 1 first\n')
+        for n, (lo, _) in enumerate(split_tiers(pools['pool_shapes'], 5) if pools else []):
+            if i == lo:     # (comments only: the playtest study's groups)
+                out.write('; tier %d\n' % n)
         out.write('; %3d  %s  %s\n'
                   % (i, ' '.join(grid_text(s)), describe(s, diffs and diffs[i])))
     rows = [packed_bytes(s) if packed else column_bytes(s) for s in shapes]
@@ -378,6 +385,60 @@ def emit(shapes, diffs, tiers, packed, argv, out):
         for i in range(0, len(rows), per_line):
             out.write('    byte %s ; %d\n' % (
                 ', '.join('$%02x' % r[k] for r in rows[i:i + per_line]), i))
+
+
+def build_pools(shapes, diffs, n_pools, pool_size, choices, finals, n_pool_shapes, seed):
+    """The library for random picks: n_pool_shapes spread evenly over the
+    rated list, then `choices` bosses for each of the first n_pools - finals
+    shifts, a step harder: just past the top of the next shift's pool (from
+    the shapes between, not in the pools). Shift s (from 1) draws from the
+    pool_size pool shapes from its start (overlapping its neighbours')."""
+    import random
+    keep = pick_even(0, len(shapes), n_pool_shapes)
+    starts = [round(k * (n_pool_shapes - pool_size) / (n_pools - 1))
+              for k in range(n_pools)]
+    taken = set(keep)
+    bosses = []
+    for k in range(n_pools - finals):
+        top = starts[min(k + 1, n_pools - 1)] + pool_size - 1
+        lo = keep[top] + 1
+        hi = keep[min(top + choices, n_pool_shapes - 1)]
+        if hi - lo < choices:
+            sys.exit('--pools: no room for shift %d\'s bosses' % (k + 1))
+        quad = [i for i in pick_even(lo, hi, choices) if i not in taken]
+        if len(quad) < choices:
+            sys.exit('--pools: shift %d\'s bosses overlap' % (k + 1))
+        taken.update(quad)
+        bosses.append(quad)
+    order = keep + [i for q in bosses for i in q]
+    rng = random.Random(seed)
+    pools = {
+        'pool_shapes': n_pool_shapes, 'pool_size': pool_size,
+        'choices': choices, 'finals': finals, 'n_pools': n_pools,
+        'starts': starts,
+        'boss_starts': [n_pool_shapes + choices * k for k in range(n_pools - finals)],
+        'salts': [rng.randrange(256) for _ in range(n_pools)],
+    }
+    return [shapes[i] for i in order], [diffs[i] for i in order], pools
+
+
+def emit_pools(p, out):
+    out.write('POOL_SHAPES = %d ; the pools\' shapes, easiest first; the bosses after\n'
+              % p['pool_shapes'])
+    out.write('POOL_SIZE = %d   ; a shift\'s pool: its shapes from SHIFT_POOL\n' % p['pool_size'])
+    out.write('BOSS_CHOICES = %d ; a shift\'s bosses, from SHIFT_BOSS\n' % p['choices'])
+    out.write('NUM_POOLS = %d   ; game shifts 1 to NUM_POOLS\n' % p['n_pools'])
+    out.write('POOL_FINALS = %d ; the last shifts\' bosses are the final bosses\n' % p['finals'])
+
+    def mac(name, note, vals):
+        out.write('  MAC %s ; %s\n' % (name, note))
+        for i in range(0, len(vals), 12):
+            out.write('    byte %s\n' % ', '.join(str(v) for v in vals[i:i + 12]))
+        out.write('  ENDM\n')
+    mac('POOL_STARTS', 'by shift from 1: its pool\'s first shape', p['starts'])
+    mac('POOL_BOSSES', 'by shift from 1 (but the last POOL_FINALS): its first boss',
+        p['boss_starts'])
+    mac('POOL_SALTS', 'by shift from 1: mixed with the game\'s seed', p['salts'])
 
 
 # the load screen (_load.asm, bank 1): a mosaic of LOAD_COLS shapes a row,
@@ -509,6 +570,13 @@ def main():
     ap.add_argument('--seed', type=int,
                     help='with --per-tier: pick at random, repeatably, with this seed')
     ap.add_argument('--limit', type=int, help='keep at most this many (after sorting)')
+    ap.add_argument('--pools', type=int, metavar='N',
+                    help='a library for N shifts\' random picks (see build_pools)')
+    ap.add_argument('--pool-shapes', type=int, default=166)
+    ap.add_argument('--pool-size', type=int, default=16)
+    ap.add_argument('--boss-choices', type=int, default=4)
+    ap.add_argument('--pool-finals', type=int, default=2,
+                    help="the last shifts, whose bosses are the final bosses")
     g = ap.add_argument_group('difficulty weights, in frames')
     g.add_argument('--charge', type=float, default=charge,
                    help='per shot (BLOCK_FIRE_THRESHOLD)')
@@ -536,7 +604,7 @@ def main():
               if args.min_cells <= popcount(s) <= args.max_cells]
     log.write('cell range:            %d\n' % len(shapes))
 
-    timed = (args.sort == 'time' or args.tiers or args.max_time is not None)
+    timed = (args.sort == 'time' or args.tiers or args.pools or args.max_time is not None)
     diffs = None
     if timed:
         log.write('rating %d shapes...\n' % len(shapes))
@@ -568,6 +636,12 @@ def main():
             shapes = [shapes[i] for i in keep]
             diffs = [diffs[i] for i in keep]
             tiers = new_tiers
+    pools = None
+    if args.pools:
+        shapes, diffs, pools = build_pools(
+            shapes, diffs, args.pools, args.pool_size, args.boss_choices,
+            args.pool_finals, args.pool_shapes,
+            args.seed if args.seed is not None else 1)
     if args.limit is not None:
         shapes = shapes[:args.limit]
         diffs = diffs and diffs[:args.limit]
@@ -576,7 +650,7 @@ def main():
     log.write('kept:                  %d\n' % len(shapes))
 
     if args.emit:
-        emit(shapes, diffs, tiers, args.packed, sys.argv[1:], sys.stdout)
+        emit(shapes, diffs, tiers, args.packed, sys.argv[1:], sys.stdout, pools)
         return
     if args.emit_load:
         emit_load(shapes, tiers, sys.argv[1:], sys.stdout)
