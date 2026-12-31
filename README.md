@@ -45,7 +45,7 @@ The boards, their pages and what each one turns on are data in [scripts/tutorial
 
 ### Shifts and bosses
 
-After the tutorial there are 24 shifts of seven Fhorms, each ending with a boss. Each game picks every shift's Fhorms and boss at random from a pool at that shift's difficulty. Bosses move around the board, and from the third shift on, the regular Fhorms move too.
+After the tutorial there are 24 shifts of seven Fhorms, each ending with a boss. Each game picks every shift's Fhorms at random from a pool at that shift's difficulty. Each shift's boss is always the same, harder than any Fhorm of its shift or the next. Bosses move around the board, and from the third shift on, the regular Fhorms move too. The first seven shifts move at half speed, each boss showing a new pattern; from shift 8 everything moves at full speed.
 
 ## Inspiration and credits
 

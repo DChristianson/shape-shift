@@ -198,18 +198,19 @@ TANK_EMPTY = (IMAGE_LINES - 1) * TANK_UNITS ; all dry but the image's lowest lin
 TANK_DRY = TANK_EMPTY + 1
 TURN_REFUSED_UNITS = 1
 
-; the shapes of game shift s (1 to NUM_SHIFTS - 1), picked at random for
-; each game: its SHIFT_SHAPES from its pool, the POOL_SIZE library shapes
-; from SHIFT_POOL (easiest first; a pool overlaps its neighbours'), and its
-; boss from the BOSS_CHOICES from SHIFT_BOSS, a step harder. The last
+; the shapes of game shift s (1 to NUM_SHIFTS - 1): its SHIFT_SHAPES picked
+; at random for each game from its pool, the POOL_SIZE library shapes from
+; SHIFT_POOL (easiest first; a pool overlaps its neighbours'), and its boss,
+; fixed: SHIFT_BOSS, a shape of its own past the top of the next shift's
+; pool (harder than any shape the shift or the next picks). The last
 ; POOL_FINALS shifts' bosses are the final bosses (scripts/final_bosses.py:
-; shape NUM_SHAPES and up, harder than the library), always. The library
+; shape NUM_SHAPES and up, harder than the library). The library
 ; and the pools are scripts/shapes.py --pools's (_shapes.asm).
 ;
 ; The pick: h = game_seed eor SHIFT_SALT[s] (a byte a shift); position p's
 ; shape is SHIFT_POOL[s] + (h + PICK_STEPS[(h >> 4 & 7) * 8 + p]) mod
 ; POOL_SIZE: the steps are p * an odd stride, so a shift's shapes are
-; distinct. The boss: SHIFT_BOSS[s] + h >> 6. load_shape (bank 2) and the
+; distinct. The boss: SHIFT_BOSS[s]. load_shape (bank 2) and the
 ; pour (bank 4, for the next board's need) each pick (SHAPE_PICK), so
 ; they agree. The tutorial's row (shift 0) is a placeholder (its boards are
 ; its own).
@@ -225,8 +226,8 @@ SHIFT_I SET 0
     byte NUM_SHAPES + SHIFT_I
 SHIFT_I SET SHIFT_I + 1
     REPEND
-    IF NUM_POOLS != NUM_SHIFTS - 1 || POOL_SIZE != 16 || BOSS_CHOICES != 4 || SHIFT_SHAPES > 8 || POOL_FINALS != FINAL_BOSSES
-        ECHO "the pools: a game shift each, POOL_SIZE 16, BOSS_CHOICES 4 (SHAPE_PICK), a final boss a final shift"
+    IF NUM_POOLS != NUM_SHIFTS - 1 || POOL_SIZE != 16 || BOSS_CHOICES != 1 || SHIFT_SHAPES > 8 || POOL_FINALS != FINAL_BOSSES
+        ECHO "the pools: a game shift each, POOL_SIZE 16, a fixed boss (BOSS_CHOICES 1: SHAPE_PICK), a final boss a final shift"
         ERR
     ENDIF
   ENDM
@@ -245,7 +246,7 @@ SHIFT_I SET SHIFT_I + 1
 ; X = the shift, A = the position (the boss at SHIFT_SHAPES): Y = its
 ; shape (NUM_SHAPES and up: a final boss). {1}-{4}: this bank's
 ; SHIFT_POOL, SHIFT_BOSS, SHIFT_SALT and PICK_STEPS; {5} a scratch byte.
-; Keeps X; carry clear after (but a final boss: set)
+; Keeps X; carry clear after a shape (a boss's: as the cmp left it)
   MAC SHAPE_PICK
             cmp #SHIFT_SHAPES
             bcs .pick_boss
@@ -266,18 +267,7 @@ SHIFT_I SET SHIFT_I + 1
             tay
             bcc .pick_done                  ; always
 .pick_boss
-            ldy {2},x
-            cpy #NUM_SHAPES
-            bcs .pick_done                  ; a final boss, as it is
-            lda game_seed
-            eor {3},x
-            asl                             ; h >> 6
-            rol
-            rol
-            and #BOSS_CHOICES - 1
-            clc
-            adc {2},x
-            tay
+            ldy {2},x                       ; the boss, fixed
 .pick_done
   ENDM
 
@@ -293,8 +283,13 @@ SHIFT_I SET SHIFT_I + 1
 ;   {6} its first board's hue, as an index into BOARD_HUES (HI_*): each
 ;       board after it takes the next hue there (BOARD_LUM in play's
 ;       turning range, BOARD_DIM_LUM out)
-; The shapes are still for the first two shifts; from the third they move
-; as the boss two shifts before them did. Every boss moves.
+;   {7} its flags (SHIFT_SLOW, SHIFT_REGROW), {8} the boards that start
+;       with a missing piece: bit p for position p (the boss bit 7)
+; The curve: at half speed (SHIFT_SLOW) until every pattern has been seen,
+; a new one each shift as its boss; then at full speed until every
+; pattern has been seen again; then full speed with regrowth. A boss never
+; moves as its shift's shapes do; the shapes are still for the first two
+; shifts, then move in a pattern already seen.
 SHIFT_COL_MOVE = 0
 SHIFT_COL_BOSS_MOVE = 1
 SHIFT_COL_SHOT = 2
@@ -302,6 +297,15 @@ SHIFT_COL_TURN = 3
 SHIFT_COL_NAME = 4
 SHIFT_COL_HUE = 5
 SHIFT_COL_COSTS = 6 ; {3} << 4 | {4}: bank 6's, both costs in a byte
+SHIFT_COL_LEVEL_FLAGS = 7 ; LEVEL_STEP bytes a shift, by level_counter: a
+                    ; board's tutor_flags (bank 7): the tutorial's
+                    ; TUTOR_FLAG_TABLE, then {7} | LEVEL_HOLE where {8} says
+; the shift table's flags, in tutor_flags in play (tutor_flags_tick) for
+; the game's shifts. Bits 7-5 are the tutorial's page there: no reader
+; looks at them in its boards
+SHIFT_SLOW   = $01  ; half speed (TUTOR_SLOW: move_tick)
+SHIFT_REGROW = $80  ; melted blocks grow back
+LEVEL_HOLE   = $40  ; (LEVEL_FLAGS) the board starts with a missing piece
   MAC SHIFT_ROW
     IF SHIFT_COL == SHIFT_COL_MOVE
     byte {1}
@@ -328,6 +332,22 @@ SHIFT_COL_COSTS = 6 ; {3} << 4 | {4}: bank 6's, both costs in a byte
       ENDIF
     byte {3} << 4 | {4}
     ENDIF
+    IF SHIFT_COL == SHIFT_COL_LEVEL_FLAGS
+      IF SHIFT_ROW_N == 0
+    TUTOR_FLAG_TABLE
+      ELSE
+SHIFT_P SET 0
+        REPEAT LEVEL_STEP
+    byte {7} | [[{8} >> SHIFT_P] & 1] * LEVEL_HOLE
+SHIFT_P SET SHIFT_P + 1
+        REPEND
+      ENDIF
+      IF SHIFT_SLOW != TUTOR_SLOW || TUTOR_BOARDS != LEVEL_STEP || ({7} & ~(SHIFT_SLOW | SHIFT_REGROW))
+        ECHO "the shift table's flags: SHIFT_SLOW is TUTOR_SLOW, the tutorial a shift of boards"
+        ERR
+      ENDIF
+    ENDIF
+SHIFT_ROW_N SET SHIFT_ROW_N + 1
   ENDM
 ; each board's hue: board k of a shift (level_counter's LEVEL_POS bits) takes
 ; BOARD_HUES[its HI_* + k], the boss (k = SHIFT_SHAPES) one past: HI_* +
@@ -360,38 +380,47 @@ HI_TUTOR  = 15
   ENDM
   MAC SHIFT_COLUMN ; {1}: SHIFT_COL_*
 SHIFT_COL SET {1}
+SHIFT_ROW_N SET 0
 .shift_column
-    ;         shapes       boss         shot turn name hue
-    SHIFT_ROW MOVE_NONE,   MOVE_BOB,    1,   1,   0,   HI_TUTOR   ; 0 the tutorial (_tutorial.asm)
-    SHIFT_ROW MOVE_NONE,   MOVE_BOB,    1,   1,   0,   HI_YELLOW  ; 1 FHLANGE
-    SHIFT_ROW MOVE_NONE,   MOVE_SWAY,   1,   1,   1,   HI_ORANGE  ; 2 KOG
-    SHIFT_ROW MOVE_BOB,    MOVE_EIGHT,  1,   1,   2,   HI_RED     ; 3 FHERRULE
-    SHIFT_ROW MOVE_SWAY,   MOVE_QSPIN,  1,   1,   3,   HI_PINK    ; 4 KLINKER
-    SHIFT_ROW MOVE_EIGHT,  MOVE_FSPIN,  1,   1,   4,   HI_PURPLE  ; 5 BAFHLE
-    SHIFT_ROW MOVE_QSPIN,  MOVE_PATROL, 1,   1,   5,   HI_BLUE    ; 6 MANIFHOLD
-    SHIFT_ROW MOVE_FSPIN,  MOVE_WANDER, 1,   1,   6,   HI_SKY     ; 7 KRUCIBLE
-    SHIFT_ROW MOVE_PATROL, MOVE_QSPIN,  1,   1,   7,   HI_YELLOW  ; 8 FHLYWHEEL
-    SHIFT_ROW MOVE_WANDER, MOVE_CYCLE_A, 1,  1,   8,   HI_PINK    ; 9 KATALYST
-    SHIFT_ROW MOVE_QSPIN,  MOVE_CYCLE_B, 1,  1,   9,   HI_RED     ; 10 FHURNACE
-    ; 11-24: a first pass, stretching 1-10's curve (shapes move as the
-    ; boss two shifts before; stand-in shapes, SHIFT_G)
-    SHIFT_ROW MOVE_CYCLE_A, MOVE_PATROL, 1,  1,  10,   HI_ORANGE  ; 11 KAMSHAFT
-    SHIFT_ROW MOVE_CYCLE_B, MOVE_WANDER, 1,  1,  11,   HI_PURPLE  ; 12 FHULKRUM
-    SHIFT_ROW MOVE_PATROL, MOVE_FSPIN,  1,   1,  12,   HI_BLUE    ; 13 KOUPLING
-    SHIFT_ROW MOVE_WANDER, MOVE_EIGHT,  1,   1,  13,   HI_SKY     ; 14 FHORGE
-    SHIFT_ROW MOVE_FSPIN,  MOVE_CYCLE_A, 1,  1,  14,   HI_YELLOW  ; 15 KONDUIT
-    SHIFT_ROW MOVE_EIGHT,  MOVE_CYCLE_B, 1,  1,  15,   HI_ORANGE  ; 16 KASTING
-    SHIFT_ROW MOVE_CYCLE_A, MOVE_QSPIN, 1,   1,  16,   HI_RED     ; 17 KRANK
-    SHIFT_ROW MOVE_CYCLE_B, MOVE_WANDER, 1,  1,  17,   HI_PINK    ; 18 FHUNNEL
-    SHIFT_ROW MOVE_QSPIN,  MOVE_PATROL, 1,   1,  18,   HI_PURPLE  ; 19 KONVEYOR
-    SHIFT_ROW MOVE_WANDER, MOVE_FSPIN,  1,   1,  19,   HI_BLUE    ; 20 FHITTING
-    SHIFT_ROW MOVE_PATROL, MOVE_CYCLE_A, 1,  1,  20,   HI_SKY     ; 21 KOLLET
-    SHIFT_ROW MOVE_FSPIN,  MOVE_CYCLE_B, 1,  1,  21,   HI_YELLOW  ; 22 FHLUE
-    SHIFT_ROW MOVE_CYCLE_A, MOVE_CYCLE_A, 1, 1,  22,   HI_ORANGE  ; 23 KANISTER
-    SHIFT_ROW MOVE_CYCLE_B, MOVE_CYCLE_B, 1, 1,  23,   HI_RED     ; 24 FHILAMENT
-    IF * - .shift_column != NUM_SHIFTS
+    ;         shapes       boss         shot turn name hue        flags         holes
+    SHIFT_ROW MOVE_NONE,   MOVE_BOB,    1,   1,   0,   HI_TUTOR,  0,            0   ; 0 the tutorial (_tutorial.asm)
+    ; half speed: a new pattern a shift, as the boss
+    SHIFT_ROW MOVE_NONE,   MOVE_BOB,    1,   1,   0,   HI_YELLOW, SHIFT_SLOW,   0   ; 1 FHLANGE
+    SHIFT_ROW MOVE_NONE,   MOVE_SWAY,   1,   1,   1,   HI_ORANGE, SHIFT_SLOW,   0   ; 2 KOG
+    SHIFT_ROW MOVE_BOB,    MOVE_EIGHT,  1,   1,   2,   HI_RED,    SHIFT_SLOW,   0   ; 3 FHERRULE
+    SHIFT_ROW MOVE_SWAY,   MOVE_QSPIN,  1,   1,   3,   HI_PINK,   SHIFT_SLOW,   0   ; 4 KLINKER
+    SHIFT_ROW MOVE_EIGHT,  MOVE_FSPIN,  1,   1,   4,   HI_PURPLE, SHIFT_SLOW,   0   ; 5 BAFHLE
+    SHIFT_ROW MOVE_QSPIN,  MOVE_PATROL, 1,   1,   5,   HI_BLUE,   SHIFT_SLOW,   0   ; 6 MANIFHOLD
+    SHIFT_ROW MOVE_FSPIN,  MOVE_WANDER, 1,   1,   6,   HI_SKY,    SHIFT_SLOW,   0   ; 7 KRUCIBLE: all 7 seen
+    ; full speed: every pattern again
+    SHIFT_ROW MOVE_BOB,    MOVE_SWAY,   1,   1,   7,   HI_YELLOW, 0,            0   ; 8 FHLYWHEEL
+    SHIFT_ROW MOVE_SWAY,   MOVE_EIGHT,  1,   1,   8,   HI_PINK,   0,            0   ; 9 KATALYST
+    SHIFT_ROW MOVE_BOB,    MOVE_QSPIN,  1,   1,   9,   HI_RED,    0,            0   ; 10 FHURNACE
+    SHIFT_ROW MOVE_EIGHT,  MOVE_FSPIN,  1,   1,  10,   HI_ORANGE, 0,            0   ; 11 KAMSHAFT
+    SHIFT_ROW MOVE_QSPIN,  MOVE_PATROL, 1,   1,  11,   HI_PURPLE, 0,            0   ; 12 FHULKRUM
+    SHIFT_ROW MOVE_PATROL, MOVE_QSPIN,  1,   1,  12,   HI_BLUE,   0,            0   ; 13 KOUPLING
+    SHIFT_ROW MOVE_FSPIN,  MOVE_WANDER, 1,   1,  13,   HI_SKY,    0,            0   ; 14 FHORGE: all 7 at speed
+    ; full speed, regrowth: the hardest pairings, the cycles as bosses
+    SHIFT_ROW MOVE_WANDER, MOVE_PATROL, 1,   1,  14,   HI_YELLOW, SHIFT_REGROW, 0   ; 15 KONDUIT
+    SHIFT_ROW MOVE_PATROL, MOVE_CYCLE_A, 1,  1,  15,   HI_ORANGE, SHIFT_REGROW, 0   ; 16 KASTING
+    SHIFT_ROW MOVE_QSPIN,  MOVE_WANDER, 1,   1,  16,   HI_RED,    SHIFT_REGROW, 0   ; 17 KRANK
+    SHIFT_ROW MOVE_EIGHT,  MOVE_CYCLE_B, 1,  1,  17,   HI_PINK,   SHIFT_REGROW, 0   ; 18 FHUNNEL
+    SHIFT_ROW MOVE_WANDER, MOVE_FSPIN,  1,   1,  18,   HI_PURPLE, SHIFT_REGROW, 0   ; 19 KONVEYOR
+    SHIFT_ROW MOVE_FSPIN,  MOVE_CYCLE_A, 1,  1,  19,   HI_BLUE,   SHIFT_REGROW, 0   ; 20 FHITTING
+    SHIFT_ROW MOVE_PATROL, MOVE_WANDER, 1,   1,  20,   HI_SKY,    SHIFT_REGROW, 0   ; 21 KOLLET
+    SHIFT_ROW MOVE_WANDER, MOVE_CYCLE_B, 1,  1,  21,   HI_YELLOW, SHIFT_REGROW, 0   ; 22 FHLUE
+    SHIFT_ROW MOVE_CYCLE_A, MOVE_CYCLE_B, 1, 1,  22,   HI_ORANGE, SHIFT_REGROW, 0   ; 23 KANISTER (a final boss)
+    SHIFT_ROW MOVE_CYCLE_B, MOVE_CYCLE_A, 1, 1,  23,   HI_RED,    SHIFT_REGROW, 0   ; 24 FHILAMENT (a final boss)
+    IF SHIFT_COL == SHIFT_COL_LEVEL_FLAGS
+      IF * - .shift_column != NUM_SHIFTS * LEVEL_STEP
+        ECHO "the shift table: LEVEL_STEP flags a shift"
+        ERR
+      ENDIF
+    ELSE
+      IF * - .shift_column != NUM_SHIFTS
         ECHO "the shift table: a row a shift"
         ERR
+      ENDIF
     ENDIF
   ENDM
 ; A cost the tank can't pay sets tank_dry TANK_DRY_WAIT past TANK_DRY
@@ -677,7 +706,7 @@ move_cycle    = anim_state ; the final bosses' pattern count (move_tick); the sc
                    ; and text screens' borrowed RAM never includes these
 how_page      = anim_state ; the how-to page showing (GM_HOWTO)
 tutor_flags   = anim_state + 1 ; in play and the entrances before it: the
-                   ; board's flags (TUTOR_FLAGS: the tutorial's, else 0), set
+                   ; board's flags (LEVEL_FLAGS: the tutorial's, or its shift's), set
                    ; in overscan (tutor_flags_tick, bank 7) for the next frame
 press_msg     = anim_state ; the title's strip: its message's first line (PRESS_MSG_*)
 game_seed     ds 1 ; the game's seed (never 0): picks each shift's shapes

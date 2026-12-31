@@ -19,7 +19,7 @@ tables (bank by bank, each a macro the bank instantiates):
   TUTOR_BOARDS              the boards: then the first shift
   TUTOR_DESIGN_TABLES       bank 2: TUTOR_SHAPE_k, TUTOR_GRID_k (k 0-4),
                             a byte a column, row 0 in bit 7 (load_shape)
-  TUTOR_FLAG_TABLE          bank 7: TUTOR_FLAGS, a byte a board:
+  TUTOR_FLAG_TABLE          bank 7: LEVEL_FLAGS's first, a byte a board:
                               bits 7-5  its page of text (TUTOR_PAGE_*)
                               bit 4     the aids: the tint and the stripes
                               bit 3     the tank flashes
