@@ -2,7 +2,7 @@
 shapes it serves.
 
     python3 scripts/playtest/build_study.py SYM SHAPES_ASM OUT_JSON
-        [--per-tier 6] [--warmups 2]
+        [--per-tier 6] [--warmups 2] [--rom ROM]
 
 From SYM (the ROM's symbol file): each logged field's offset in the RAM
 snapshot ($80 = 0). From SHAPES_ASM (_shapes.asm): the library's shapes
@@ -10,7 +10,9 @@ from their comment lines (number, rows, tier, shapes.py's estimate). The
 study set is --per-tier shapes spread evenly over each tier; the warm-ups
 the easiest of tier 0 not in it. Each shape carries its column bytes (as
 target_shape holds them), its blocks to shoot and the fewest turns any
-plan needs.
+plan needs. From the ROM (SYM's .a26 unless --rom): each shift's board
+for the page to play, the first of positions 1-6 that doesn't start with a
+block missing, so a study shape is played whole.
 
 The page (site/playtest/) and bot_session.py both log the fields in this
 order, so analyze.py reads either.
@@ -35,7 +37,7 @@ FIELDS = [
 ]
 # read for control, not logged as changes: the frame counter (gaps), and the
 # override's own targets
-EXTRA = ['frame', 'grid_test', 'test_rot', 'game_opts']
+EXTRA = ['frame', 'grid_test', 'test_rot', 'game_opts', 'tutor_flags']
 
 LINE = re.compile(r';\s+(\d+)\s+((?:[.#]{5} ){4}[.#]{5})\s+(\d+) cells ([\d.]+)s:')
 
@@ -49,6 +51,20 @@ def read_sym(path):
         except (IndexError, ValueError):
             pass
     return sym
+
+
+def shift_boards(rom_path, sym):
+    # per shift, the board the page plays: the first of positions 1-6 (never
+    # a shift's first board or its boss) that doesn't start with a block
+    # missing, read from the ROM's LEVEL_FLAGS (bank 7, one byte per board)
+    rom = open(rom_path, 'rb').read()
+    base = 7 * 4096 + (sym['LEVEL_FLAGS'] & 0xfff)
+    ls, hole = sym['LEVEL_STEP'], sym['LEVEL_HOLE']
+    boards = [None]
+    for shift in range(1, sym['NUM_SHIFTS']):
+        flags = rom[base + shift * ls:base + shift * ls + ls]
+        boards.append(next(p for p in range(1, ls - 1) if not flags[p] & hole))
+    return boards
 
 
 def min_turns(s):
@@ -94,6 +110,7 @@ def main():
     ap.add_argument('--warmups', type=int, default=2)
     ap.add_argument('--tutorial', type=int, default=3,
                     help="the game's own tutorial boards played first (0 none)")
+    ap.add_argument('--rom', help='the ROM the symbols are for (default: SYM with .a26)')
     a = ap.parse_args()
 
     sym = read_sym(a.sym)
@@ -118,6 +135,9 @@ def main():
                   'override': [6, 10, 11, 18], 'win_exit': [1, 12, 13, 19]},
         'opt_shift1': 1,
         'level_step': sym.get('LEVEL_STEP', 16),  # level_counter: shift * level_step + position
+        'num_shifts': sym['NUM_SHIFTS'],            # the tutorial and shifts 1 to num_shifts - 1
+        'shift_board': shift_boards(a.rom or os.path.splitext(a.sym)[0] + '.a26', sym),
+        'regrow_bit': sym['SHIFT_REGROW'],          # tutor_flags: the page clears it in play
         'tutorial': a.tutorial,
         'warmups': warmups,
         'study': study,

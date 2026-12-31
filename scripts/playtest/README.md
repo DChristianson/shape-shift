@@ -16,8 +16,10 @@ Serve `site/` (for example `python3 -m http.server -d site`) and open
 `/playtest/`. A session is the game's first 3 tutorial boards (its pages,
 aids and full tank: `build_study.py --tutorial N` sets how many, 0 none),
 then 2 practice shapes, then the 30 study shapes (6 from each tier) in a
-random order, on shift 1 (a still board; `?shift=N` for another shift's
-movement). The page keeps the title on TUTORIAL, and after the last tutorial
+random order, on shift 1 (a still board; `?shift=N`, 1 to
+24, for another shift's movement and speed). Each shift's boards are played
+on a position that doesn't start with a block missing, and the page turns
+regrowth off, so every study shape is played whole. The page keeps the title on TUTORIAL, and after the last tutorial
 board's win moves the game to the shift. Tutorial attempts are logged as
 kind `tutorial`, with no rating or limit (the game retries a failed one);
 `analyze.py` sums them per session and leaves them out of the shape tables.
