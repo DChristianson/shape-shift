@@ -294,6 +294,13 @@ def victory():
 
 
 # name, rate (frames a table frame), frames, what it is for
+def regrow():
+    """A melted block growing back: the shot's sizzle in reverse, rising
+    and swelling, then a soft click as it sets."""
+    return ([(v, NOISE, f) for v, f in zip(fade(10, 2, 9), range(15, 5, -1))] +
+            note(PURE, 12, [6, 3]))
+
+
 EFFECTS = [
     ('SFX_START', 1, start()),
     ('SFX_SHOT', 1, shot()),
@@ -324,6 +331,7 @@ EFFECTS = [
     ('SFX_SCRATCH_B4', 1, scratch(4, False)),
     ('SFX_SCRATCH_F5', 1, scratch(5, True)),
     ('SFX_SCRATCH_B5', 1, scratch(5, False)),
+    ('SFX_REGROW', 1, regrow()),
 ]
 
 # channel 1's drones: (control, frequency, volume) and how the driver moves

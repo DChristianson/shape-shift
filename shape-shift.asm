@@ -306,6 +306,10 @@ SHIFT_COL_LEVEL_FLAGS = 7 ; LEVEL_STEP bytes a shift, by level_counter: a
 SHIFT_SLOW   = $01  ; half speed (TUTOR_SLOW: move_tick)
 SHIFT_REGROW = $80  ; melted blocks grow back
 LEVEL_HOLE   = $40  ; (LEVEL_FLAGS) the board starts with a missing piece
+TUTOR_REGREW = $20  ; (tutor_flags, game shifts) a block grew back at the last
+                    ; count (regrow_tick, bank 7): its sound
+REGROW_FRAMES = 128 ; play's frames (move_t) between regrowths
+SFX_REGROW_FRAMES = 12 ; its sound's (scripts/sfx.py's regrow)
   MAC SHIFT_ROW
     IF SHIFT_COL == SHIFT_COL_MOVE
     byte {1}
@@ -387,30 +391,30 @@ SHIFT_ROW_N SET 0
     ; half speed: a new pattern a shift, as the boss
     SHIFT_ROW MOVE_NONE,   MOVE_BOB,    1,   1,   0,   HI_YELLOW, SHIFT_SLOW,   0   ; 1 FHLANGE
     SHIFT_ROW MOVE_NONE,   MOVE_SWAY,   1,   1,   1,   HI_ORANGE, SHIFT_SLOW,   0   ; 2 KOG
-    SHIFT_ROW MOVE_BOB,    MOVE_EIGHT,  1,   1,   2,   HI_RED,    SHIFT_SLOW,   0   ; 3 FHERRULE
-    SHIFT_ROW MOVE_SWAY,   MOVE_QSPIN,  1,   1,   3,   HI_PINK,   SHIFT_SLOW,   0   ; 4 KLINKER
-    SHIFT_ROW MOVE_EIGHT,  MOVE_FSPIN,  1,   1,   4,   HI_PURPLE, SHIFT_SLOW,   0   ; 5 BAFHLE
-    SHIFT_ROW MOVE_QSPIN,  MOVE_PATROL, 1,   1,   5,   HI_BLUE,   SHIFT_SLOW,   0   ; 6 MANIFHOLD
-    SHIFT_ROW MOVE_FSPIN,  MOVE_WANDER, 1,   1,   6,   HI_SKY,    SHIFT_SLOW,   0   ; 7 KRUCIBLE: all 7 seen
+    SHIFT_ROW MOVE_BOB,    MOVE_EIGHT,  1,   1,   2,   HI_RED,    SHIFT_SLOW,   $04 ; 3 FHERRULE
+    SHIFT_ROW MOVE_SWAY,   MOVE_QSPIN,  1,   1,   3,   HI_PINK,   SHIFT_SLOW,   $10 ; 4 KLINKER
+    SHIFT_ROW MOVE_EIGHT,  MOVE_FSPIN,  1,   1,   4,   HI_PURPLE, SHIFT_SLOW,   $22 ; 5 BAFHLE
+    SHIFT_ROW MOVE_QSPIN,  MOVE_PATROL, 1,   1,   5,   HI_BLUE,   SHIFT_SLOW,   $14 ; 6 MANIFHOLD
+    SHIFT_ROW MOVE_FSPIN,  MOVE_WANDER, 1,   1,   6,   HI_SKY,    SHIFT_SLOW,   $42 ; 7 KRUCIBLE: all 7 seen
     ; full speed: every pattern again
-    SHIFT_ROW MOVE_BOB,    MOVE_SWAY,   1,   1,   7,   HI_YELLOW, 0,            0   ; 8 FHLYWHEEL
-    SHIFT_ROW MOVE_SWAY,   MOVE_EIGHT,  1,   1,   8,   HI_PINK,   0,            0   ; 9 KATALYST
-    SHIFT_ROW MOVE_BOB,    MOVE_QSPIN,  1,   1,   9,   HI_RED,    0,            0   ; 10 FHURNACE
-    SHIFT_ROW MOVE_EIGHT,  MOVE_FSPIN,  1,   1,  10,   HI_ORANGE, 0,            0   ; 11 KAMSHAFT
-    SHIFT_ROW MOVE_QSPIN,  MOVE_PATROL, 1,   1,  11,   HI_PURPLE, 0,            0   ; 12 FHULKRUM
-    SHIFT_ROW MOVE_PATROL, MOVE_QSPIN,  1,   1,  12,   HI_BLUE,   0,            0   ; 13 KOUPLING
-    SHIFT_ROW MOVE_FSPIN,  MOVE_WANDER, 1,   1,  13,   HI_SKY,    0,            0   ; 14 FHORGE: all 7 at speed
+    SHIFT_ROW MOVE_BOB,    MOVE_SWAY,   1,   1,   7,   HI_YELLOW, 0,            $24 ; 8 FHLYWHEEL
+    SHIFT_ROW MOVE_SWAY,   MOVE_EIGHT,  1,   1,   8,   HI_PINK,   0,            $49 ; 9 KATALYST
+    SHIFT_ROW MOVE_BOB,    MOVE_QSPIN,  1,   1,   9,   HI_RED,    0,            $52 ; 10 FHURNACE
+    SHIFT_ROW MOVE_EIGHT,  MOVE_FSPIN,  1,   1,  10,   HI_ORANGE, 0,            $29 ; 11 KAMSHAFT
+    SHIFT_ROW MOVE_QSPIN,  MOVE_PATROL, 1,   1,  11,   HI_PURPLE, 0,            $55 ; 12 FHULKRUM
+    SHIFT_ROW MOVE_PATROL, MOVE_QSPIN,  1,   1,  12,   HI_BLUE,   0,            $2a ; 13 KOUPLING
+    SHIFT_ROW MOVE_FSPIN,  MOVE_WANDER, 1,   1,  13,   HI_SKY,    0,            $56 ; 14 FHORGE: all 7 at speed
     ; full speed, regrowth: the hardest pairings, the cycles as bosses
-    SHIFT_ROW MOVE_WANDER, MOVE_PATROL, 1,   1,  14,   HI_YELLOW, SHIFT_REGROW, 0   ; 15 KONDUIT
-    SHIFT_ROW MOVE_PATROL, MOVE_CYCLE_A, 1,  1,  15,   HI_ORANGE, SHIFT_REGROW, 0   ; 16 KASTING
-    SHIFT_ROW MOVE_QSPIN,  MOVE_WANDER, 1,   1,  16,   HI_RED,    SHIFT_REGROW, 0   ; 17 KRANK
-    SHIFT_ROW MOVE_EIGHT,  MOVE_CYCLE_B, 1,  1,  17,   HI_PINK,   SHIFT_REGROW, 0   ; 18 FHUNNEL
-    SHIFT_ROW MOVE_WANDER, MOVE_FSPIN,  1,   1,  18,   HI_PURPLE, SHIFT_REGROW, 0   ; 19 KONVEYOR
-    SHIFT_ROW MOVE_FSPIN,  MOVE_CYCLE_A, 1,  1,  19,   HI_BLUE,   SHIFT_REGROW, 0   ; 20 FHITTING
-    SHIFT_ROW MOVE_PATROL, MOVE_WANDER, 1,   1,  20,   HI_SKY,    SHIFT_REGROW, 0   ; 21 KOLLET
-    SHIFT_ROW MOVE_WANDER, MOVE_CYCLE_B, 1,  1,  21,   HI_YELLOW, SHIFT_REGROW, 0   ; 22 FHLUE
-    SHIFT_ROW MOVE_CYCLE_A, MOVE_CYCLE_B, 1, 1,  22,   HI_ORANGE, SHIFT_REGROW, 0   ; 23 KANISTER (a final boss)
-    SHIFT_ROW MOVE_CYCLE_B, MOVE_CYCLE_A, 1, 1,  23,   HI_RED,    SHIFT_REGROW, 0   ; 24 FHILAMENT (a final boss)
+    SHIFT_ROW MOVE_WANDER, MOVE_PATROL, 1,   1,  14,   HI_YELLOW, SHIFT_REGROW, $25 ; 15 KONDUIT
+    SHIFT_ROW MOVE_PATROL, MOVE_CYCLE_A, 1,  1,  15,   HI_ORANGE, SHIFT_REGROW, $4a ; 16 KASTING
+    SHIFT_ROW MOVE_QSPIN,  MOVE_WANDER, 1,   1,  16,   HI_RED,    SHIFT_REGROW, $35 ; 17 KRANK
+    SHIFT_ROW MOVE_EIGHT,  MOVE_CYCLE_B, 1,  1,  17,   HI_PINK,   SHIFT_REGROW, $5a ; 18 FHUNNEL
+    SHIFT_ROW MOVE_WANDER, MOVE_FSPIN,  1,   1,  18,   HI_PURPLE, SHIFT_REGROW, $2d ; 19 KONVEYOR
+    SHIFT_ROW MOVE_FSPIN,  MOVE_CYCLE_A, 1,  1,  19,   HI_BLUE,   SHIFT_REGROW, $d6 ; 20 FHITTING
+    SHIFT_ROW MOVE_PATROL, MOVE_WANDER, 1,   1,  20,   HI_SKY,    SHIFT_REGROW, $6b ; 21 KOLLET
+    SHIFT_ROW MOVE_WANDER, MOVE_CYCLE_B, 1,  1,  21,   HI_YELLOW, SHIFT_REGROW, $5d ; 22 FHLUE
+    SHIFT_ROW MOVE_CYCLE_A, MOVE_CYCLE_B, 1, 1,  22,   HI_ORANGE, SHIFT_REGROW, $b6 ; 23 KANISTER (a final boss)
+    SHIFT_ROW MOVE_CYCLE_B, MOVE_CYCLE_A, 1, 1,  23,   HI_RED,    SHIFT_REGROW, $ed ; 24 FHILAMENT (a final boss)
     IF SHIFT_COL == SHIFT_COL_LEVEL_FLAGS
       IF * - .shift_column != NUM_SHIFTS * LEVEL_STEP
         ECHO "the shift table: LEVEL_STEP flags a shift"

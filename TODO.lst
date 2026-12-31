@@ -36,7 +36,7 @@ DONE
   - visual of target shape shifts
   - refhraktor style beam charge
  - sounds
-    - start, new shape, beam and game over effects (21 effects, 2 drones)
+    - start, new shape, beam and game over effects (22 effects, 2 drones)
     - songs (TIAMAT notation, ring-tuned): Westminster quarters on SHIFT n and
       TUTORIAL, Yuuyake Koyake on SHIFT n OVER, Lantern Street (hip hop, with
       drums on channel 1) on the title
@@ -44,6 +44,9 @@ DONE
  - complications
   - grid moves downwards (bosses, and Fhorms from shift 3)
   - grid shifts side to side
+  - half speed until every pattern is seen (shifts 1-7), then full speed
+  - boards that start with a block missing (from shift 3)
+  - melted blocks grow back (shifts 15-24), never to a full board
  - onboarding
   - tutorial (shift 0) with pages and targeting aids
   - how-to pages before a game and in the title's attract loop
@@ -52,8 +55,6 @@ DONE
   - play online (Stellerator), playtest page
 
 TODO
- - complications
-  - grids can regrow parts
 
 STRETCH
  - gameplay

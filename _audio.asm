@@ -304,7 +304,8 @@ src_none                                    ; (here: the branches reach it)
             rts
 
 ;; play, in priority: a turn, a turn refused, a charge from nothing (the
-;; beam biting: after each block, or a fresh press), drips falling
+;; beam biting: after each block, or a fresh press), a block growing back
+;; (its count's first frames: regrow_tick), drips falling
 src_play
             lda shape_rot_dir
             bne ._src_turn
@@ -329,11 +330,24 @@ src_play
             ldx #SFX_SHOT + 1
             rts
 ._src_drip
+            lda level_counter
+            cmp #LEVEL_STEP
+            bcc ._src_plink                 ; the tutorial (its page's bits)
+            lda tutor_flags
+            and #TUTOR_REGREW
+            beq ._src_plink
+            lda move_t
+            and #REGROW_FRAMES - 1          ; t
+            ldx #SFX_REGROW + 1
+            cmp #SFX_REGROW_FRAMES
+            bcc ._src_regrow
+._src_plink
             lda drip_state
             bmi src_none
             lda frame                       ; a plink each 32 frames
             and #31
             ldx #SFX_DRIP + 1
+._src_regrow
             rts
 
 ;; a quarter turn: shape_rot 1 to SHAPE_ROT_MAX turning clockwise, back
