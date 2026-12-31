@@ -456,6 +456,7 @@
       get paused() { return paused; },
       get ended() { return ended; },
       ramOffset: (name, k) => off(name, k),
+      peek: (address) => ramIO.peek(address),
       poke: (address, value) => ramIO.poke(address, value),
     };
   }

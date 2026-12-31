@@ -1,7 +1,8 @@
 // The playtest page in headless Chrome, over the DevTools protocol: start,
-// press fire on the title, then win the first board, fail the second three
-// times (moving on), and win the next; check the overrides, attempts,
-// ratings and the log.
+// press fire on the title, win the game's own tutorial boards (study.tutorial
+// of them: no override, no rating), then win the first warm-up, fail the
+// second three times (moving on), and win the next; check the overrides,
+// attempts, ratings and the log.
 //
 //   python3 -m http.server 8765 -d site &      # after make site
 //   node scripts/playtest/e2e_playtest.mjs http://127.0.0.1:8765/playtest/?debug=1 [SESSION_OUT.json]
@@ -88,11 +89,41 @@ try {
   check(await ev(`${P}.mode`) === 0, 'reached play');
 
   const poke = (o, v) => `${P}.poke(0x80 + ${o}, ${v})`;
-  const setGrid = (colsExpr) => ev(`(async () => { const c = ${colsExpr}; for (let k = 0; k < 5; k++) await ${poke(`${P}.ramOffset('grid', k)`, 'c[k]')}; })()`);
+  // the grid's columns land in separate frames: add blocks first (old | new),
+  // then take them away, so the game never sees a needed block missing between
+  const setGrid = (colsExpr) => ev(`(async () => {
+    const c = ${colsExpr};
+    const g = await Promise.all([0, 1, 2, 3, 4].map((k) => ${P}.peek(0x80 + ${P}.ramOffset('grid', k))));
+    for (let k = 0; k < 5; k++) await ${poke(`${P}.ramOffset('grid', k)`, 'g[k] | c[k]')};
+    for (let k = 0; k < 5; k++) await ${poke(`${P}.ramOffset('grid', k)`, 'c[k]')};
+  })()`);
   const shapeOf = `${P}.session.queue[${P}.qi]`;
 
+  // the tutorial's boards: the game's own, each won by forming its target
+  const tut = await ev(`${P}.study.tutorial || 0`);
+  // its target at a quarter turn that only takes blocks away (a block put back
+  // can't undo a turn the game has already ruled out, as no player can either)
+  const target = `await (async () => {
+    const pk = (n) => Promise.all([0, 1, 2, 3, 4].map((k) => ${P}.peek(0x80 + ${P}.ramOffset(n, k))));
+    const t = await pk('target_shape'), g = await pk('grid');
+    const on = (c, x, y) => (c[x] >> (7 - y)) & 1;
+    const turn = (c) => [0, 1, 2, 3, 4].map((x) => [0, 1, 2, 3, 4].reduce((b, y) => b | (on(c, y, 4 - x) << (7 - y)), 0));
+    let c = t;
+    for (let k = 0; k < 4 && c.some((v, x) => v & ~g[x]); k++) c = turn(c);
+    return c;
+  })()`;
+  for (let b = 1; b <= tut; b++) {
+    await waitFor(`!!${P}.attempt && ${P}.attempt.kind === 'tutorial'`, 60000, `tutorial board ${b} in play`);
+    const a = await ev(`${P}.attempt`);
+    check(a.id === `tutorial-${b}` && a.target_ok && a.shift === 0, `tutorial board ${b}: ${a.id}, the game's own board ${a.target_ok}`);
+    await sleep(500);
+    await setGrid(target);
+    await waitFor(`!${P}.attempt`, 10000, `tutorial board ${b} won`);
+  }
+
   // board 1 (warm-up 1): check the override, then win it
-  await sleep(1500);
+  await waitFor(`!!${P}.attempt && ${P}.attempt.kind !== 'tutorial'`, 60000, 'board 1 in play');
+  await sleep(500);
   const a0 = await ev(`${P}.attempt`);
   check(a0 && a0.target_ok && a0.kind === 'warmup', `board 1 is the first warm-up, override landed (${JSON.stringify(a0 && { id: a0.id, ok: a0.target_ok, shift: a0.shift })})`);
   // a few real inputs: move left, fire briefly (a charge that is released)
@@ -102,7 +133,7 @@ try {
   await waitFor(`!document.getElementById('rate').hidden`, 10000, 'rating overlay');
   check(await ev(`${P}.paused`), 'paused for the rating');
   await ev(`document.querySelector('[data-rating="2"]').click()`);
-  await waitFor(`${P}.qi === 1 && !${P}.paused`, 5000, 'next board queued');
+  await waitFor(`${P}.qi === ${tut + 1} && !${P}.paused`, 5000, 'next board queued');
 
   // board 2 (warm-up 2): fail three times, then it moves on
   for (let f = 1; f <= 3; f++) {
@@ -116,7 +147,7 @@ try {
   }
   await waitFor(`!document.getElementById('message').hidden`, 5000, 'moving-on message');
   await ev(`document.getElementById('message-ok').click()`);
-  await waitFor(`${P}.qi === 2`, 5000, 'moved on');
+  await waitFor(`${P}.qi === ${tut + 2}`, 5000, 'moved on');
 
   // board 3 (first study shape, after a fail: the entrance path), win it at a quarter turn
   await waitFor(`!!${P}.attempt`, 30000, 'board 3 in play');
@@ -127,11 +158,13 @@ try {
   await setGrid(`${P}.study.study.find(s => s.id === ${want}).cols`);
   await waitFor(`!document.getElementById('rate').hidden`, 10000, 'rating overlay');
   await key('Digit4', '4', true, 50);
-  await waitFor(`${P}.qi === 3`, 5000, 'rated with key 4');
+  await waitFor(`${P}.qi === ${tut + 3}`, 5000, 'rated with key 4');
 
   const s = await ev(`${P}.session`);
-  check(s.attempts.length === 5, `5 attempts recorded: ${s.attempts.map((a) => a.outcome + (a.rating ? '/' + a.rating : '')).join(' ')}`);
-  check(s.attempts[0].rating === 2 && s.attempts[4].rating === 4, 'ratings stored on the wins');
+  check(s.attempts.length === tut + 5, `${tut + 5} attempts recorded: ${s.attempts.map((a) => a.outcome + (a.rating ? '/' + a.rating : '')).join(' ')}`);
+  check(s.attempts.slice(0, tut).every((a) => a.kind === 'tutorial' && a.outcome === 'win' && !a.rating),
+    'tutorial wins recorded, with no rating');
+  check(s.attempts[tut].rating === 2 && s.attempts[tut + 4].rating === 4, 'ratings stored on the wins');
   const gaps = [];
   for (let i = 1; i < s.log.length; i++) {
     const d = (s.log[i][2] - s.log[i - 1][2] + 256) % 256;

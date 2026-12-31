@@ -174,6 +174,24 @@ def main():
         page()
 
     # ---- the player
+    def sx(b):
+        return b - 256 if b > 127 else b    # board_x: signed pixels from its place
+
+    CHARGED = sym.get('BLOCK_FIRE_THRESHOLD', 56)
+
+    def steer(col):
+        # the stick toward the column, or none while on it, or while the
+        # board's drift is bringing it here (a person waits for it)
+        tc, bx = R('target_col'), sx(R('board_x'))
+        drift, st['bx'] = bx - st.get('bx', bx), bx
+        if tc == col:
+            return STICK_NONE
+        if tc == 0xFF:                  # not under the board: walk toward it
+            return STICK_LEFT if R('player_x') > 80 + bx else STICK_RIGHT
+        if drift and (col < tc) == (drift > 0):
+            return STICK_NONE
+        return STICK_LEFT if tc > col else STICK_RIGHT
+
     def plan():
         """The next action: ('melt', col, needed) or ('turn',)."""
         grid = cols_to_int([R('grid', k) for k in range(5)])
@@ -226,18 +244,24 @@ def main():
                 frame()
             continue
         col, needed = act[1], act[2]
-        while R('game_mode') == M['shape'] and R('target_col') != col:
-            frame(STICK_LEFT if R('target_col') > col or R('target_col') == 0xFF and R('player_x') > 80 else STICK_RIGHT)
-        if R('game_mode') != M['shape']:
-            continue
+        walk = 0
+        st['bx'] = sx(R('board_x'))
+        while R('game_mode') == M['shape'] and R('target_col') != col and walk < 600:
+            walk += 1
+            frame(steer(col))
+        if R('game_mode') != M['shape'] or R('target_col') != col:
+            continue                    # (out of reach this time: plan again)
         if rng.random() < a.abort:
             shown['aborts'] += 1
             for _ in range(rng.randint(8, 40)):
                 frame(fire=True)
             frame()
         before = [R('grid', k) for k in range(5)]
-        for _ in range(200):
-            frame(fire=True)
+        for _ in range(300):
+            # charge, keeping under the column (a board can drift): a full
+            # charge shoots the moment it's under a block, so let go while off it
+            on = R('target_col') == col
+            frame(steer(col), fire=on or R('player_fire') < CHARGED - 8)
             if [R('grid', k) for k in range(5)] != before or R('game_mode') != M['shape']:
                 break
         frame()
