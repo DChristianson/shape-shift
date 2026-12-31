@@ -52,12 +52,14 @@ def main():
     ap.add_argument('--hesitate', type=float, default=30)
     ap.add_argument('--error', type=float, default=0.05)
     ap.add_argument('--abort', type=float, default=0.1)
-    ap.add_argument('--shift', type=int, default=1, help='1-10 (0 is the tutorial)')
+    ap.add_argument('--shift', type=int, default=1, help='1 to num_shifts - 1 (0 is the tutorial)')
     ap.add_argument('--player', default='bot')
     a = ap.parse_args()
 
     study = json.load(open(a.study))
     LS = study.get('level_step', 16)  # level_counter: shift * LS + position
+    a.shift = max(1, min(study.get('num_shifts', 11) - 1, a.shift))
+    BOARD = study['shift_board'][a.shift] if 'shift_board' in study else 1
     sym = {}
     for line in open(a.sym):
         p = line.split()
@@ -116,16 +118,18 @@ def main():
         if q and q['kind'] == 'tutorial':
             if mode == M['title']:
                 ram[study['ram']['game_opts']] &= ~study['opt_shift1'] & 0xff
-        elif st['handoff'] and mode in M['win_exit']:
-            ram[off('level_counter')] = a.shift * LS
+        elif (st['handoff'] or q) and mode in M['win_exit']:
+            ram[off('level_counter')] = a.shift * LS + BOARD - 1
         elif q and mode in M['override']:
             cols = q['shape']['cols']
             for k in range(5):
                 ram[off('target_shape', k)] = cols[k]
                 ram[study['ram']['grid_test'] + k] = cols[k]
             ram[study['ram']['test_rot']] = 0
-            ram[off('level_counter')] = a.shift * LS + 1
+            ram[off('level_counter')] = a.shift * LS + BOARD
             ram[off('tank_dry')] = 0
+        elif q and mode == M['shape'] and 'tutor_flags' in study['ram']:
+            ram[study['ram']['tutor_flags']] &= ~study['regrow_bit'] & 0xff  # no regrowth
         if st['handoff'] and mode in M['override']:
             st['handoff'] = False
         if mode != st['prev_mode']:

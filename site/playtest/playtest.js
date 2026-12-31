@@ -6,16 +6,20 @@
 // The override (checked on the headless harness: scripts/playtest/poke_check.py):
 // whenever the target forms or a board enters (study.modes.override), write
 // the shape into target_shape and grid_test, clear test_rot, set
-// level_counter to shift * LS + 1 (LS: study.level_step; never a shift's
-// first board or its boss)
-// and fill the tank. Only bytes that differ are written, and the writes are
+// level_counter to shift * LS + study.shift_board[shift] (LS:
+// study.level_step; never a shift's first board or its boss, and never a
+// board that starts with a block missing) and fill the tank. In play, clear
+// tutor_flags' regrow bit (study.regrow_bit), so no block grows back.
+// Movement and speed are the shift's own. Each win's exit also sets
+// level_counter to the position before the shift's board (as the tutorial's
+// handoff below), so the next board enters on it from its first frame. Only bytes that differ are written, and the writes are
 // idempotent, so it doesn't matter where in a frame they land.
 //
 // The tutorial: first, study.tutorial of the game's own tutorial boards
 // (shift 0, its first boards: no override; the page holds the title on
 // TUTORIAL, clearing game_opts' OPT_SHIFT1). After the last one's win, in its
-// exit (study.modes.win_exit), level_counter goes to shift * LS: the
-// position before the shift's first, so the next level is shift * LS + 1,
+// exit (study.modes.win_exit), level_counter goes to shift * LS + board - 1: the
+// position before the shift's board, so the next level is that board,
 // a pour and the override, not the tutorial's next page. Its attempts are
 // kind 'tutorial', id 'tutorial-<board>': no rating, no limit (the game
 // tries a failed tutorial board again itself).
@@ -34,7 +38,9 @@
   const SAVE_PREFIX = 'shape-shift-playtest:';
   const MAX_ATTEMPTS = 3;
   const params = new URLSearchParams(location.search);
-  const SHIFT = Math.max(1, Math.min(10, parseInt(params.get('shift') || '1', 10) || 1)); // 0 is the tutorial
+  const SHIFT_ASKED = parseInt(params.get('shift') || '1', 10) || 1; // 0 is the tutorial
+  let SHIFT = 1;            // SHIFT_ASKED, within 1 to study.num_shifts - 1
+  let BOARD = 1;            // level_counter's position in the shift (study.shift_board)
 
   const $ = (id) => document.getElementById(id);
   const Stellerator = $6502.Stellerator;
@@ -63,6 +69,8 @@
   async function load() {
     study = await (await fetch('study.json', { cache: 'no-cache' })).json();
     LS = study.level_step || 16;
+    SHIFT = Math.max(1, Math.min((study.num_shifts || 11) - 1, SHIFT_ASKED));
+    BOARD = study.shift_board ? study.shift_board[SHIFT] : 1;
     offsets = [];
     for (const f of study.fields) {
       for (let k = 0; k < f.size; k++) offsets.push(f.offset + k);
@@ -208,8 +216,9 @@
     const mode = ram[off('game_mode')];
     const q = queue[qi];
     if (q && q.kind === 'tutorial') tutorialHold(ram, mode);
-    else if (handoff && study.modes.win_exit.includes(mode)) poke(ram, [[off('level_counter'), SHIFT * LS]]);
+    else if ((handoff || q) && study.modes.win_exit.includes(mode)) poke(ram, [[off('level_counter'), SHIFT * LS + BOARD - 1]]);
     else if (q && study.modes.override.includes(mode)) override(ram, q.shape);
+    else if (q && mode === study.modes.shape) noRegrow(ram);
     if (handoff && study.modes.override.includes(mode)) handoff = false;
     if (mode !== prevMode) modeChange(prevMode, mode, ram);
     prevMode = mode;
@@ -235,13 +244,19 @@
 
   function override(ram, shape) {
     const want = [];
-    const level = SHIFT * LS + 1;
+    const level = SHIFT * LS + BOARD;
     for (let k = 0; k < 5; k++) {
       want.push([off('target_shape', k), shape.cols[k]]);
       want.push([study.ram.grid_test + k, shape.cols[k]]);
     }
     want.push([study.ram.test_rot, 0], [off('level_counter'), level], [off('tank_dry'), 0]);
     poke(ram, want);
+  }
+
+  // play: no block grows back (the game sets the bit in each entrance)
+  function noRegrow(ram) {
+    const o = study.ram.tutor_flags;
+    if (o !== undefined && ram[o] & study.regrow_bit) poke(ram, [[o, ram[o] & ~study.regrow_bit]]);
   }
 
   function targetMatches(ram, shape) {
