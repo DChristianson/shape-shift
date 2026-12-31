@@ -389,9 +389,10 @@ def emit(shapes, diffs, tiers, packed, argv, out, pools=None):
 
 def build_pools(shapes, diffs, n_pools, pool_size, choices, finals, n_pool_shapes, seed):
     """The library for random picks: n_pool_shapes spread evenly over the
-    rated list, then `choices` bosses for each of the first n_pools - finals
-    shifts, a step harder: just past the top of the next shift's pool (from
-    the shapes between, not in the pools). Shift s (from 1) draws from the
+    rated list, then `choices` bosses (1: a fixed boss) for each of the
+    first n_pools - finals shifts, a step harder: just past the top of the
+    next shift's pool (from the shapes between, not in the pools), so
+    harder than every shape its shift or the next can pick. Shift s (from 1) draws from the
     pool_size pool shapes from its start (overlapping its neighbours')."""
     import random
     keep = pick_even(0, len(shapes), n_pool_shapes)
@@ -572,9 +573,9 @@ def main():
     ap.add_argument('--limit', type=int, help='keep at most this many (after sorting)')
     ap.add_argument('--pools', type=int, metavar='N',
                     help='a library for N shifts\' random picks (see build_pools)')
-    ap.add_argument('--pool-shapes', type=int, default=166)
+    ap.add_argument('--pool-shapes', type=int, default=232)
     ap.add_argument('--pool-size', type=int, default=16)
-    ap.add_argument('--boss-choices', type=int, default=4)
+    ap.add_argument('--boss-choices', type=int, default=1)
     ap.add_argument('--pool-finals', type=int, default=2,
                     help="the last shifts, whose bosses are the final bosses")
     g = ap.add_argument_group('difficulty weights, in frames')

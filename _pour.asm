@@ -381,6 +381,7 @@ pour_edge
     ENDIF
 
 ; A = x, X = object (0 P0, 1 P1, 2 M0, 3 M1, 4 BL): as the game's resp_obj
+    IN_ONE_PAGE 24                  ; (its loop must not cross a page)
     CHROME_RESP pour_resp
 
 ; the end of vblank: wait out the timer, then a kernel at cycle 35-36 of

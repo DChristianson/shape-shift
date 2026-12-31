@@ -1,7 +1,8 @@
 ; bank 7: the tutorial (shift 0), once a frame in overscan from logic_tick.
 ;
-; tutor_flags_tick, first: the board's flags (TUTOR_FLAGS, from
-; scripts/tutorial.py: the tutorial's, else 0) in tutor_flags, for the
+; tutor_flags_tick, first: the board's flags (LEVEL_FLAGS, by level_counter:
+; the tutorial's from scripts/tutorial.py, then the shift table's) in
+; tutor_flags, for the
 ; movement (bank 6, this frame) and the blinds (bank 0, the next): in play
 ; and the entrances before it.
 ;
@@ -37,12 +38,8 @@ tint_r     = grid_copy_3    ; (a turn's scratch)
             cmp #GM_ENTER_ROWS
             bne ._flags_done                ; an exit's (or not a board's)
 ._flags_set
-            lda #0
             ldy level_counter
-            cpy #TUTOR_BOARDS
-            bcs ._flags_save                ; not the tutorial: none
-            lda TUTOR_FLAGS,y
-._flags_save
+            lda LEVEL_FLAGS,y
             sta tutor_flags
 ._flags_done
             JMP_LBL logic_rules
@@ -160,6 +157,7 @@ easy_tick
 TINT_ROW_BIT
     byte $80, $40, $20, $10, $08
 
-; each board's flags (scripts/tutorial.py)
-TUTOR_FLAGS
-    TUTOR_FLAG_TABLE
+; each board's flags, by level_counter: the tutorial's (scripts/tutorial.py),
+; then the shift table's (SHIFT_COL_LEVEL_FLAGS)
+LEVEL_FLAGS
+    SHIFT_COLUMN SHIFT_COL_LEVEL_FLAGS

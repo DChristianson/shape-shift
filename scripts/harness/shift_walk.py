@@ -36,7 +36,7 @@ def pick(s, p):
     h = R('game_seed') ^ romb('SHIFT_SALT', s)
     if p == SS:
         b = romb('SHIFT_BOSS', s)
-        return b if b >= sym['NUM_SHAPES'] else b + (h >> 6)
+        return b if b >= sym['NUM_SHAPES'] else b + ((h >> 6) & (sym.get('BOSS_CHOICES', 4) - 1))
     return romb('SHIFT_POOL', s) + ((h + romb('PICK_STEPS', (h >> 4 & 7) * 8 + p)) & 15)
 m = Machine(data); m.cpu.pc = m.read(0xFFFC) | (m.read(0xFFFD) << 8)
 R = lambda n, k=0: m.ram[sym[n] - 0x80 + k]

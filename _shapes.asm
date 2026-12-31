@@ -3,18 +3,18 @@
 
 NUM_SHAPES = 254
 SHAPES_PACKED = 0 ; 5 bytes, one per column, row 0 in bit 7
-POOL_SHAPES = 166 ; the pools' shapes, easiest first; the bosses after
+POOL_SHAPES = 232 ; the pools' shapes, easiest first; the bosses after
 POOL_SIZE = 16   ; a shift's pool: its shapes from SHIFT_POOL
-BOSS_CHOICES = 4 ; a shift's bosses, from SHIFT_BOSS
+BOSS_CHOICES = 1 ; a shift's bosses, from SHIFT_BOSS
 NUM_POOLS = 24   ; game shifts 1 to NUM_POOLS
 POOL_FINALS = 2 ; the last shifts' bosses are the final bosses
   MAC POOL_STARTS ; by shift from 1: its pool's first shape
-    byte 0, 7, 13, 20, 26, 33, 39, 46, 52, 59, 65, 72
-    byte 78, 85, 91, 98, 104, 111, 117, 124, 130, 137, 143, 150
+    byte 0, 9, 19, 28, 38, 47, 56, 66, 75, 85, 94, 103
+    byte 113, 122, 131, 141, 150, 160, 169, 178, 188, 197, 207, 216
   ENDM
   MAC POOL_BOSSES ; by shift from 1 (but the last POOL_FINALS): its first boss
-    byte 166, 170, 174, 178, 182, 186, 190, 194, 198, 202, 206, 210
-    byte 214, 218, 222, 226, 230, 234, 238, 242, 246, 250
+    byte 232, 233, 234, 235, 236, 237, 238, 239, 240, 241, 242, 243
+    byte 244, 245, 246, 247, 248, 249, 250, 251, 252, 253
   ENDM
   MAC POOL_SALTS ; by shift from 1: mixed with the game's seed
     byte 68, 32, 130, 60, 253, 230, 241, 194, 107, 48, 249, 14
@@ -22,402 +22,402 @@ POOL_FINALS = 2 ; the last shifts' bosses are the final bosses
   ENDM
 
 ; tier 0
-;   0  .#### ##### .###. ##### ####.  21 cells 7.4s: 4 shots 2 turns 4 stops 4 aim, 2 rot
-;   1  ..##. ##### ###.. ##### #####  20 cells 8.7s: 5 shots 2 turns 3 stops 5 aim, 4 rot
-;   2  .##.. ###.# ##### ##### #.###  20 cells 9.2s: 5 shots 2 turns 4 stops 5 aim, 4 rot
-;   3  ...#. .#.## ##### ##### #####  19 cells 9.6s: 6 shots 0 turns 4 stops 6 aim, 4 rot
-;   4  ..### .#### ##### ##.## #..##  19 cells 9.9s: 6 shots 1 turns 4 stops 6 aim, 4 rot
-;   5  ..### ..##. ##### ##### #.###  19 cells 10.3s: 6 shots 2 turns 4 stops 6 aim, 4 rot
-;   6  .#### .###. ###.. ##### ###.#  19 cells 10.3s: 6 shots 2 turns 4 stops 6 aim, 4 rot
-;   7  .#.## ##.## ##.## ##### ...##  18 cells 10.6s: 7 shots 1 turns 3 stops 7 aim, 4 rot
-;   8  .#.## ##### ###.. ####. ##.##  19 cells 10.8s: 6 shots 2 turns 5 stops 6 aim, 4 rot
-;   9  .#### .#### ....# ##### #.###  18 cells 10.9s: 7 shots 2 turns 3 stops 7 aim, 4 rot
-;  10  .#### ...## ##### .#.## ##.##  18 cells 11.1s: 7 shots 1 turns 4 stops 7 aim, 4 rot
-;  11  ...## .#### ##### .##.. #####  18 cells 11.4s: 7 shots 2 turns 4 stops 7 aim, 4 rot
-;  12  ..### #.### #.### ####. .###.  18 cells 11.4s: 7 shots 2 turns 4 stops 7 aim, 4 rot
-;  13  .##.# ###.# ##### ###.. ..###  18 cells 11.4s: 7 shots 2 turns 4 stops 7 aim, 4 rot
-;  14  .#.## .###. ####. ###.. #####  18 cells 11.6s: 7 shots 1 turns 5 stops 7 aim, 4 rot
-;  15  ...## .#### ####. .#### ##.##  18 cells 11.9s: 7 shots 2 turns 5 stops 7 aim, 4 rot
-;  16  ..### .##.. ##### ##### #.##.  18 cells 11.9s: 7 shots 2 turns 5 stops 7 aim, 4 rot
-;  17  .#.#. ##.## .#### ####. ####.  18 cells 11.9s: 7 shots 2 turns 5 stops 7 aim, 4 rot
-;  18  .#### ...#. ####. ####. #####  18 cells 11.9s: 7 shots 2 turns 5 stops 7 aim, 4 rot
-;  19  ...## ####. ###.. ####. ####.  17 cells 12.0s: 8 shots 2 turns 3 stops 8 aim, 4 rot
-;  20  ..### ....# ##### .#### ##.##  17 cells 12.2s: 8 shots 1 turns 4 stops 8 aim, 4 rot
-;  21  .#.## ##### ...#. ##### ##.##  18 cells 12.2s: 7 shots 3 turns 5 stops 7 aim, 4 rot
-;  22  .#.## ####. ###.. ##### .##.#  18 cells 12.4s: 7 shots 2 turns 6 stops 7 aim, 4 rot
-;  23  ...## ...## ####. ##### .####  17 cells 12.5s: 8 shots 2 turns 4 stops 8 aim, 4 rot
-;  24  ..### ...## ####. ##### ###..  17 cells 12.5s: 8 shots 2 turns 4 stops 8 aim, 4 rot
-;  25  .##.# ..#.# .#### .#### ####.  17 cells 12.5s: 8 shots 2 turns 4 stops 8 aim, 4 rot
-;  26  ..#.# #.#.# ##### ..### .####  17 cells 12.7s: 8 shots 1 turns 5 stops 8 aim, 4 rot
-;  27  #..## ##### ..##. ####. ##.##  18 cells 12.8s: 7 shots 3 turns 6 stops 7 aim, 4 rot
-;  28  ...#. ##### ..### ##### .##.#  17 cells 13.0s: 8 shots 2 turns 5 stops 8 aim, 4 rot
-;  29  ...## ##### ####. #.### ..##.  17 cells 13.0s: 8 shots 2 turns 5 stops 8 aim, 4 rot
-;  30  ..#.# ##### .#.## ##.## .#.##  17 cells 13.0s: 8 shots 2 turns 5 stops 8 aim, 4 rot
-;  31  ..### ..### ###.. ##### .#.##  17 cells 13.0s: 8 shots 2 turns 5 stops 8 aim, 4 rot
-;  32  .#... .#### ##### ####. #..##  17 cells 13.0s: 8 shots 2 turns 5 stops 8 aim, 4 rot
+;   0  ..### .###. ##### ##### #####  21 cells 7.2s: 4 shots 1 turns 3 stops 4 aim, 4 rot
+;   1  ...## ##### ###.. ##### #####  20 cells 8.2s: 5 shots 2 turns 2 stops 5 aim, 4 rot
+;   2  #.### #.### ###.. ##### ##.##  20 cells 8.7s: 5 shots 2 turns 3 stops 5 aim, 4 rot
+;   3  .##.. ##### .#### ####. #####  20 cells 9.2s: 5 shots 2 turns 4 stops 5 aim, 4 rot
+;   4  .#.## .#.#. .#### ##### #####  19 cells 9.4s: 6 shots 1 turns 3 stops 6 aim, 4 rot
+;   5  ..#.# ###.# ##### ##### ###..  19 cells 9.8s: 6 shots 2 turns 3 stops 6 aim, 4 rot
+;   6  .#.#. ##### ##... ##### #####  19 cells 9.9s: 6 shots 1 turns 4 stops 6 aim, 4 rot
+;   7  ..#.# ##### ##### .###. ####.  19 cells 10.3s: 6 shots 2 turns 4 stops 6 aim, 4 rot
+;   8  .#.## ##### #.### #.### #..##  19 cells 10.3s: 6 shots 2 turns 4 stops 6 aim, 4 rot
+;   9  #..## ##.#. ##.## .#### #####  19 cells 10.3s: 6 shots 2 turns 4 stops 6 aim, 4 rot
+;  10  .##.# .##.# ..### .#### #####  18 cells 10.6s: 7 shots 1 turns 3 stops 7 aim, 4 rot
+;  11  .#..# ##### ##### ###.. #.###  19 cells 10.8s: 6 shots 2 turns 5 stops 6 aim, 4 rot
+;  12  #...# ##### ##### #.### #..##  19 cells 10.8s: 6 shots 2 turns 5 stops 6 aim, 4 rot
+;  13  ...#. ##### .#### ..### #####  18 cells 11.1s: 7 shots 1 turns 4 stops 7 aim, 4 rot
+;  14  .#.## .#.## ####. ###.. #####  18 cells 11.1s: 7 shots 1 turns 4 stops 7 aim, 4 rot
+;  15  .#.## ####. ####. ##### .###.  19 cells 11.3s: 6 shots 2 turns 6 stops 6 aim, 4 rot
+;  16  ...## ##### ####. ###.. #.###  18 cells 11.4s: 7 shots 2 turns 4 stops 7 aim, 4 rot
+;  17  ..### #.### ##### ...## ####.  18 cells 11.4s: 7 shots 2 turns 4 stops 7 aim, 4 rot
+;  18  .#.## ##### ####. #.##. #.##.  18 cells 11.4s: 7 shots 2 turns 4 stops 7 aim, 4 rot
+;  19  #...# #..## ##.## ##### ##.##  18 cells 11.4s: 7 shots 2 turns 4 stops 7 aim, 4 rot
+;  20  ...#. ##### ....# ##### #####  17 cells 11.7s: 8 shots 1 turns 3 stops 8 aim, 4 rot
+;  21  ...#. ##.## ##### ##### .#.##  18 cells 11.9s: 7 shots 2 turns 5 stops 7 aim, 4 rot
+;  22  ..#.# ##### ##### ##.## #...#  18 cells 11.9s: 7 shots 2 turns 5 stops 7 aim, 4 rot
+;  23  ..### ###.. ####. ##### #.##.  18 cells 11.9s: 7 shots 2 turns 5 stops 7 aim, 4 rot
+;  24  .#.#. ##.## ##### .##.. #####  18 cells 11.9s: 7 shots 2 turns 5 stops 7 aim, 4 rot
+;  25  .##.# .#### .###. ##### ##..#  18 cells 11.9s: 7 shots 2 turns 5 stops 7 aim, 4 rot
+;  26  #...# ##..# ##### ####. #.###  18 cells 11.9s: 7 shots 2 turns 5 stops 7 aim, 4 rot
+;  27  .#### .##.. .###. ####. ####.  17 cells 12.0s: 8 shots 2 turns 3 stops 8 aim, 4 rot
+;  28  ..#.# ##### ....# ##### .####  17 cells 12.2s: 8 shots 1 turns 4 stops 8 aim, 4 rot
+;  29  .#### ...## ##### ##..# ##..#  17 cells 12.2s: 8 shots 1 turns 4 stops 8 aim, 4 rot
+;  30  ...## ...## ...## ##### #####  16 cells 12.4s: 9 shots 0 turns 3 stops 9 aim, 4 rot
+;  31  .#.## ##### ..##. .#### ####.  18 cells 12.4s: 7 shots 2 turns 6 stops 7 aim, 4 rot
+;  32  ...#. .###. ####. ##### ###.#  17 cells 12.5s: 8 shots 2 turns 4 stops 8 aim, 4 rot
+;  33  ...## ##### ###.. #.### #.##.  17 cells 12.5s: 8 shots 2 turns 4 stops 8 aim, 4 rot
+;  34  ..### .#### .###. ####. ##.#.  17 cells 12.5s: 8 shots 2 turns 4 stops 8 aim, 4 rot
+;  35  .#.## ##### #..## #..## #..##  17 cells 12.5s: 8 shots 2 turns 4 stops 8 aim, 4 rot
+;  36  ....# .#.## .###. ##### #####  17 cells 12.7s: 8 shots 1 turns 5 stops 8 aim, 4 rot
+;  37  .#.#. .#### .##.. ##### ####.  17 cells 12.7s: 8 shots 1 turns 5 stops 8 aim, 4 rot
+;  38  ##..# .#### .##.. ##### #.###  18 cells 12.8s: 7 shots 3 turns 6 stops 7 aim, 4 rot
+;  39  ...#. .#### ##### ..### ####.  17 cells 13.0s: 8 shots 2 turns 5 stops 8 aim, 4 rot
+;  40  ...## #..## #.##. ##### ###.#  17 cells 13.0s: 8 shots 2 turns 5 stops 8 aim, 4 rot
+;  41  ..#.. #.### ##### ##.## #..##  17 cells 13.0s: 8 shots 2 turns 5 stops 8 aim, 4 rot
+;  42  ..#.# ###.# .#### ##### ..##.  17 cells 13.0s: 8 shots 2 turns 5 stops 8 aim, 4 rot
+;  43  ..##. ##### .#... ####. #####  17 cells 13.0s: 8 shots 2 turns 5 stops 8 aim, 4 rot
+;  44  ..### #.#.. ###.. ##### .####  17 cells 13.0s: 8 shots 2 turns 5 stops 8 aim, 4 rot
+;  45  .#... ##.## ##### ##.## .#.##  17 cells 13.0s: 8 shots 2 turns 5 stops 8 aim, 4 rot
 ; tier 1
-;  33  .#.## .###. .#### ..##. #####  17 cells 13.0s: 8 shots 2 turns 5 stops 8 aim, 4 rot
-;  34  .#### ...## ####. ##.## ##..#  17 cells 13.0s: 8 shots 2 turns 5 stops 8 aim, 4 rot
-;  35  .#### ....# .#### .##.# ###.#  16 cells 13.1s: 9 shots 2 turns 3 stops 9 aim, 4 rot
-;  36  ..##. ...#. ##### ##### ..###  16 cells 13.2s: 9 shots 1 turns 4 stops 9 aim, 4 rot
-;  37  ...## ##.#. ##.## ##### ##..#  17 cells 13.3s: 8 shots 3 turns 5 stops 8 aim, 4 rot
-;  38  ...## ####. .###. ##### .#.##  17 cells 13.5s: 8 shots 2 turns 6 stops 8 aim, 4 rot
-;  39  ..### .###. ##### ##.#. .#.##  17 cells 13.5s: 8 shots 2 turns 6 stops 8 aim, 4 rot
-;  40  .#.#. ##.## ##.#. ##### #.##.  17 cells 13.5s: 8 shots 2 turns 6 stops 8 aim, 4 rot
-;  41  #...# ###.# ..### .#### ###.#  17 cells 13.5s: 8 shots 2 turns 6 stops 8 aim, 4 rot
-;  42  ...## ...#. ##### ###.. #####  16 cells 13.6s: 9 shots 2 turns 4 stops 9 aim, 4 rot
-;  43  ..### #.### ###.# ###.# ....#  16 cells 13.6s: 9 shots 2 turns 4 stops 9 aim, 4 rot
-;  44  ...#. ...## .#### ##### .####  16 cells 13.8s: 9 shots 1 turns 5 stops 9 aim, 4 rot
-;  45  ..### ..### ##### ##..# .#..#  16 cells 13.8s: 9 shots 1 turns 5 stops 9 aim, 4 rot
-;  46  .#.## ##.#. ##### .#.## ##..#  17 cells 13.8s: 8 shots 3 turns 6 stops 8 aim, 4 rot
-;  47  .#.#. ##.## .#### ##### #...#  17 cells 14.0s: 8 shots 2 turns 7 stops 8 aim, 4 rot
-;  48  ...#. ..### ###.. ##### .####  16 cells 14.1s: 9 shots 2 turns 5 stops 9 aim, 4 rot
-;  49  ...## ..##. ..### ##### #.###  16 cells 14.1s: 9 shots 2 turns 5 stops 9 aim, 4 rot
-;  50  ...## ####. ...## ##### .##.#  16 cells 14.1s: 9 shots 2 turns 5 stops 9 aim, 4 rot
-;  51  ..#.. ##### .#### ..### ###..  16 cells 14.1s: 9 shots 2 turns 5 stops 9 aim, 4 rot
-;  52  ..##. ..#.. #.### ##### ###.#  16 cells 14.1s: 9 shots 2 turns 5 stops 9 aim, 4 rot
-;  53  ..### ..### .#### ###.. #.##.  16 cells 14.1s: 9 shots 2 turns 5 stops 9 aim, 4 rot
-;  54  .#... .#### ###.. ####. .####  16 cells 14.1s: 9 shots 2 turns 5 stops 9 aim, 4 rot
-;  55  .#.## .#### ...#. ..### #####  16 cells 14.1s: 9 shots 2 turns 5 stops 9 aim, 4 rot
-;  56  .#### ##... ##... .#### ##.##  16 cells 14.1s: 9 shots 2 turns 5 stops 9 aim, 4 rot
-;  57  ...## ...## .#### .##.. #####  15 cells 14.3s: 10 shots 1 turns 4 stops 10 aim, 4 rot
-;  58  .##.# ..### ####. ####. #..##  17 cells 14.3s: 8 shots 3 turns 7 stops 8 aim, 4 rot
-;  59  .#### ..##. ..### .###. ####.  16 cells 14.4s: 9 shots 3 turns 5 stops 9 aim, 4 rot
-;  60  ...## ..##. #.### ##### #.##.  16 cells 14.6s: 9 shots 2 turns 6 stops 9 aim, 4 rot
-;  61  ..#.. .##.# .#### ##### ##.#.  16 cells 14.6s: 9 shots 2 turns 6 stops 9 aim, 4 rot
-;  62  ..#.# .#### ###.. ..##. #####  16 cells 14.6s: 9 shots 2 turns 6 stops 9 aim, 4 rot
-;  63  ..##. ###.. ##### .##.# ##..#  16 cells 14.6s: 9 shots 2 turns 6 stops 9 aim, 4 rot
-;  64  ..### ###.. .##.. .#### ##.##  16 cells 14.6s: 9 shots 2 turns 6 stops 9 aim, 4 rot
-;  65  .#..# ##.## ##### ..#.. ####.  16 cells 14.6s: 9 shots 2 turns 6 stops 9 aim, 4 rot
+;  46  .#.#. .#### ##### ..#.. #####  17 cells 13.0s: 8 shots 2 turns 5 stops 8 aim, 4 rot
+;  47  .##.. ###.# ##### #..## #..##  17 cells 13.0s: 8 shots 2 turns 5 stops 8 aim, 4 rot
+;  48  .#### .###. ###.. ..##. #####  17 cells 13.0s: 8 shots 2 turns 5 stops 8 aim, 4 rot
+;  49  ...#. ####. ##### #.... #####  16 cells 13.1s: 9 shots 2 turns 3 stops 9 aim, 4 rot
+;  50  ...## .#### ##.## ##..# ##..#  16 cells 13.2s: 9 shots 1 turns 4 stops 9 aim, 4 rot
+;  51  ..### ##### ##.## #..## ....#  16 cells 13.2s: 9 shots 1 turns 4 stops 9 aim, 4 rot
+;  52  ...## ##.## ####. #.##. #.###  17 cells 13.3s: 8 shots 3 turns 5 stops 8 aim, 4 rot
+;  53  ...#. ##.## ####. .#### ####.  17 cells 13.5s: 8 shots 2 turns 6 stops 8 aim, 4 rot
+;  54  ..#.# ##### ####. .#### ..##.  17 cells 13.5s: 8 shots 2 turns 6 stops 8 aim, 4 rot
+;  55  ..### ####. ..##. ##### .##.#  17 cells 13.5s: 8 shots 2 turns 6 stops 8 aim, 4 rot
+;  56  .#.#. .#### ####. ..### ####.  17 cells 13.5s: 8 shots 2 turns 6 stops 8 aim, 4 rot
+;  57  .###. ..### ##### .#.## ##..#  17 cells 13.5s: 8 shots 2 turns 6 stops 8 aim, 4 rot
+;  58  ....# #.### #.### ###.# ##..#  16 cells 13.6s: 9 shots 2 turns 4 stops 9 aim, 4 rot
+;  59  ...## ..### ##### .#### ##...  16 cells 13.6s: 9 shots 2 turns 4 stops 9 aim, 4 rot
+;  60  ..### ..##. ..### ####. ####.  16 cells 13.6s: 9 shots 2 turns 4 stops 9 aim, 4 rot
+;  61  .##.# ..#.# .##.# .#### ###.#  16 cells 13.6s: 9 shots 2 turns 4 stops 9 aim, 4 rot
+;  62  ...## ..### .##.. ##### ####.  16 cells 13.8s: 9 shots 1 turns 5 stops 9 aim, 4 rot
+;  63  ..### ..#.. .###. ####. #####  16 cells 13.8s: 9 shots 1 turns 5 stops 9 aim, 4 rot
+;  64  ..#.# .#### ###.. .#### ##.##  17 cells 13.8s: 8 shots 3 turns 6 stops 8 aim, 4 rot
+;  65  #..## ####. ...## ####. ##.##  17 cells 13.8s: 8 shots 3 turns 6 stops 8 aim, 4 rot
+;  66  #...# ##.## .#### ##### #...#  17 cells 14.0s: 8 shots 2 turns 7 stops 8 aim, 4 rot
+;  67  ....# ###.# .#### ####. .###.  16 cells 14.1s: 9 shots 2 turns 5 stops 9 aim, 4 rot
+;  68  ...#. ##.## ##### ##### .#...  16 cells 14.1s: 9 shots 2 turns 5 stops 9 aim, 4 rot
+;  69  ...## .#.## .#### ###.# ###..  16 cells 14.1s: 9 shots 2 turns 5 stops 9 aim, 4 rot
+;  70  ...## ##.## ##### ..##. .###.  16 cells 14.1s: 9 shots 2 turns 5 stops 9 aim, 4 rot
+;  71  ..#.. .#### ##### ##... .####  16 cells 14.1s: 9 shots 2 turns 5 stops 9 aim, 4 rot
+;  72  ..#.# .##.# .##.# ##### #..##  16 cells 14.1s: 9 shots 2 turns 5 stops 9 aim, 4 rot
+;  73  ..##. ..### .#### ###.# ###..  16 cells 14.1s: 9 shots 2 turns 5 stops 9 aim, 4 rot
+;  74  ..### ..#.. ###.. ##### ##.##  16 cells 14.1s: 9 shots 2 turns 5 stops 9 aim, 4 rot
+;  75  ..### ###.. .#### ###.. ..###  16 cells 14.1s: 9 shots 2 turns 5 stops 9 aim, 4 rot
+;  76  .#... ##### ##... .#### ##.##  16 cells 14.1s: 9 shots 2 turns 5 stops 9 aim, 4 rot
+;  77  .#.## .#.## ##### ###.. ..##.  16 cells 14.1s: 9 shots 2 turns 5 stops 9 aim, 4 rot
+;  78  .###. ##### .#..# ##..# ##..#  16 cells 14.1s: 9 shots 2 turns 5 stops 9 aim, 4 rot
+;  79  ...#. .#### .#### ###.. ####.  16 cells 14.2s: 9 shots 1 turns 6 stops 9 aim, 4 rot
+;  80  ...## .#.## ##.## ##### ....#  15 cells 14.3s: 10 shots 1 turns 4 stops 10 aim, 4 rot
+;  81  .#..# ##.## .###. ##### #..##  17 cells 14.3s: 8 shots 3 turns 7 stops 8 aim, 4 rot
+;  82  ...## ##.## ##### #.##. ...##  16 cells 14.4s: 9 shots 3 turns 5 stops 9 aim, 4 rot
+;  83  ....# ##.## .#### .#### ##.#.  16 cells 14.6s: 9 shots 2 turns 6 stops 9 aim, 4 rot
+;  84  ...#. ##### ####. #.### ..#.#  16 cells 14.6s: 9 shots 2 turns 6 stops 9 aim, 4 rot
+;  85  ...## #.### ####. ..##. .####  16 cells 14.6s: 9 shots 2 turns 6 stops 9 aim, 4 rot
+;  86  ..#.. #.### ####. ##### ..##.  16 cells 14.6s: 9 shots 2 turns 6 stops 9 aim, 4 rot
+;  87  ..#.# #.#.# ##### ##.#. #..##  16 cells 14.6s: 9 shots 2 turns 6 stops 9 aim, 4 rot
+;  88  ..##. .#### ##### ##..# .#..#  16 cells 14.6s: 9 shots 2 turns 6 stops 9 aim, 4 rot
+;  89  ..### .##.. ##### #.### ..#.#  16 cells 14.6s: 9 shots 2 turns 6 stops 9 aim, 4 rot
+;  90  ..### ##### ..#.. ##### #...#  16 cells 14.6s: 9 shots 2 turns 6 stops 9 aim, 4 rot
+;  91  .#..# ##.## .#### ##... .####  16 cells 14.6s: 9 shots 2 turns 6 stops 9 aim, 4 rot
 ; tier 2
-;  66  .##.# ..### ..##. .###. #####  16 cells 14.6s: 9 shots 2 turns 6 stops 9 aim, 4 rot
-;  67  ....# ###.# ###.# ..### ###..  15 cells 14.7s: 10 shots 2 turns 4 stops 10 aim, 4 rot
-;  68  .#... .#.## .#.## ##.## .####  15 cells 14.7s: 10 shots 2 turns 4 stops 10 aim, 4 rot
-;  69  ...#. ##.#. .#### ##### ...##  15 cells 14.8s: 10 shots 1 turns 5 stops 10 aim, 4 rot
-;  70  ..##. .#### .##.. .#### ###..  15 cells 14.8s: 10 shots 1 turns 5 stops 10 aim, 4 rot
-;  71  ...## ##.#. ##.## ####. .#.##  16 cells 14.9s: 9 shots 3 turns 6 stops 9 aim, 4 rot
-;  72  ...## .#.## ##### ##.#. ##...  15 cells 15.0s: 10 shots 2 turns 6 stops 10 aim, 2 rot
-;  73  .#... ##.## .###. ##### .###.  16 cells 15.1s: 9 shots 2 turns 7 stops 9 aim, 4 rot
-;  74  ....# .#### ####. ...## ####.  15 cells 15.2s: 10 shots 2 turns 5 stops 10 aim, 4 rot
-;  75  ...#. ...## ##### ##### ..#.#  15 cells 15.2s: 10 shots 2 turns 5 stops 10 aim, 4 rot
-;  76  ...#. ##### ##### ..##. ...##  15 cells 15.2s: 10 shots 2 turns 5 stops 10 aim, 4 rot
-;  77  ...## ##.#. ####. ####. #.#..  15 cells 15.2s: 10 shots 2 turns 5 stops 10 aim, 4 rot
-;  78  ..#.. ##### #.### #.#.. ..###  15 cells 15.2s: 10 shots 2 turns 5 stops 10 aim, 4 rot
-;  79  ..##. .#### .#### ####. ...#.  15 cells 15.2s: 10 shots 2 turns 5 stops 10 aim, 4 rot
-;  80  ..### ####. ..### ...#. ####.  15 cells 15.2s: 10 shots 2 turns 5 stops 10 aim, 4 rot
-;  81  .##.. ..### .#### ##... ####.  15 cells 15.2s: 10 shots 2 turns 5 stops 10 aim, 4 rot
-;  82  ....# ...## #.### ##### ...##  14 cells 15.4s: 11 shots 1 turns 4 stops 11 aim, 4 rot
-;  83  .#..# ##### .#.#. .#.## ##.##  16 cells 15.4s: 9 shots 3 turns 7 stops 9 aim, 4 rot
-;  84  ..#.# ##### .###. ####. ...#.  15 cells 15.6s: 10 shots 3 turns 5 stops 10 aim, 4 rot
-;  85  ....# ##..# .#### ##.## #..##  15 cells 15.7s: 10 shots 2 turns 6 stops 10 aim, 4 rot
-;  86  ...#. #..#. ##.## ####. .####  15 cells 15.7s: 10 shots 2 turns 6 stops 10 aim, 4 rot
-;  87  ...## ..##. ..### ##### ##.#.  15 cells 15.7s: 10 shots 2 turns 6 stops 10 aim, 4 rot
-;  88  ...## #..#. ##### .#### ##...  15 cells 15.7s: 10 shots 2 turns 6 stops 10 aim, 4 rot
-;  89  ..#.. .##.# ..### .#### ####.  15 cells 15.7s: 10 shots 2 turns 6 stops 10 aim, 4 rot
-;  90  ..#.. ##### ...## ##### #...#  15 cells 15.7s: 10 shots 2 turns 6 stops 10 aim, 4 rot
-;  91  ..#.# ##### .#.## ##.#. .#.#.  15 cells 15.7s: 10 shots 2 turns 6 stops 10 aim, 4 rot
-;  92  ..##. ##### ##.#. #..#. #..##  15 cells 15.7s: 10 shots 2 turns 6 stops 10 aim, 4 rot
-;  93  ..### ###.. ..### ###.# .#..#  15 cells 15.7s: 10 shots 2 turns 6 stops 10 aim, 4 rot
-;  94  .#..# .#### ###.. #.#.. #.###  15 cells 15.7s: 10 shots 2 turns 6 stops 10 aim, 4 rot
-;  95  .#### .##.. ##... ####. #..##  15 cells 15.7s: 10 shots 2 turns 6 stops 10 aim, 4 rot
-;  96  ....# ....# ##..# .#### #####  14 cells 15.9s: 11 shots 1 turns 5 stops 11 aim, 4 rot
-;  97  ...## ....# ##### .###. ###..  14 cells 15.9s: 11 shots 1 turns 5 stops 11 aim, 4 rot
-;  98  ..### ...## ....# .#### ####.  14 cells 15.9s: 11 shots 1 turns 5 stops 11 aim, 4 rot
+;  92  .#.## ##.#. ####. ...#. #####  16 cells 14.6s: 9 shots 2 turns 6 stops 9 aim, 4 rot
+;  93  .#### ###.. .##.. ..##. #####  16 cells 14.6s: 9 shots 2 turns 6 stops 9 aim, 4 rot
+;  94  ....# ##### ##... ####. .###.  15 cells 14.7s: 10 shots 2 turns 4 stops 10 aim, 4 rot
+;  95  ..### ..### ...#. ..### #####  15 cells 14.7s: 10 shots 2 turns 4 stops 10 aim, 4 rot
+;  96  ....# .#### .#### .#### ##...  15 cells 14.8s: 10 shots 1 turns 5 stops 10 aim, 4 rot
+;  97  ...## ..### ##### #.#.# ..#.#  15 cells 14.8s: 10 shots 1 turns 5 stops 10 aim, 4 rot
+;  98  ..##. ..### #.### ###.. ###..  15 cells 14.8s: 10 shots 1 turns 5 stops 10 aim, 4 rot
+;  99  ...#. .###. ##### ####. .#.##  16 cells 14.9s: 9 shots 3 turns 6 stops 9 aim, 4 rot
+; 100  .#... .#.## ##### .#### ##.#.  16 cells 14.9s: 9 shots 3 turns 6 stops 9 aim, 4 rot
+; 101  ...## ##.#. ####. ##... ####.  15 cells 15.1s: 10 shots 3 turns 4 stops 10 aim, 4 rot
+; 102  ..### ..##. ####. ##### .#.#.  16 cells 15.1s: 9 shots 2 turns 7 stops 9 aim, 4 rot
+; 103  ....# ...## ####. .###. #####  15 cells 15.2s: 10 shots 2 turns 5 stops 10 aim, 4 rot
+; 104  ....# #.### ####. ##### ..#..  15 cells 15.2s: 10 shots 2 turns 5 stops 10 aim, 4 rot
+; 105  ...#. ...## ##### ###.. .####  15 cells 15.2s: 10 shots 2 turns 5 stops 10 aim, 4 rot
+; 106  ...#. ####. ##### .#..# ##..#  15 cells 15.2s: 10 shots 2 turns 5 stops 10 aim, 4 rot
+; 107  ...## ..### #.### ###.# ##...  15 cells 15.2s: 10 shots 2 turns 5 stops 10 aim, 4 rot
+; 108  ...## ####. .##.. ####. #.##.  15 cells 15.2s: 10 shots 2 turns 5 stops 10 aim, 4 rot
+; 109  ..#.. ###.. ##### ##### ...#.  15 cells 15.2s: 10 shots 2 turns 5 stops 10 aim, 4 rot
+; 110  ..#.# ##### ...#. ####. ###..  15 cells 15.2s: 10 shots 2 turns 5 stops 10 aim, 4 rot
+; 111  ..### ...## ...## #.### ####.  15 cells 15.2s: 10 shots 2 turns 5 stops 10 aim, 4 rot
+; 112  ..### ####. ..##. .##.. ####.  15 cells 15.2s: 10 shots 2 turns 5 stops 10 aim, 4 rot
+; 113  .#..# .#### .##.# ##..# ##..#  15 cells 15.2s: 10 shots 2 turns 5 stops 10 aim, 4 rot
+; 114  .#### ##.## #..#. #..#. #..##  15 cells 15.2s: 10 shots 2 turns 5 stops 10 aim, 4 rot
+; 115  ....# ##### .##.# .##.# .##..  14 cells 15.4s: 11 shots 1 turns 4 stops 11 aim, 4 rot
+; 116  ..### #.##. ###.. .#### ##.#.  16 cells 15.4s: 9 shots 3 turns 7 stops 9 aim, 4 rot
+; 117  ....# ##..# ##### #.### ...##  15 cells 15.6s: 10 shots 3 turns 5 stops 10 aim, 4 rot
+; 118  .##.. .#### ....# ##### ##..#  15 cells 15.6s: 10 shots 3 turns 5 stops 10 aim, 4 rot
+; 119  ....# ##..# .#### ###.. ####.  15 cells 15.7s: 10 shots 2 turns 6 stops 10 aim, 4 rot
+; 120  ...#. .#### ...## ##### .#.##  15 cells 15.7s: 10 shots 2 turns 6 stops 10 aim, 4 rot
+; 121  ...#. ##.## .###. ##### ##...  15 cells 15.7s: 10 shots 2 turns 6 stops 10 aim, 4 rot
+; 122  ...## ..### ..##. ##### ##..#  15 cells 15.7s: 10 shots 2 turns 6 stops 10 aim, 4 rot
+; 123  ...## .#### ##.#. .#.#. ##.##  15 cells 15.7s: 10 shots 2 turns 6 stops 10 aim, 4 rot
+; 124  ...## ####. ####. .#.#. .#.##  15 cells 15.7s: 10 shots 2 turns 6 stops 10 aim, 4 rot
+; 125  ..#.. .#### ###.. ###.. .####  15 cells 15.7s: 10 shots 2 turns 6 stops 10 aim, 4 rot
+; 126  ..#.. ##### ..#.. ##### #..##  15 cells 15.7s: 10 shots 2 turns 6 stops 10 aim, 4 rot
+; 127  ..#.# #.#.# #.#.# ##### #...#  15 cells 15.7s: 10 shots 2 turns 6 stops 10 aim, 4 rot
+; 128  ..##. ..### ##### ##.## ...#.  15 cells 15.7s: 10 shots 2 turns 6 stops 10 aim, 4 rot
+; 129  ..### ...## .###. ###.. .####  15 cells 15.7s: 10 shots 2 turns 6 stops 10 aim, 4 rot
+; 130  ..### #.#.. #.### ###.. .###.  15 cells 15.7s: 10 shots 2 turns 6 stops 10 aim, 4 rot
+; 131  .#... ###.# ##### ##..# #...#  15 cells 15.7s: 10 shots 2 turns 6 stops 10 aim, 4 rot
+; 132  .#.#. .#### .#### ..#.. ####.  15 cells 15.7s: 10 shots 2 turns 6 stops 10 aim, 4 rot
+; 133  .#### ##... .#... .#### ###.#  15 cells 15.7s: 10 shots 2 turns 6 stops 10 aim, 4 rot
+; 134  ..### ...## ..### ..#.# ###.#  14 cells 15.8s: 11 shots 2 turns 4 stops 11 aim, 4 rot
+; 135  ....# #...# #..## ##.## ####.  14 cells 15.9s: 11 shots 1 turns 5 stops 11 aim, 4 rot
+; 136  ...## ...## ##### ##..# ##...  14 cells 15.9s: 11 shots 1 turns 5 stops 11 aim, 4 rot
+; 137  ..##. ...## .#### ##### ....#  14 cells 15.9s: 11 shots 1 turns 5 stops 11 aim, 4 rot
+; 138  ....# #.### ####. ..### .##.#  15 cells 16.1s: 10 shots 3 turns 6 stops 10 aim, 4 rot
 ; tier 3
-;  99  ...## #.##. ##### #.##. #.#..  15 cells 16.1s: 10 shots 3 turns 6 stops 10 aim, 4 rot
-; 100  ....# ....# ...## .#### #####  13 cells 16.2s: 12 shots 0 turns 4 stops 12 aim, 4 rot
-; 101  ...## #..#. #.### ##### #..#.  15 cells 16.2s: 10 shots 2 turns 7 stops 10 aim, 4 rot
-; 102  ..##. #.### ###.. #.### #..#.  15 cells 16.2s: 10 shots 2 turns 7 stops 10 aim, 4 rot
-; 103  .##.. ..#.# ###.# ##### .#..#  15 cells 16.2s: 10 shots 2 turns 7 stops 10 aim, 4 rot
-; 104  ....# ##..# ##.## ##### ...#.  14 cells 16.3s: 11 shots 2 turns 5 stops 11 aim, 4 rot
-; 105  ...#. ####. .#### ###.. ##...  14 cells 16.3s: 11 shots 2 turns 5 stops 11 aim, 4 rot
-; 106  ...## ##.#. ####. .###. ..##.  14 cells 16.3s: 11 shots 2 turns 5 stops 11 aim, 4 rot
-; 107  ..##. ..#.. .#### ...## #####  14 cells 16.3s: 11 shots 2 turns 5 stops 11 aim, 4 rot
-; 108  .#..# .#..# .#### .##.# ##..#  14 cells 16.3s: 11 shots 2 turns 5 stops 11 aim, 4 rot
-; 109  ..##. #.### #.#.. #.##. ###..  14 cells 16.4s: 11 shots 1 turns 6 stops 11 aim, 4 rot
-; 110  .#..# .#### ..### ###.. #.##.  15 cells 16.6s: 10 shots 3 turns 7 stops 10 aim, 4 rot
-; 111  ...#. #..## ####. ##### #...#  15 cells 16.7s: 10 shots 2 turns 8 stops 10 aim, 4 rot
-; 112  ....# #...# ##### .##.. .####  14 cells 16.8s: 11 shots 2 turns 6 stops 11 aim, 4 rot
-; 113  ...#. ..### ..### ####. ##.#.  14 cells 16.8s: 11 shots 2 turns 6 stops 11 aim, 4 rot
-; 114  ...#. #..## #.### ###.# ..#.#  14 cells 16.8s: 11 shots 2 turns 6 stops 11 aim, 4 rot
-; 115  ...## ...#. ####. #.### #.##.  14 cells 16.8s: 11 shots 2 turns 6 stops 11 aim, 4 rot
-; 116  ...## .#### ##... .##.. ####.  14 cells 16.8s: 11 shots 2 turns 6 stops 11 aim, 4 rot
-; 117  ..#.. ..### ###.. ####. #.##.  14 cells 16.8s: 11 shots 2 turns 6 stops 11 aim, 4 rot
-; 118  ..#.. ##### ..### .##.. ###..  14 cells 16.8s: 11 shots 2 turns 6 stops 11 aim, 4 rot
-; 119  ..##. ..##. ..### ##### .#..#  14 cells 16.8s: 11 shots 2 turns 6 stops 11 aim, 4 rot
-; 120  ..### .##.. .###. .#.#. ##.##  14 cells 16.8s: 11 shots 2 turns 6 stops 11 aim, 4 rot
-; 121  .#.#. .#### ...#. ...## #####  14 cells 16.8s: 11 shots 2 turns 6 stops 11 aim, 4 rot
-; 122  ....# ..### .###. ##.#. ##.#.  13 cells 17.1s: 12 shots 1 turns 5 stops 12 aim, 4 rot
-; 123  ...## ..### ####. #.##. ...#.  13 cells 17.1s: 12 shots 1 turns 5 stops 12 aim, 4 rot
-; 124  ....# ##..# ##### #.### ..#..  14 cells 17.1s: 11 shots 3 turns 6 stops 11 aim, 4 rot
-; 125  .##.# ..### .##.. ..##. ####.  14 cells 17.1s: 11 shots 3 turns 6 stops 11 aim, 4 rot
-; 126  ...#. .#### .#... ##### .###.  14 cells 17.3s: 11 shots 2 turns 7 stops 11 aim, 4 rot
-; 127  ...## .#.## ####. .#### ..#..  14 cells 17.3s: 11 shots 2 turns 7 stops 11 aim, 4 rot
-; 128  ..#.. .#### ...## ####. .#.##  14 cells 17.3s: 11 shots 2 turns 7 stops 11 aim, 4 rot
-; 129  ..##. .#### .##.. ###.. .###.  14 cells 17.3s: 11 shots 2 turns 7 stops 11 aim, 4 rot
-; 130  .#### ..#.. ###.. .##.. ####.  14 cells 17.3s: 11 shots 2 turns 7 stops 11 aim, 4 rot
-; 131  ...#. ..### ..##. #.##. ####.  13 cells 17.4s: 12 shots 2 turns 5 stops 12 aim, 4 rot
+; 139  ..#.# ##### .#### ##.#. ...#.  15 cells 16.1s: 10 shots 3 turns 6 stops 10 aim, 4 rot
+; 140  ....# ...## ...## ##### ..###  13 cells 16.2s: 12 shots 0 turns 4 stops 12 aim, 4 rot
+; 141  ...## .#.#. ##.#. .###. #####  15 cells 16.2s: 10 shots 2 turns 7 stops 10 aim, 4 rot
+; 142  ..#.. #.##. ##### ###.# #...#  15 cells 16.2s: 10 shots 2 turns 7 stops 10 aim, 4 rot
+; 143  ..### .##.. .###. ##### #...#  15 cells 16.2s: 10 shots 2 turns 7 stops 10 aim, 4 rot
+; 144  .#.#. ##### ##.#. #..## #...#  15 cells 16.2s: 10 shots 2 turns 7 stops 10 aim, 4 rot
+; 145  ....# .#.## ####. ###.. ###..  14 cells 16.3s: 11 shots 2 turns 5 stops 11 aim, 4 rot
+; 146  ....# ##### .##.. .#### ..##.  14 cells 16.3s: 11 shots 2 turns 5 stops 11 aim, 4 rot
+; 147  ...#. ####. ##.## ##.#. #..#.  14 cells 16.3s: 11 shots 2 turns 5 stops 11 aim, 4 rot
+; 148  ...## .#.## ##.#. .###. .###.  14 cells 16.3s: 11 shots 2 turns 5 stops 11 aim, 4 rot
+; 149  ..#.. .#### .###. ###.. ###..  14 cells 16.3s: 11 shots 2 turns 5 stops 11 aim, 4 rot
+; 150  ..##. ##### ..#.. ###.. ###..  14 cells 16.3s: 11 shots 2 turns 5 stops 11 aim, 4 rot
+; 151  .#... .#### ###.. ##### ...#.  14 cells 16.3s: 11 shots 2 turns 5 stops 11 aim, 4 rot
+; 152  ...## ...#. #.### ###.. ####.  14 cells 16.4s: 11 shots 1 turns 6 stops 11 aim, 4 rot
+; 153  ..#.# ..#.# ..### ..#.. #####  13 cells 16.6s: 12 shots 1 turns 4 stops 12 aim, 4 rot
+; 154  .#..# ##### .#.## ##.#. ...##  15 cells 16.6s: 10 shots 3 turns 7 stops 10 aim, 4 rot
+; 155  ..#.# ##### #..## #..## ....#  14 cells 16.6s: 11 shots 3 turns 5 stops 11 aim, 4 rot
+; 156  ....# .#.## .#### ..#.# ###.#  14 cells 16.8s: 11 shots 2 turns 6 stops 11 aim, 4 rot
+; 157  ....# #.#.# ##### #..## ...##  14 cells 16.8s: 11 shots 2 turns 6 stops 11 aim, 4 rot
+; 158  ...#. ..##. ###.. .#### ####.  14 cells 16.8s: 11 shots 2 turns 6 stops 11 aim, 4 rot
+; 159  ...#. .#### ...## .###. ####.  14 cells 16.8s: 11 shots 2 turns 6 stops 11 aim, 4 rot
+; 160  ...#. ##.#. ##### .#.#. ##.#.  14 cells 16.8s: 11 shots 2 turns 6 stops 11 aim, 4 rot
+; 161  ...## ...## ..##. ##### .#.##  14 cells 16.8s: 11 shots 2 turns 6 stops 11 aim, 4 rot
+; 162  ...## .###. ..#.. ##### ..###  14 cells 16.8s: 11 shots 2 turns 6 stops 11 aim, 4 rot
+; 163  ...## ####. #.##. ..### ..##.  14 cells 16.8s: 11 shots 2 turns 6 stops 11 aim, 4 rot
+; 164  ..#.. .##.# .#### .#.#. ##.##  14 cells 16.8s: 11 shots 2 turns 6 stops 11 aim, 4 rot
+; 165  ..#.. ####. ##.## ##.#. ...##  14 cells 16.8s: 11 shots 2 turns 6 stops 11 aim, 4 rot
+; 166  ..#.# #.### ###.# .##.. .##..  14 cells 16.8s: 11 shots 2 turns 6 stops 11 aim, 4 rot
+; 167  ..##. #.##. ##### .#..# .#..#  14 cells 16.8s: 11 shots 2 turns 6 stops 11 aim, 4 rot
+; 168  ..### .###. ...#. ##### ...##  14 cells 16.8s: 11 shots 2 turns 6 stops 11 aim, 4 rot
+; 169  .#... ##### #.#.. #.### #...#  14 cells 16.8s: 11 shots 2 turns 6 stops 11 aim, 4 rot
+; 170  ...#. ...#. ####. ##### ##...  13 cells 16.9s: 12 shots 2 turns 4 stops 12 aim, 4 rot
+; 171  ....# #...# #.### ##### ....#  13 cells 17.1s: 12 shots 1 turns 5 stops 12 aim, 4 rot
+; 172  ...## ..##. ####. #.##. #.#..  13 cells 17.1s: 12 shots 1 turns 5 stops 12 aim, 4 rot
+; 173  .#..# ##.## .#.#. ####. #..##  15 cells 17.1s: 10 shots 3 turns 8 stops 10 aim, 4 rot
+; 174  ...## .#.## ####. ..#.. ####.  14 cells 17.1s: 11 shots 3 turns 6 stops 11 aim, 4 rot
+; 175  ....# ....# ....# #.### #####  12 cells 17.3s: 13 shots 0 turns 4 stops 13 aim, 4 rot
+; 176  ...#. .#.## ##.## .###. ###..  14 cells 17.3s: 11 shots 2 turns 7 stops 11 aim, 4 rot
+; 177  ...#. ##.## ####. ...## .###.  14 cells 17.3s: 11 shots 2 turns 7 stops 11 aim, 4 rot
+; 178  ...## .###. ##### .#..# ##...  14 cells 17.3s: 11 shots 2 turns 7 stops 11 aim, 4 rot
+; 179  ..#.. .###. .#### ####. .#.#.  14 cells 17.3s: 11 shots 2 turns 7 stops 11 aim, 4 rot
+; 180  ..#.# .#### ###.# ##... .##..  14 cells 17.3s: 11 shots 2 turns 7 stops 11 aim, 4 rot
+; 181  ..### .###. ...#. ##### ..##.  14 cells 17.3s: 11 shots 2 turns 7 stops 11 aim, 4 rot
+; 182  ....# ....# ##.## .#### .#.##  13 cells 17.4s: 12 shots 2 turns 5 stops 12 aim, 4 rot
+; 183  ....# ##### #.##. ..#.. ..###  13 cells 17.4s: 12 shots 2 turns 5 stops 12 aim, 4 rot
+; 184  ...## ..### ..#.. ##### ...##  13 cells 17.4s: 12 shots 2 turns 5 stops 12 aim, 4 rot
 ; tier 4
-; 132  ..#.# ..### ....# #.### ###..  13 cells 17.4s: 12 shots 2 turns 5 stops 12 aim, 4 rot
-; 133  ...#. #..#. ##### ....# .####  13 cells 17.6s: 12 shots 1 turns 6 stops 12 aim, 4 rot
-; 134  ...## #.##. ####. #.### ...#.  14 cells 17.6s: 11 shots 3 turns 7 stops 11 aim, 4 rot
-; 135  ...## #..#. ##.#. ##### .#.#.  14 cells 17.8s: 11 shots 2 turns 8 stops 11 aim, 4 rot
-; 136  ....# .#### .###. ##... ###..  13 cells 17.9s: 12 shots 2 turns 6 stops 12 aim, 4 rot
-; 137  ...#. ...## ##### ...## .###.  13 cells 17.9s: 12 shots 2 turns 6 stops 12 aim, 4 rot
-; 138  ...#. #.##. ###.. .#### ...##  13 cells 17.9s: 12 shots 2 turns 6 stops 12 aim, 4 rot
-; 139  ...## ..### ..#.. ###.. .####  13 cells 17.9s: 12 shots 2 turns 6 stops 12 aim, 4 rot
-; 140  ..#.. ..### .###. .#.## ##.#.  13 cells 17.9s: 12 shots 2 turns 6 stops 12 aim, 4 rot
-; 141  ..##. ...## .#### .##.. ###..  13 cells 17.9s: 12 shots 2 turns 6 stops 12 aim, 4 rot
-; 142  ..### ..#.# ..#.# .##.. ###..  12 cells 18.0s: 13 shots 2 turns 4 stops 13 aim, 4 rot
-; 143  ..#.. ..#.. ..#.# #.### ####.  12 cells 18.1s: 13 shots 1 turns 5 stops 13 aim, 4 rot
-; 144  ..##. ..#.. .#### ###.# ..#.#  13 cells 18.2s: 12 shots 3 turns 6 stops 12 aim, 4 rot
-; 145  ...#. ...## ####. #.##. ..###  13 cells 18.4s: 12 shots 2 turns 7 stops 12 aim, 4 rot
-; 146  ...#. #..#. ##### #.#.# #.#..  13 cells 18.4s: 12 shots 2 turns 7 stops 12 aim, 4 rot
-; 147  ...## .###. ###.. ..### .##..  13 cells 18.4s: 12 shots 2 turns 7 stops 12 aim, 4 rot
-; 148  ..#.. #.#.# ##### ...#. ..###  13 cells 18.4s: 12 shots 2 turns 7 stops 12 aim, 4 rot
-; 149  .#..# .#### ..#.. ..#.. #####  13 cells 18.4s: 12 shots 2 turns 7 stops 12 aim, 4 rot
-; 150  ..### ..##. ..#.. .###. ###..  12 cells 18.5s: 13 shots 2 turns 5 stops 13 aim, 4 rot
-; 151  ..##. ..### ..#.. #.##. ###..  12 cells 18.6s: 13 shots 1 turns 6 stops 13 aim, 4 rot
-; 152  ...## .#.#. .###. ##.#. .#.##  13 cells 18.9s: 12 shots 2 turns 8 stops 12 aim, 4 rot
-; 153  ....# #...# ##..# .#.## .###.  12 cells 19.0s: 13 shots 2 turns 6 stops 13 aim, 4 rot
-; 154  ...#. .###. .#.## ##.## ....#  12 cells 19.0s: 13 shots 2 turns 6 stops 13 aim, 4 rot
-; 155  ..#.. ..### ...#. ####. ##.#.  12 cells 19.0s: 13 shots 2 turns 6 stops 13 aim, 4 rot
-; 156  ...#. .#.#. .#.#. .#### ##...  11 cells 19.2s: 14 shots 1 turns 5 stops 14 aim, 4 rot
-; 157  ....# #...# ##.## .#### ...#.  12 cells 19.5s: 13 shots 2 turns 7 stops 13 aim, 4 rot
-; 158  ...#. .#### ..### ###.. ..#..  12 cells 19.5s: 13 shots 2 turns 7 stops 13 aim, 4 rot
-; 159  ..#.. ..#.# ##### .##.# ....#  12 cells 19.5s: 13 shots 2 turns 7 stops 13 aim, 4 rot
-; 160  ....# ....# ...## ##### #...#  11 cells 19.8s: 14 shots 1 turns 6 stops 14 aim, 4 rot
-; 161  ...#. ..### #.##. ####. .#...  12 cells 20.0s: 13 shots 2 turns 8 stops 13 aim, 4 rot
-; 162  ...#. ..##. ...#. #.### ###..  11 cells 20.1s: 14 shots 2 turns 6 stops 14 aim, 4 rot
-; 163  ....# ..### .##.# .#... ###..  11 cells 20.6s: 14 shots 2 turns 7 stops 14 aim, 4 rot
-; 164  ..#.. ..##. .#### ..#.. ###..  11 cells 20.6s: 14 shots 2 turns 7 stops 14 aim, 4 rot
-; 165  ....# ...## .#.#. ####. #....  10 cells 21.4s: 15 shots 1 turns 7 stops 15 aim, 4 rot
+; 185  ..### ..#.. ..#.. #.### ###.#  13 cells 17.4s: 12 shots 2 turns 5 stops 12 aim, 4 rot
+; 186  ...#. .#.#. ##### ...## ..###  13 cells 17.6s: 12 shots 1 turns 6 stops 12 aim, 4 rot
+; 187  ...## ...## ...## ...## ####.  12 cells 17.6s: 13 shots 1 turns 4 stops 13 aim, 4 rot
+; 188  .##.# ..### ...#. .#### ##..#  14 cells 17.6s: 11 shots 3 turns 7 stops 11 aim, 4 rot
+; 189  ..### .###. ...#. ##### #..#.  14 cells 17.8s: 11 shots 2 turns 8 stops 11 aim, 4 rot
+; 190  ....# .#.## ##.## .###. .##..  13 cells 17.9s: 12 shots 2 turns 6 stops 12 aim, 4 rot
+; 191  ....# ###.# ..### ..### .##..  13 cells 17.9s: 12 shots 2 turns 6 stops 12 aim, 4 rot
+; 192  ...#. ..##. ##### ##..# #...#  13 cells 17.9s: 12 shots 2 turns 6 stops 12 aim, 4 rot
+; 193  ...#. #..#. ####. ##### ..#..  13 cells 17.9s: 12 shots 2 turns 6 stops 12 aim, 4 rot
+; 194  ...## ...#. ##### .#.## .#..#  13 cells 17.9s: 12 shots 2 turns 6 stops 12 aim, 4 rot
+; 195  ...## #..#. #.##. ####. #.#..  13 cells 17.9s: 12 shots 2 turns 6 stops 12 aim, 4 rot
+; 196  ..#.. ..### ####. .###. .#.#.  13 cells 17.9s: 12 shots 2 turns 6 stops 12 aim, 4 rot
+; 197  ..#.# .#### .##.# ..#.. ###..  13 cells 17.9s: 12 shots 2 turns 6 stops 12 aim, 4 rot
+; 198  ..### .##.. ..### ###.# ....#  13 cells 17.9s: 12 shots 2 turns 6 stops 12 aim, 4 rot
+; 199  ....# ...## .#### ##.## ....#  12 cells 18.1s: 13 shots 1 turns 5 stops 13 aim, 4 rot
+; 200  ...## .#### ####. ...#. ...#.  12 cells 18.1s: 13 shots 1 turns 5 stops 13 aim, 4 rot
+; 201  ...#. #.### #.##. ###.. ..##.  13 cells 18.2s: 12 shots 3 turns 6 stops 12 aim, 4 rot
+; 202  ....# .#..# ##### .###. ..##.  13 cells 18.4s: 12 shots 2 turns 7 stops 12 aim, 4 rot
+; 203  ...#. ..### ..##. .###. ##.##  13 cells 18.4s: 12 shots 2 turns 7 stops 12 aim, 4 rot
+; 204  ...#. .#### ##.#. #..## #...#  13 cells 18.4s: 12 shots 2 turns 7 stops 12 aim, 4 rot
+; 205  ...## ...## .#.#. ##### .#..#  13 cells 18.4s: 12 shots 2 turns 7 stops 12 aim, 4 rot
+; 206  ..#.. ..#.. ##### ##.## .#.#.  13 cells 18.4s: 12 shots 2 turns 7 stops 12 aim, 4 rot
+; 207  ..#.. #.#.. ##### .##.# .##..  13 cells 18.4s: 12 shots 2 turns 7 stops 12 aim, 4 rot
+; 208  ..### ..#.. ..##. ####. #..##  13 cells 18.4s: 12 shots 2 turns 7 stops 12 aim, 4 rot
+; 209  ....# ###.# ..### ..#.# ..#.#  12 cells 18.5s: 13 shots 2 turns 5 stops 13 aim, 4 rot
+; 210  ....# ...## .###. ####. #.#..  12 cells 18.6s: 13 shots 1 turns 6 stops 13 aim, 4 rot
+; 211  ...## ..### ####. ..##. ..#..  12 cells 18.6s: 13 shots 1 turns 6 stops 13 aim, 4 rot
+; 212  .#... ###.# .#### ##..# ....#  13 cells 18.8s: 12 shots 3 turns 7 stops 12 aim, 4 rot
+; 213  ..##. .#### ##.#. #..#. ...##  13 cells 18.9s: 12 shots 2 turns 8 stops 12 aim, 4 rot
+; 214  ....# .#### ####. ...#. ...##  12 cells 19.0s: 13 shots 2 turns 6 stops 13 aim, 4 rot
+; 215  ...#. ..##. ...## #.##. ####.  12 cells 19.0s: 13 shots 2 turns 6 stops 13 aim, 4 rot
+; 216  ...## ...#. ##.#. ####. .##..  12 cells 19.0s: 13 shots 2 turns 6 stops 13 aim, 4 rot
+; 217  ..#.. .#### ..#.# ###.# ....#  12 cells 19.0s: 13 shots 2 turns 6 stops 13 aim, 4 rot
+; 218  ....# ..### ..##. ####. ...#.  11 cells 19.2s: 14 shots 1 turns 5 stops 14 aim, 4 rot
+; 219  ....# ..### .###. ###.. #....  11 cells 19.4s: 14 shots 2 turns 6 stops 14 aim, 2 rot
+; 220  ...#. ...## .#.#. ##.#. .####  12 cells 19.5s: 13 shots 2 turns 7 stops 13 aim, 4 rot
+; 221  ...#. .#### ..#.# ###.. ##...  12 cells 19.5s: 13 shots 2 turns 7 stops 13 aim, 4 rot
+; 222  ...## .###. ...#. .#### ##...  12 cells 19.5s: 13 shots 2 turns 7 stops 13 aim, 4 rot
+; 223  ..#.# ..#.# ##### #..#. ...#.  12 cells 19.5s: 13 shots 2 turns 7 stops 13 aim, 4 rot
+; 224  ....# ...## ##### .#..# .#...  11 cells 19.8s: 14 shots 1 turns 6 stops 14 aim, 4 rot
+; 225  ....# ##### ..##. ..#.. ..##.  11 cells 19.9s: 14 shots 3 turns 5 stops 14 aim, 4 rot
+; 226  ....# ...## .###. ##.## ....#  11 cells 20.1s: 14 shots 2 turns 6 stops 14 aim, 4 rot
+; 227  ...## .#.#. .###. ##.#. ...#.  11 cells 20.1s: 14 shots 2 turns 6 stops 14 aim, 4 rot
+; 228  ....# ..### .##.. ##... .###.  11 cells 20.6s: 14 shots 2 turns 7 stops 14 aim, 4 rot
+; 229  ...#. #..## ####. ..##. ...#.  11 cells 20.6s: 14 shots 2 turns 7 stops 14 aim, 4 rot
+; 230  ...## ...#. ...#. ####. .#.#.  10 cells 20.9s: 15 shots 1 turns 6 stops 15 aim, 4 rot
+; 231  ....# #...# ##### .#... .#...  10 cells 21.7s: 15 shots 2 turns 7 stops 15 aim, 4 rot
 ; the bosses: BOSS_CHOICES a shift, shift 1 first
-; 166  ....# ##..# ##.## ####. #####  17 cells 12.5s: 8 shots 2 turns 4 stops 8 aim, 4 rot
-; 167  ...## ##### ####. ##.## ...##  17 cells 12.5s: 8 shots 2 turns 4 stops 8 aim, 4 rot
-; 168  .#... .#### .###. ##### #.###  17 cells 12.5s: 8 shots 2 turns 4 stops 8 aim, 4 rot
-; 169  #...# #...# ##### ###.# ###.#  17 cells 12.5s: 8 shots 2 turns 4 stops 8 aim, 4 rot
-; 170  ...## #..## ##.## ####. .####  17 cells 13.0s: 8 shots 2 turns 5 stops 8 aim, 4 rot
-; 171  ..#.# ..### .###. ##### ###.#  17 cells 13.0s: 8 shots 2 turns 5 stops 8 aim, 4 rot
-; 172  ..##. #.### ##### ###.# ..#.#  17 cells 13.0s: 8 shots 2 turns 5 stops 8 aim, 4 rot
-; 173  ..### ###.. ..### .###. #####  17 cells 13.0s: 8 shots 2 turns 5 stops 8 aim, 4 rot
-; 174  ...## ...## ##.#. ##.## #####  16 cells 13.2s: 9 shots 1 turns 4 stops 9 aim, 4 rot
-; 175  .#.## .#.## .#### ##... ####.  16 cells 13.2s: 9 shots 1 turns 4 stops 9 aim, 4 rot
-; 176  .#### ..### .##.. ##### #.#.#  17 cells 13.3s: 8 shots 3 turns 5 stops 8 aim, 4 rot
-; 177  ..##. ..### ####. .#### ####.  17 cells 13.5s: 8 shots 2 turns 6 stops 8 aim, 4 rot
-; 178  ....# ###.# ..#.# ##### ###.#  16 cells 13.6s: 9 shots 2 turns 4 stops 9 aim, 4 rot
-; 179  ..#.. ##### #.### #.### #.#..  16 cells 13.6s: 9 shots 2 turns 4 stops 9 aim, 4 rot
-; 180  .##.. ##### ##..# ##..# ##..#  16 cells 13.6s: 9 shots 2 turns 4 stops 9 aim, 4 rot
-; 181  ...## ##### .#.## ##.## .#..#  16 cells 13.8s: 9 shots 1 turns 5 stops 9 aim, 4 rot
-; 182  ...#. ##.## ##### #..## #..##  16 cells 14.1s: 9 shots 2 turns 5 stops 9 aim, 4 rot
-; 183  ...## .#### ###.. ##### #.#..  16 cells 14.1s: 9 shots 2 turns 5 stops 9 aim, 4 rot
-; 184  ..#.. ..### ##### .##.# ###.#  16 cells 14.1s: 9 shots 2 turns 5 stops 9 aim, 4 rot
-; 185  ..#.# .#### .#### ##..# ##..#  16 cells 14.1s: 9 shots 2 turns 5 stops 9 aim, 4 rot
-; 186  .#..# .##.# ##### #.#.# #.#.#  16 cells 14.1s: 9 shots 2 turns 5 stops 9 aim, 4 rot
-; 187  .##.# .#### .#... ##### #.##.  16 cells 14.1s: 9 shots 2 turns 5 stops 9 aim, 4 rot
-; 188  ....# ....# .#### ##### ####.  15 cells 14.3s: 10 shots 1 turns 4 stops 10 aim, 4 rot
-; 189  ..### ..##. ####. ##.#. ##.#.  15 cells 14.3s: 10 shots 1 turns 4 stops 10 aim, 4 rot
-; 190  ..#.. ###.# .#### ##### ..##.  16 cells 14.6s: 9 shots 2 turns 6 stops 9 aim, 4 rot
-; 191  ..##. ..### #.### ####. #..##  16 cells 14.6s: 9 shots 2 turns 6 stops 9 aim, 4 rot
-; 192  ..### .##.. ###.. ##### .##.#  16 cells 14.6s: 9 shots 2 turns 6 stops 9 aim, 4 rot
-; 193  .#... ###.# ##### #.### #..#.  16 cells 14.6s: 9 shots 2 turns 6 stops 9 aim, 4 rot
-; 194  ...## ####. ##.## ##.## ....#  15 cells 14.7s: 10 shots 2 turns 4 stops 10 aim, 4 rot
-; 195  ....# .##.# ##### .#### ...##  15 cells 14.8s: 10 shots 1 turns 5 stops 10 aim, 4 rot
-; 196  ...## #..## ##### .#### ....#  15 cells 14.8s: 10 shots 1 turns 5 stops 10 aim, 4 rot
-; 197  .#.## .###. .###. .#... #####  15 cells 14.8s: 10 shots 1 turns 5 stops 10 aim, 4 rot
-; 198  ....# ##.## ####. ####. #..#.  15 cells 15.2s: 10 shots 2 turns 5 stops 10 aim, 4 rot
-; 199  ...#. ##.#. ####. #.### ..###  15 cells 15.2s: 10 shots 2 turns 5 stops 10 aim, 4 rot
-; 200  ...## ..### ##### ##.#. ...##  15 cells 15.2s: 10 shots 2 turns 5 stops 10 aim, 4 rot
-; 201  ..#.. ..##. ..### ##### ##.##  15 cells 15.2s: 10 shots 2 turns 5 stops 10 aim, 4 rot
-; 202  .#... ##### ##... .##.. #####  15 cells 15.2s: 10 shots 2 turns 5 stops 10 aim, 4 rot
-; 203  ....# ..### .#### ##### .#.#.  15 cells 15.3s: 10 shots 1 turns 6 stops 10 aim, 4 rot
-; 204  ..#.# ..#.# .#### ##### ....#  14 cells 15.4s: 11 shots 1 turns 4 stops 11 aim, 4 rot
-; 205  ....# #.#.# ##### ##.## ...##  15 cells 15.6s: 10 shots 3 turns 5 stops 10 aim, 4 rot
-; 206  ...## .#.## ##### ##... .###.  15 cells 15.7s: 10 shots 2 turns 6 stops 10 aim, 4 rot
-; 207  ...## ####. .##.. ##### ..#.#  15 cells 15.7s: 10 shots 2 turns 6 stops 10 aim, 4 rot
-; 208  ..#.. #.#.# ##### #.### #.#..  15 cells 15.7s: 10 shots 2 turns 6 stops 10 aim, 4 rot
-; 209  ..#.# .##.# ###.# #.### ..##.  15 cells 15.7s: 10 shots 2 turns 6 stops 10 aim, 4 rot
-; 210  .#... ##.## .#### ..#.. #####  15 cells 15.7s: 10 shots 2 turns 6 stops 10 aim, 4 rot
-; 211  .#.## .#### .#... ####. #..##  15 cells 15.7s: 10 shots 2 turns 6 stops 10 aim, 4 rot
-; 212  ...## ....# ...## ####. #####  14 cells 15.8s: 11 shots 2 turns 4 stops 11 aim, 4 rot
-; 213  ....# ##..# .#.## ##### ...##  14 cells 15.9s: 11 shots 1 turns 5 stops 11 aim, 4 rot
-; 214  ...#. #..## #.### ##### .#.#.  15 cells 16.2s: 10 shots 2 turns 7 stops 10 aim, 4 rot
-; 215  ..#.. ###.. .#### ####. #..##  15 cells 16.2s: 10 shots 2 turns 7 stops 10 aim, 4 rot
-; 216  .#... ##..# ###.# ##### .#.#.  15 cells 16.2s: 10 shots 2 turns 7 stops 10 aim, 4 rot
-; 217  ....# ..### ###.. ####. ..###  14 cells 16.3s: 11 shots 2 turns 5 stops 11 aim, 4 rot
-; 218  ..#.. #.### ####. #.... ####.  14 cells 16.3s: 11 shots 2 turns 5 stops 11 aim, 4 rot
-; 219  ..### ..### ...#. #.### ###..  14 cells 16.3s: 11 shots 2 turns 5 stops 11 aim, 4 rot
-; 220  ...#. .#.#. ####. .#### ..###  14 cells 16.4s: 11 shots 1 turns 6 stops 11 aim, 4 rot
-; 221  ...#. ##.## ####. .#### ..#.#  15 cells 16.6s: 10 shots 3 turns 7 stops 10 aim, 4 rot
-; 222  ...#. .###. .#### ..### ###..  14 cells 16.8s: 11 shots 2 turns 6 stops 11 aim, 4 rot
-; 223  ...#. ####. .#.## .#.## ##..#  14 cells 16.8s: 11 shots 2 turns 6 stops 11 aim, 4 rot
-; 224  ...## ..### #.### ###.. ..##.  14 cells 16.8s: 11 shots 2 turns 6 stops 11 aim, 4 rot
-; 225  ...## ####. #.### #..#. ...##  14 cells 16.8s: 11 shots 2 turns 6 stops 11 aim, 4 rot
-; 226  ..### ...#. ...## ####. ##.##  14 cells 16.8s: 11 shots 2 turns 6 stops 11 aim, 4 rot
-; 227  .#... .#.## .###. ###.. .####  14 cells 16.8s: 11 shots 2 turns 6 stops 11 aim, 4 rot
-; 228  ...#. ####. .###. .#### .#...  13 cells 16.9s: 12 shots 2 turns 6 stops 12 aim, 1 rot
-; 229  ...#. ...## .#.## .#.#. #####  13 cells 17.1s: 12 shots 1 turns 5 stops 12 aim, 4 rot
-; 230  ...#. ##.## .#### ####. ..#..  14 cells 17.3s: 11 shots 2 turns 7 stops 11 aim, 4 rot
-; 231  ...## ##.#. .#### ####. ..#..  14 cells 17.3s: 11 shots 2 turns 7 stops 11 aim, 4 rot
-; 232  ..#.# ..### ...#. ##### .###.  14 cells 17.3s: 11 shots 2 turns 7 stops 11 aim, 4 rot
-; 233  .#... .#..# ##.## ##### #..#.  14 cells 17.3s: 11 shots 2 turns 7 stops 11 aim, 4 rot
-; 234  ....# ...## ..##. .#### ####.  13 cells 17.6s: 12 shots 1 turns 6 stops 12 aim, 4 rot
-; 235  ..##. ..### ###.. ##... ###..  13 cells 17.6s: 12 shots 1 turns 6 stops 12 aim, 4 rot
-; 236  ....# ##..# .#.## .#### .##..  13 cells 17.8s: 12 shots 3 turns 5 stops 12 aim, 4 rot
-; 237  ....# ..### ...#. ##### .##.#  13 cells 17.9s: 12 shots 2 turns 6 stops 12 aim, 4 rot
-; 238  ...## ##.#. .#.#. ####. #.#..  13 cells 17.9s: 12 shots 2 turns 6 stops 12 aim, 4 rot
-; 239  ..#.. ##### ...#. ...#. #####  13 cells 17.9s: 12 shots 2 turns 6 stops 12 aim, 4 rot
-; 240  ..### ..##. ###.. ..##. ###..  13 cells 17.9s: 12 shots 2 turns 6 stops 12 aim, 4 rot
-; 241  ....# ##### .#.## .#..# .#...  12 cells 18.1s: 13 shots 1 turns 5 stops 13 aim, 4 rot
-; 242  ...#. .#.## ####. ..##. .###.  13 cells 18.4s: 12 shots 2 turns 7 stops 12 aim, 4 rot
-; 243  ...## ...#. ##.## .#### .#..#  13 cells 18.4s: 12 shots 2 turns 7 stops 12 aim, 4 rot
-; 244  ..#.. ..### .##.. ##### .#..#  13 cells 18.4s: 12 shots 2 turns 7 stops 12 aim, 4 rot
-; 245  ..##. ..### ###.. ..#.. ####.  13 cells 18.4s: 12 shots 2 turns 7 stops 12 aim, 4 rot
-; 246  ....# ...## .###. ..#.. #####  12 cells 19.0s: 13 shots 2 turns 6 stops 13 aim, 4 rot
-; 247  ...#. ...## ....# .#### ####.  12 cells 19.0s: 13 shots 2 turns 6 stops 13 aim, 4 rot
-; 248  ...## ...## #.### ###.. ..#..  12 cells 19.0s: 13 shots 2 turns 6 stops 13 aim, 4 rot
-; 249  ..### ..### ..#.. ###.. ..##.  12 cells 19.0s: 13 shots 2 turns 6 stops 13 aim, 4 rot
-; 250  ...## ...#. ####. ##.#. ...##  12 cells 19.5s: 13 shots 2 turns 7 stops 13 aim, 4 rot
-; 251  ..##. ...## ..##. ###.. ..###  12 cells 19.5s: 13 shots 2 turns 7 stops 13 aim, 4 rot
-; 252  ...## ..##. ...#. ####. #..#.  11 cells 19.8s: 14 shots 1 turns 6 stops 14 aim, 4 rot
-; 253  ....# ....# #.### ####. ..#..  11 cells 20.1s: 14 shots 2 turns 6 stops 14 aim, 4 rot
+; 232  .#.## ##.## ##### #.### #...#  18 cells 11.9s: 7 shots 2 turns 5 stops 7 aim, 4 rot
+; 233  .#... .#### ##### ####. #.##.  17 cells 12.5s: 8 shots 2 turns 4 stops 8 aim, 4 rot
+; 234  ..### ..### #.##. ##### #.##.  17 cells 13.0s: 8 shots 2 turns 5 stops 8 aim, 4 rot
+; 235  ..#.. #.### ##### ##### .#..#  17 cells 13.5s: 8 shots 2 turns 6 stops 8 aim, 4 rot
+; 236  ..#.. .##.. .#### ####. #####  16 cells 13.8s: 9 shots 1 turns 5 stops 9 aim, 4 rot
+; 237  ..#.. ##### #.### #.##. ..###  16 cells 14.1s: 9 shots 2 turns 5 stops 9 aim, 4 rot
+; 238  ....# #.### ###.. ####. ##.##  16 cells 14.4s: 9 shots 3 turns 5 stops 9 aim, 4 rot
+; 239  .#..# .#..# ##### .#### ##..#  16 cells 14.6s: 9 shots 2 turns 6 stops 9 aim, 4 rot
+; 240  .#.## ##### #.##. #.##. ...##  16 cells 14.9s: 9 shots 3 turns 6 stops 9 aim, 4 rot
+; 241  ..#.# ..#.# ###.# #.### #.#.#  15 cells 15.2s: 10 shots 2 turns 5 stops 10 aim, 4 rot
+; 242  ....# .##.# .#### ###.# #.#.#  15 cells 15.7s: 10 shots 2 turns 6 stops 10 aim, 4 rot
+; 243  ..##. #.### ####. ##.#. .#.#.  15 cells 15.7s: 10 shots 2 turns 6 stops 10 aim, 4 rot
+; 244  .#... .#..# .#### .##.. #####  14 cells 15.9s: 11 shots 1 turns 5 stops 11 aim, 4 rot
+; 245  ...#. ..##. ##### ##..# ##..#  14 cells 16.3s: 11 shots 2 turns 5 stops 11 aim, 4 rot
+; 246  ....# .#### .#### ####. .#...  14 cells 16.8s: 11 shots 2 turns 6 stops 11 aim, 4 rot
+; 247  ..#.# ..### ...## ####. ##.#.  14 cells 16.8s: 11 shots 2 turns 6 stops 11 aim, 4 rot
+; 248  ....# ##..# .##.# .#### ##..#  14 cells 17.3s: 11 shots 2 turns 7 stops 11 aim, 4 rot
+; 249  ..#.. ..### #.##. #.##. ###..  13 cells 17.4s: 12 shots 2 turns 5 stops 12 aim, 4 rot
+; 250  ...#. ##### ..##. ###.. ..##.  13 cells 17.9s: 12 shots 2 turns 6 stops 12 aim, 4 rot
+; 251  ...#. .#.## .#### ##.## .#...  13 cells 18.4s: 12 shots 2 turns 7 stops 12 aim, 4 rot
+; 252  ...#. #..## ##.#. .#### ..##.  13 cells 18.9s: 12 shots 2 turns 8 stops 12 aim, 4 rot
+; 253  ..#.. ..##. ##### .##.. .##..  12 cells 19.5s: 13 shots 2 turns 7 stops 13 aim, 4 rot
 
 SHAPES_0
-    byte $58, $78, $78, $38, $38, $38, $38, $70, $78, $18 ; 0
-    byte $28, $28, $70, $70, $38, $28, $38, $58, $38, $78 ; 10
-    byte $28, $58, $70, $30, $38, $08, $60, $d8, $50, $70 ; 20
-    byte $50, $30, $38, $08, $38, $08, $30, $78, $50, $30 ; 30
-    byte $78, $c8, $38, $70, $10, $30, $68, $58, $30, $18 ; 40
-    byte $50, $48, $38, $18, $30, $08, $68, $08, $38, $08 ; 50
-    byte $38, $18, $28, $68, $48, $68, $08, $68, $10, $50 ; 60
-    byte $08, $70, $38, $50, $28, $30, $60, $78, $70, $10 ; 70
-    byte $48, $18, $30, $48, $50, $58, $70, $18, $68, $08 ; 80
-    byte $58, $50, $78, $50, $38, $38, $28, $28, $08, $78 ; 90
-    byte $08, $78, $78, $30, $70, $58, $60, $08, $08, $78 ; 100
-    byte $18, $78, $60, $18, $70, $38, $28, $38, $48, $10 ; 110
-    byte $08, $08, $18, $30, $70, $08, $10, $20, $10, $10 ; 120
-    byte $28, $18, $18, $60, $70, $70, $18, $20, $60, $10 ; 130
-    byte $08, $08, $08, $18, $10, $30, $78, $20, $60, $08 ; 140
-    byte $08, $18, $10, $60, $10, $18, $08, $60, $10, $20 ; 150
-    byte $18, $30, $18, $08, $08, $18, $78, $70, $18, $f8 ; 160
-    byte $70, $18, $70, $48, $38, $18, $18, $28, $58, $78 ; 170
-    byte $78, $50, $78, $38, $28, $18, $38, $18, $18, $38 ; 180
-    byte $50, $38, $30, $78, $70, $20, $60, $08, $78, $70 ; 190
-    byte $30, $18, $68, $10, $10, $70, $30, $50, $78, $30 ; 200
-    byte $48, $18, $18, $50, $70, $58, $70, $30, $78, $18 ; 210
-    byte $20, $60, $08, $48, $30, $70, $18, $10, $40, $08 ; 220
-    byte $50, $50, $10, $38, $08, $38, $40, $10, $58, $48 ; 230
-    byte $28, $40, $20, $20, $10, $28, $08, $08, $30, $10 ; 240
-    byte $30, $10, $18, $30 ; 250
+    byte $38, $78, $f8, $58, $18, $78, $78, $68, $78, $e8 ; 0
+    byte $08, $78, $f8, $48, $38, $70, $78, $68, $78, $f8 ; 10
+    byte $58, $70, $78, $78, $68, $18, $f8, $18, $50, $38 ; 20
+    byte $18, $48, $38, $78, $18, $78, $18, $18, $98, $28 ; 30
+    byte $78, $78, $50, $58, $70, $70, $28, $78, $28, $78 ; 40
+    byte $38, $70, $78, $68, $60, $50, $28, $28, $78, $28 ; 50
+    byte $18, $08, $18, $18, $28, $d8, $d8, $50, $70, $18 ; 60
+    byte $60, $30, $18, $18, $38, $50, $68, $30, $58, $18 ; 70
+    byte $30, $58, $70, $48, $70, $60, $70, $78, $30, $30 ; 80
+    byte $58, $50, $68, $48, $70, $08, $08, $30, $38, $30 ; 90
+    byte $28, $78, $30, $28, $70, $30, $68, $38, $58, $70 ; 100
+    byte $58, $18, $48, $18, $78, $40, $68, $70, $18, $58 ; 110
+    byte $10, $58, $18, $28, $60, $30, $58, $78, $30, $10 ; 120
+    byte $70, $78, $08, $48, $08, $78, $38, $10, $60, $50 ; 130
+    byte $10, $28, $78, $18, $78, $38, $40, $78, $20, $18 ; 140
+    byte $58, $30, $38, $08, $50, $70, $08, $70, $28, $08 ; 150
+    byte $68, $10, $10, $60, $08, $70, $60, $60, $10, $78 ; 160
+    byte $38, $70, $38, $58, $28, $18, $28, $60, $28, $10 ; 170
+    byte $30, $10, $20, $60, $10, $18, $20, $08, $08, $18 ; 180
+    byte $20, $40, $38, $70, $20, $78, $20, $08, $10, $10 ; 190
+    byte $20, $70, $20, $08, $38, $10, $30, $60, $18, $40 ; 200
+    byte $18, $20, $50, $30, $20, $18, $30, $10, $10, $18 ; 210
+    byte $10, $18, $08, $30, $20, $40, $10, $10, $10, $60 ; 220
+    byte $10, $60, $78, $38, $38, $70, $18, $70, $78, $28 ; 230
+    byte $70, $38, $18, $70, $08, $38, $10, $18, $48, $38 ; 240
+    byte $50, $10, $60, $20 ; 250
 
 SHAPES_1
-    byte $f8, $78, $f0, $78, $70, $30, $f8, $f0, $f8, $d0 ; 0
-    byte $b8, $78, $18, $f0, $f8, $78, $70, $f8, $b8, $78 ; 10
-    byte $38, $d8, $f8, $38, $38, $b8, $28, $58, $58, $60 ; 20
-    byte $78, $38, $f0, $e8, $b8, $b8, $30, $78, $78, $78 ; 30
-    byte $f0, $58, $38, $30, $38, $38, $f8, $f0, $38, $10 ; 40
-    byte $58, $68, $18, $30, $f8, $c8, $f8, $38, $b0, $98 ; 50
-    byte $10, $78, $68, $78, $78, $e8, $98, $68, $f8, $70 ; 60
-    byte $78, $78, $78, $f8, $68, $30, $60, $70, $40, $70 ; 70
-    byte $48, $b8, $10, $f8, $70, $70, $38, $18, $38, $58 ; 80
-    byte $50, $78, $60, $58, $e0, $f0, $38, $38, $18, $20 ; 90
-    byte $18, $10, $20, $b8, $70, $78, $70, $28, $f8, $08 ; 100
-    byte $d0, $30, $38, $18, $10, $20, $78, $30, $58, $18 ; 110
-    byte $78, $c8, $38, $20, $60, $a8, $78, $70, $58, $78 ; 120
-    byte $b8, $08, $08, $28, $20, $38, $78, $28, $30, $18 ; 130
-    byte $38, $38, $18, $08, $30, $20, $20, $68, $20, $c8 ; 140
-    byte $18, $08, $78, $38, $70, $18, $78, $30, $50, $30 ; 150
-    byte $10, $18, $08, $38, $28, $30, $78, $70, $f0, $38 ; 160
-    byte $38, $38, $30, $58, $38, $f8, $b0, $38, $58, $40 ; 170
-    byte $f8, $78, $60, $70, $38, $78, $e0, $f0, $38, $38 ; 180
-    byte $70, $10, $78, $e0, $70, $70, $30, $f8, $70, $60 ; 190
-    byte $30, $18, $f8, $38, $30, $30, $78, $70, $20, $60 ; 200
-    byte $e8, $f0, $18, $70, $18, $70, $f8, $30, $28, $08 ; 210
-    byte $70, $70, $68, $78, $10, $40, $18, $f8, $78, $38 ; 220
-    byte $70, $70, $18, $f0, $18, $38, $78, $18, $70, $48 ; 230
-    byte $28, $78, $68, $38, $38, $28, $28, $18, $10, $10 ; 240
-    byte $30, $10, $10, $10 ; 250
+    byte $78, $78, $38, $f8, $f8, $78, $f8, $78, $c0, $78 ; 0
+    byte $d8, $f0, $60, $68, $f8, $f8, $70, $28, $e0, $38 ; 10
+    byte $58, $78, $70, $70, $f8, $f8, $70, $f8, $58, $b8 ; 20
+    byte $18, $d8, $78, $60, $78, $c0, $78, $f8, $f0, $68 ; 30
+    byte $18, $30, $70, $78, $38, $f8, $e8, $e0, $e8, $68 ; 40
+    byte $78, $60, $60, $78, $70, $58, $e8, $b8, $18, $38 ; 50
+    byte $18, $b8, $38, $38, $78, $58, $70, $78, $78, $78 ; 60
+    byte $68, $78, $70, $38, $38, $70, $f8, $f0, $f8, $78 ; 70
+    byte $70, $f0, $60, $78, $60, $28, $30, $30, $78, $60 ; 80
+    byte $50, $f8, $e8, $e8, $78, $08, $78, $20, $18, $78 ; 90
+    byte $f8, $78, $38, $38, $30, $38, $78, $18, $70, $70 ; 100
+    byte $58, $08, $58, $f8, $c0, $78, $38, $60, $d8, $78 ; 110
+    byte $58, $78, $18, $78, $78, $78, $50, $10, $30, $38 ; 120
+    byte $18, $f0, $e8, $f8, $08, $18, $38, $30, $28, $70 ; 130
+    byte $10, $78, $30, $70, $e0, $78, $70, $70, $78, $78 ; 140
+    byte $58, $f0, $18, $08, $f0, $40, $68, $20, $38, $58 ; 150
+    byte $78, $18, $50, $40, $78, $70, $38, $38, $50, $c0 ; 160
+    byte $38, $10, $20, $f0, $68, $08, $78, $68, $78, $78 ; 170
+    byte $78, $50, $38, $40, $10, $08, $60, $08, $98, $50 ; 180
+    byte $78, $48, $30, $30, $38, $10, $38, $68, $50, $30 ; 190
+    byte $60, $10, $70, $18, $60, $38, $38, $38, $10, $40 ; 200
+    byte $30, $20, $f0, $60, $60, $08, $38, $50, $10, $30 ; 210
+    byte $38, $58, $58, $20, $38, $40, $30, $70, $38, $20 ; 220
+    byte $18, $38, $e0, $f0, $10, $38, $78, $40, $38, $f8 ; 230
+    byte $c0, $20, $70, $38, $f8, $38, $78, $18, $78, $08 ; 240
+    byte $50, $78, $30, $38 ; 250
 
 SHAPES_2
-    byte $f8, $f8, $f8, $38, $e0, $f8, $f8, $10, $70, $d8 ; 0
-    byte $a0, $78, $f8, $f8, $78, $70, $f8, $38, $b8, $78 ; 10
-    byte $b0, $50, $78, $38, $b8, $f8, $f8, $70, $78, $78 ; 20
-    byte $c0, $f0, $70, $78, $a0, $b8, $b8, $10, $70, $e0 ; 30
-    byte $18, $78, $38, $f0, $38, $e0, $20, $30, $78, $78 ; 40
-    byte $58, $f8, $f8, $f8, $78, $58, $90, $38, $f0, $f8 ; 50
-    byte $78, $f0, $f8, $f0, $f0, $38, $f8, $78, $08, $30 ; 60
-    byte $f8, $10, $20, $38, $68, $38, $70, $38, $f8, $f0 ; 70
-    byte $e8, $e8, $30, $40, $f0, $20, $18, $70, $30, $f8 ; 80
-    byte $d0, $c0, $c0, $f0, $78, $d0, $18, $38, $98, $78 ; 90
-    byte $18, $30, $f0, $f0, $10, $70, $38, $e8, $30, $f8 ; 100
-    byte $78, $30, $38, $70, $38, $38, $58, $f8, $f8, $f0 ; 110
-    byte $e0, $48, $60, $70, $38, $f8, $58, $38, $d0, $f8 ; 120
-    byte $f8, $78, $d8, $28, $70, $10, $68, $28, $70, $78 ; 130
-    byte $e0, $b8, $f8, $f8, $f8, $38, $38, $78, $e8, $78 ; 140
-    byte $f8, $f8, $20, $08, $40, $d0, $10, $10, $78, $f0 ; 150
-    byte $10, $70, $58, $68, $f8, $10, $18, $60, $78, $38 ; 160
-    byte $18, $f8, $f8, $f8, $08, $28, $f8, $f8, $78, $f8 ; 170
-    byte $c0, $40, $20, $78, $f8, $e0, $78, $d8, $38, $e0 ; 180
-    byte $f8, $f0, $f8, $70, $40, $70, $30, $68, $30, $38 ; 190
-    byte $60, $f0, $58, $70, $f0, $60, $28, $78, $f8, $f8 ; 200
-    byte $38, $50, $18, $10, $30, $f0, $30, $78, $e8, $d8 ; 210
-    byte $38, $38, $78, $40, $78, $60, $90, $38, $70, $08 ; 220
-    byte $38, $38, $d8, $10, $38, $e8, $18, $58, $18, $c8 ; 230
-    byte $f8, $40, $38, $10, $f0, $f8, $38, $18, $38, $f8 ; 240
-    byte $20, $b8, $50, $38 ; 250
+    byte $f8, $78, $f0, $f8, $38, $f8, $58, $f8, $70, $18 ; 0
+    byte $f8, $78, $70, $78, $38, $78, $78, $e8, $78, $10 ; 10
+    byte $58, $30, $e0, $f8, $38, $f0, $38, $f8, $d8, $a0 ; 20
+    byte $18, $78, $78, $78, $f0, $40, $38, $78, $78, $78 ; 30
+    byte $38, $e0, $f8, $d8, $f8, $20, $78, $e0, $f8, $68 ; 40
+    byte $40, $c0, $38, $38, $f8, $f8, $78, $e0, $70, $70 ; 50
+    byte $f8, $f8, $78, $f8, $f0, $50, $30, $78, $30, $38 ; 60
+    byte $38, $e8, $f0, $f8, $f0, $f8, $50, $38, $c0, $78 ; 70
+    byte $10, $30, $30, $30, $78, $78, $f8, $e0, $e0, $f8 ; 80
+    byte $f0, $28, $28, $f8, $58, $d8, $70, $78, $f8, $70 ; 90
+    byte $30, $28, $f0, $38, $78, $38, $60, $70, $78, $f0 ; 100
+    byte $d8, $98, $f8, $60, $80, $78, $f0, $30, $d0, $38 ; 110
+    byte $50, $30, $70, $40, $60, $f8, $f0, $f0, $e0, $b8 ; 120
+    byte $f8, $60, $78, $98, $b8, $08, $20, $b0, $78, $e0 ; 130
+    byte $18, $18, $f0, $f0, $40, $38, $78, $40, $18, $f8 ; 140
+    byte $f8, $70, $38, $f8, $40, $c0, $38, $60, $78, $58 ; 150
+    byte $20, $30, $78, $78, $e0, $c0, $f8, $e0, $d0, $70 ; 160
+    byte $30, $30, $78, $10, $38, $18, $18, $28, $60, $f0 ; 170
+    byte $e8, $d8, $10, $78, $70, $f8, $28, $08, $d0, $d0 ; 180
+    byte $18, $78, $60, $38, $20, $38, $f0, $f8, $f0, $20 ; 190
+    byte $60, $78, $38, $70, $40, $10, $e0, $f8, $f0, $78 ; 200
+    byte $38, $78, $60, $c0, $60, $58, $18, $f0, $70, $70 ; 210
+    byte $08, $70, $50, $e0, $20, $78, $20, $20, $68, $30 ; 220
+    byte $10, $20, $30, $78, $f8, $f0, $f8, $f8, $70, $30 ; 230
+    byte $70, $f8, $78, $e0, $38, $60, $70, $d0, $30, $f8 ; 240
+    byte $78, $20, $18, $f8 ; 250
 
 SHAPES_3
-    byte $f8, $d8, $38, $f8, $f8, $f8, $d0, $f8, $d8, $d8 ; 0
-    byte $f8, $e8, $f8, $28, $e8, $f8, $b8, $f8, $f8, $d8 ; 10
-    byte $b8, $f8, $d0, $f8, $f0, $38, $38, $f8, $f0, $f8 ; 20
-    byte $78, $d8, $78, $f8, $f0, $a0, $f8, $f0, $f8, $f8 ; 30
-    byte $f8, $30, $e8, $c0, $f8, $e0, $f0, $f0, $d8, $f8 ; 40
-    byte $f0, $70, $b0, $e8, $58, $f8, $98, $e8, $78, $f8 ; 50
-    byte $f8, $38, $58, $a0, $98, $68, $78, $10, $78, $f8 ; 60
-    byte $d0, $f8, $f0, $78, $78, $f0, $f8, $f0, $68, $f8 ; 70
-    byte $f8, $68, $78, $78, $78, $38, $f8, $f8, $f0, $38 ; 80
-    byte $70, $78, $f8, $a0, $48, $98, $18, $b0, $d8, $f0 ; 90
-    byte $38, $f8, $d8, $10, $38, $e0, $f8, $b8, $20, $d0 ; 100
-    byte $68, $f0, $28, $f8, $e0, $f8, $c8, $58, $60, $f0 ; 110
-    byte $b8, $f8, $78, $f8, $30, $58, $d8, $f0, $78, $c8 ; 120
-    byte $88, $f8, $50, $e8, $f8, $f8, $60, $f8, $d8, $c8 ; 130
-    byte $78, $e0, $80, $18, $a0, $f8, $e0, $d0, $38, $48 ; 140
-    byte $d0, $d0, $f8, $18, $f0, $78, $f0, $38, $e0, $20 ; 150
-    byte $30, $f0, $f0, $40, $60, $70, $38, $f8, $78, $20 ; 160
-    byte $f8, $70, $e0, $b8, $f8, $e8, $d0, $f8, $10, $70 ; 170
-    byte $40, $f0, $f8, $d0, $60, $60, $20, $58, $38, $f8 ; 180
-    byte $38, $f8, $90, $38, $f0, $38, $f0, $e8, $78, $f8 ; 190
-    byte $f8, $78, $48, $78, $30, $38, $e8, $d0, $30, $18 ; 200
-    byte $68, $d8, $b8, $38, $f8, $38, $18, $58, $68, $f0 ; 210
-    byte $f8, $f0, $f0, $f0, $e8, $f8, $f8, $68, $f0, $f8 ; 220
-    byte $f0, $f0, $78, $38, $78, $c0, $30, $70, $f0, $78 ; 230
-    byte $d0, $60, $f8, $f0, $50, $c8, $68, $d8, $e0, $c8 ; 240
-    byte $f8, $e8, $f8, $30 ; 250
+    byte $f8, $d8, $d8, $78, $f8, $30, $d8, $78, $f8, $f8 ; 0
+    byte $38, $68, $78, $f8, $e8, $f8, $e8, $f8, $f8, $78 ; 10
+    byte $d8, $f8, $70, $b8, $e8, $70, $38, $b8, $58, $e0 ; 20
+    byte $f8, $f8, $f0, $d8, $f8, $f8, $78, $d8, $58, $f8 ; 30
+    byte $f0, $78, $38, $d8, $98, $78, $e8, $38, $d8, $e8 ; 40
+    byte $e0, $f0, $f8, $f8, $78, $f0, $f8, $f0, $60, $f0 ; 50
+    byte $f8, $10, $d8, $b8, $58, $f8, $70, $38, $f0, $e0 ; 60
+    byte $f8, $68, $18, $e0, $98, $a8, $58, $e8, $c0, $e8 ; 70
+    byte $f0, $78, $f8, $78, $f0, $f8, $78, $38, $e0, $b0 ; 80
+    byte $d0, $68, $f8, $98, $58, $f8, $70, $e0, $e0, $f8 ; 90
+    byte $78, $e8, $f8, $78, $70, $e8, $e0, $e0, $d8, $38 ; 100
+    byte $70, $f8, $e8, $40, $f8, $40, $d8, $38, $50, $28 ; 110
+    byte $f8, $f0, $f0, $f8, $f8, $48, $58, $10, $f8, $e8 ; 120
+    byte $a8, $20, $e8, $90, $e0, $38, $e0, $f0, $70, $78 ; 130
+    byte $78, $f8, $60, $b0, $f0, $60, $58, $f8, $f8, $60 ; 140
+    byte $c0, $58, $e8, $28, $78, $70, $60, $38, $d8, $f8 ; 150
+    byte $f8, $f8, $d8, $f8, $38, $78, $40, $e0, $f8, $50 ; 160
+    byte $f0, $30, $f0, $78, $e8, $18, $f0, $f8, $e0, $78 ; 170
+    byte $40, $f8, $38, $68, $d8, $90, $f8, $f8, $70, $f8 ; 180
+    byte $70, $30, $e0, $f0, $f0, $f0, $78, $40, $a0, $70 ; 190
+    byte $f8, $e8, $38, $f8, $f0, $f0, $38, $20, $b8, $20 ; 200
+    byte $70, $f0, $20, $f8, $78, $f8, $f0, $40, $78, $60 ; 210
+    byte $f8, $c0, $f0, $38, $60, $68, $70, $f8, $48, $f8 ; 220
+    byte $f8, $20, $f0, $78, $f8, $70, $38, $78, $58, $30 ; 230
+    byte $f8, $10, $20, $f8, $28, $e0, $70, $78, $10, $70 ; 240
+    byte $e8, $f0, $f8, $60 ; 250
 
 SHAPES_4
-    byte $d0, $58, $78, $78, $f8, $b8, $98, $f8, $c8, $f8 ; 0
-    byte $f8, $e8, $e0, $e8, $88, $d8, $b0, $60, $88, $80 ; 10
-    byte $f8, $d8, $98, $d8, $d0, $f0, $f8, $c8, $78, $d0 ; 20
-    byte $f8, $d8, $68, $a8, $d8, $f8, $38, $b8, $98, $a8 ; 30
-    byte $50, $f8, $a8, $f8, $78, $f8, $b8, $78, $58, $b8 ; 40
-    byte $b8, $70, $38, $e0, $48, $d8, $98, $e8, $c8, $a0 ; 50
-    byte $b0, $70, $c8, $38, $98, $e0, $c8, $f0, $78, $38 ; 60
-    byte $50, $a8, $e0, $50, $d0, $78, $68, $80, $68, $60 ; 70
-    byte $a0, $60, $f8, $d8, $c0, $f8, $28, $b0, $b0, $70 ; 80
-    byte $78, $e0, $48, $b8, $c8, $88, $f8, $e0, $f0, $a0 ; 90
-    byte $f8, $b0, $50, $78, $f0, $20, $80, $38, $f8, $40 ; 100
-    byte $e0, $58, $e8, $60, $78, $90, $c0, $40, $60, $38 ; 110
-    byte $88, $58, $c0, $c0, $f0, $c0, $50, $d0, $68, $40 ; 120
-    byte $80, $40, $f0, $38, $90, $90, $c0, $70, $18, $c8 ; 130
-    byte $50, $60, $e0, $30, $38, $48, $30, $90, $68, $c8 ; 140
-    byte $80, $40, $88, $f0, $38, $40, $10, $f0, $60, $78 ; 150
-    byte $f8, $40, $10, $e0, $20, $c0, $e8, $d8, $58, $f8 ; 160
-    byte $e8, $d8, $78, $a8, $d8, $e0, $d8, $50, $f8, $70 ; 170
-    byte $78, $f8, $78, $d0, $78, $f8, $f8, $d0, $f0, $80 ; 180
-    byte $70, $68, $98, $70, $b8, $f8, $f8, $88, $c0, $18 ; 190
-    byte $e8, $38, $48, $f0, $f8, $f8, $e0, $98, $70, $f0 ; 200
-    byte $68, $c8, $e8, $f8, $70, $28, $70, $c8, $40, $d0 ; 210
-    byte $18, $58, $30, $38, $e0, $a8, $a8, $48, $10, $68 ; 220
-    byte $60, $a0, $d0, $70, $d0, $40, $f0, $d8, $80, $48 ; 230
-    byte $80, $f0, $40, $b8, $58, $40, $c8, $70, $e0, $c0 ; 240
-    byte $88, $48, $80, $e0 ; 250
+    byte $b8, $d8, $d8, $68, $b8, $f0, $58, $e0, $f8, $b8 ; 0
+    byte $f8, $e8, $f8, $78, $c8, $90, $c8, $f0, $c0, $f8 ; 10
+    byte $78, $78, $f8, $90, $68, $d8, $e8, $80, $f8, $f8 ; 20
+    byte $f8, $d0, $18, $d0, $c0, $f8, $d8, $50, $d8, $70 ; 30
+    byte $d8, $78, $f0, $48, $98, $78, $68, $78, $88, $28 ; 40
+    byte $f8, $f8, $c8, $50, $d0, $98, $50, $78, $f8, $f0 ; 50
+    byte $a0, $f8, $d0, $88, $d8, $a8, $f8, $e0, $70, $f0 ; 60
+    byte $e0, $68, $f8, $70, $98, $a8, $58, $e0, $78, $60 ; 70
+    byte $f8, $d8, $e8, $f0, $58, $c8, $50, $e8, $78, $b8 ; 80
+    byte $d8, $e8, $88, $88, $c0, $d8, $f0, $f8, $60, $28 ; 90
+    byte $70, $80, $90, $c8, $d0, $68, $38, $f0, $80, $30 ; 100
+    byte $c0, $f0, $80, $f8, $c8, $f0, $90, $f8, $78, $e0 ; 110
+    byte $78, $50, $d8, $c8, $88, $48, $58, $f8, $70, $c8 ; 120
+    byte $a0, $78, $60, $98, $f8, $f0, $f0, $78, $d8, $e0 ; 130
+    byte $f8, $88, $38, $98, $58, $c0, $d0, $20, $c0, $40 ; 140
+    byte $40, $50, $a0, $e8, $e8, $f8, $f8, $f8, $10, $60 ; 150
+    byte $20, $d8, $98, $90, $68, $28, $e0, $38, $98, $58 ; 160
+    byte $10, $f8, $80, $c8, $c0, $f8, $60, $50, $b0, $20 ; 170
+    byte $e0, $90, $f8, $c8, $d8, $98, $38, $f0, $d8, $90 ; 180
+    byte $e0, $f0, $38, $10, $b8, $80, $40, $e0, $b8, $f8 ; 190
+    byte $c0, $40, $e0, $48, $58, $d8, $30, $30, $88, $f8 ; 200
+    byte $c0, $c0, $78, $48, $c8, $20, $80, $78, $c0, $c0 ; 210
+    byte $48, $60, $90, $e0, $f0, $c0, $d8, $80, $c0, $40 ; 220
+    byte $80, $e0, $f8, $60, $d0, $78, $28, $68, $c8, $f8 ; 230
+    byte $c8, $f8, $f8, $40, $68, $38, $e0, $e0, $f8, $40 ; 240
+    byte $40, $70, $50, $20 ; 250
