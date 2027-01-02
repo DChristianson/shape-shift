@@ -30,6 +30,12 @@
 // in it is a frame the display dropped), and each k, v is a byte of the
 // fields in study.fields, flattened, and its new value. Row 0 has every byte.
 // scripts/playtest/analyze.py reads it.
+//
+// The study shapes: study.study is a pool (a number from each tier); a
+// session plays study.session_per_tier from each tier's, at random from the
+// session's seed, then shuffled. ?shapes=N plays N, spread over the tiers
+// as evenly as they go (a tier picked at random for any left over);
+// ?shapes=all plays the whole pool.
 (function () {
   'use strict';
 
@@ -41,6 +47,7 @@
   const SHIFT_ASKED = parseInt(params.get('shift') || '1', 10) || 1; // 0 is the tutorial
   let SHIFT = 1;            // SHIFT_ASKED, within 1 to study.num_shifts - 1
   let BOARD = 1;            // level_counter's position in the shift (study.shift_board)
+  let STUDY_N = 0;          // the study shapes a session plays (?shapes=, study.session_per_tier)
 
   const $ = (id) => document.getElementById(id);
   const Stellerator = $6502.Stellerator;
@@ -71,6 +78,9 @@
     LS = study.level_step || 16;
     SHIFT = Math.max(1, Math.min((study.num_shifts || 11) - 1, SHIFT_ASKED));
     BOARD = study.shift_board ? study.shift_board[SHIFT] : 1;
+    STUDY_N = studyCount();
+    $('count').textContent = STUDY_N;
+    $('minutes').textContent = Math.max(5, Math.round((STUDY_N + 3) / 8) * 5);
     offsets = [];
     for (const f of study.fields) {
       for (let k = 0; k < f.size; k++) offsets.push(f.offset + k);
@@ -107,6 +117,35 @@
     return a;
   }
 
+  function tiers() {
+    const by = new Map();
+    for (const s of study.study) {
+      if (!by.has(s.tier)) by.set(s.tier, []);
+      by.get(s.tier).push(s);
+    }
+    return [...by.keys()].sort((a, b) => a - b).map((t) => by.get(t));
+  }
+
+  function studyCount() {
+    const all = study.study.length;
+    const asked = params.get('shapes');
+    if (asked === 'all') return all;
+    const n = parseInt(asked || '', 10);
+    if (n > 0) return Math.min(all, n);
+    return study.session_per_tier ? Math.min(all, study.session_per_tier * tiers().length) : all;
+  }
+
+  // STUDY_N shapes, round robin over the tiers' shuffled pools (the tiers in
+  // a random order, so a remainder doesn't favour the easy ones), shuffled
+  function pickStudy(rand) {
+    const lists = shuffled(tiers().map((l) => shuffled(l, rand)), rand);
+    const out = [];
+    for (let i = 0; out.length < STUDY_N; i++) {
+      for (const l of lists) if (i < l.length && out.length < STUDY_N) out.push(l[i]);
+    }
+    return shuffled(out, rand);
+  }
+
   async function sha256(bytes) {
     try {
       const d = await crypto.subtle.digest('SHA-256', bytes);
@@ -125,7 +164,7 @@
       ({ kind: 'tutorial', board: i, shape: { id: `tutorial-${i + 1}` } }));
     queue = tutorial
       .concat(study.warmups.map((s) => ({ kind: 'warmup', shape: s })))
-      .concat(shuffled(study.study, mulberry32(seed)).map((s) => ({ kind: 'study', shape: s })));
+      .concat(pickStudy(mulberry32(seed)).map((s) => ({ kind: 'study', shape: s })));
     session = {
       format: 1,
       study_hash: study.study_hash,
@@ -138,6 +177,7 @@
       user_agent: navigator.userAgent,
       shift: SHIFT,
       seed,
+      study_shapes: STUDY_N,
       max_attempts: MAX_ATTEMPTS,
       fields: study.fields,
       tutorial: study.tutorial || 0,

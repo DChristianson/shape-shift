@@ -84,7 +84,13 @@ def main():
     def R(name, k=0):
         return m.ram[off(name, k)]
 
-    picks = study['study'][:]
+    # as the page picks: round robin over the tiers' shuffled pools
+    tiers = {}
+    for s in study['study']:
+        tiers.setdefault(s['tier'], []).append(s)
+    lists = [rng.sample(tiers[t], len(tiers[t])) for t in sorted(tiers)]
+    rng.shuffle(lists)
+    picks = [l[i] for i in range(max(map(len, lists))) for l in lists if i < len(l)][:a.boards]
     rng.shuffle(picks)
     queue = [{'kind': 'tutorial', 'board': i, 'shape': {'id': 'tutorial-%d' % (i + 1)}}
              for i in range(study.get('tutorial', 0))] + \

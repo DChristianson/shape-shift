@@ -304,9 +304,13 @@ def main():
 
     attempts, decisions = [], []
     per_shape = {}          # id -> session -> per-shape metrics
+    sids = set()
     for path in a.sessions:
         sess = json.load(open(path))
         sid = '%s %s' % (sess.get('player') or 'anon', sess['started'])
+        if sid in sids:     # (bot sessions share a start time): the file's name too
+            sid += ' ' + os.path.basename(path)
+        sids.add(sid)
         if sess.get('study_hash') != study['study_hash']:
             print('%s: study %s, not %s: shapes are matched by id' % (
                 path, sess.get('study_hash'), study['study_hash']))
@@ -391,7 +395,10 @@ def main():
             print('melts at %d quarter turns from the image: %3d, mean idle %.1f, unsafe %d' % (
                 ang, len(ds), mean([d['idle'] for d in ds]), sum(1 for d in ds if not d['safe'])))
     if shape_rows:
-        print('\nper shape: correlation with shapes.py\'s estimate (r)')
+        plays = [r['plays'] for r in shape_rows]
+        print('\nstudy pool: %d of %d shapes played, %d by 2+ sessions, %d by 4+' % (
+            len(shape_rows), len(study['study']), sum(p >= 2 for p in plays), sum(p >= 4 for p in plays)))
+        print('per shape: correlation with shapes.py\'s estimate (r)')
         est = [r['estimate_s'] for r in shape_rows]
         for k in ('snapshots_to_clear', 'idle_per_decision', 'fails_per_play', 'rating'):
             r = pearson(est, [r[k] for r in shape_rows])
