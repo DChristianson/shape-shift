@@ -4,13 +4,13 @@
 NUM_SHAPES = 254
 SHAPES_PACKED = 0 ; 5 bytes, one per column, row 0 in bit 7
 POOL_SHAPES = 232 ; the pools' shapes, easiest first; the bosses after
-POOL_SIZE = 16   ; a shift's pool: its shapes from SHIFT_POOL
+POOL_SIZE = 8   ; a shift's pool: its shapes from SHIFT_POOL
 BOSS_CHOICES = 1 ; a shift's bosses, from SHIFT_BOSS
 NUM_POOLS = 24   ; game shifts 1 to NUM_POOLS
 POOL_FINALS = 2 ; the last shifts' bosses are the final bosses
   MAC POOL_STARTS ; by shift from 1: its pool's first shape
-    byte 0, 9, 19, 28, 38, 47, 56, 66, 75, 85, 94, 103
-    byte 113, 122, 131, 141, 150, 160, 169, 178, 188, 197, 207, 216
+    byte 0, 10, 19, 29, 39, 49, 58, 68, 78, 88, 97, 107
+    byte 117, 127, 136, 146, 156, 166, 175, 185, 195, 205, 214, 224
   ENDM
   MAC POOL_BOSSES ; by shift from 1 (but the last POOL_FINALS): its first boss
     byte 232, 233, 234, 235, 236, 237, 238, 239, 240, 241, 242, 243
@@ -259,28 +259,28 @@ POOL_FINALS = 2 ; the last shifts' bosses are the final bosses
 ; 230  ...## ...#. ...#. ####. .#.#.  10 cells 20.9s: 15 shots 1 turns 6 stops 15 aim, 4 rot
 ; 231  ....# #...# ##### .#... .#...  10 cells 21.7s: 15 shots 2 turns 7 stops 15 aim, 4 rot
 ; the bosses: BOSS_CHOICES a shift, shift 1 first
-; 232  .#.## ##.## ##### #.### #...#  18 cells 11.9s: 7 shots 2 turns 5 stops 7 aim, 4 rot
-; 233  .#... .#### ##### ####. #.##.  17 cells 12.5s: 8 shots 2 turns 4 stops 8 aim, 4 rot
-; 234  ..### ..### #.##. ##### #.##.  17 cells 13.0s: 8 shots 2 turns 5 stops 8 aim, 4 rot
-; 235  ..#.. #.### ##### ##### .#..#  17 cells 13.5s: 8 shots 2 turns 6 stops 8 aim, 4 rot
-; 236  ..#.. .##.. .#### ####. #####  16 cells 13.8s: 9 shots 1 turns 5 stops 9 aim, 4 rot
-; 237  ..#.. ##### #.### #.##. ..###  16 cells 14.1s: 9 shots 2 turns 5 stops 9 aim, 4 rot
-; 238  ....# #.### ###.. ####. ##.##  16 cells 14.4s: 9 shots 3 turns 5 stops 9 aim, 4 rot
-; 239  .#..# .#..# ##### .#### ##..#  16 cells 14.6s: 9 shots 2 turns 6 stops 9 aim, 4 rot
-; 240  .#.## ##### #.##. #.##. ...##  16 cells 14.9s: 9 shots 3 turns 6 stops 9 aim, 4 rot
-; 241  ..#.# ..#.# ###.# #.### #.#.#  15 cells 15.2s: 10 shots 2 turns 5 stops 10 aim, 4 rot
-; 242  ....# .##.# .#### ###.# #.#.#  15 cells 15.7s: 10 shots 2 turns 6 stops 10 aim, 4 rot
-; 243  ..##. #.### ####. ##.#. .#.#.  15 cells 15.7s: 10 shots 2 turns 6 stops 10 aim, 4 rot
-; 244  .#... .#..# .#### .##.. #####  14 cells 15.9s: 11 shots 1 turns 5 stops 11 aim, 4 rot
-; 245  ...#. ..##. ##### ##..# ##..#  14 cells 16.3s: 11 shots 2 turns 5 stops 11 aim, 4 rot
-; 246  ....# .#### .#### ####. .#...  14 cells 16.8s: 11 shots 2 turns 6 stops 11 aim, 4 rot
-; 247  ..#.# ..### ...## ####. ##.#.  14 cells 16.8s: 11 shots 2 turns 6 stops 11 aim, 4 rot
-; 248  ....# ##..# .##.# .#### ##..#  14 cells 17.3s: 11 shots 2 turns 7 stops 11 aim, 4 rot
-; 249  ..#.. ..### #.##. #.##. ###..  13 cells 17.4s: 12 shots 2 turns 5 stops 12 aim, 4 rot
-; 250  ...#. ##### ..##. ###.. ..##.  13 cells 17.9s: 12 shots 2 turns 6 stops 12 aim, 4 rot
-; 251  ...#. .#.## .#### ##.## .#...  13 cells 18.4s: 12 shots 2 turns 7 stops 12 aim, 4 rot
+; 232  .#... ##### ####. ##.## ##.##  18 cells 11.4s: 7 shots 2 turns 4 stops 7 aim, 4 rot
+; 233  #.#.# ##### ##### #..#. #..##  18 cells 11.9s: 7 shots 2 turns 5 stops 7 aim, 4 rot
+; 234  ..#.# ..### ####. ###.. #####  17 cells 12.7s: 8 shots 1 turns 5 stops 8 aim, 4 rot
+; 235  .#.## .#### ####. ...#. #####  17 cells 13.0s: 8 shots 2 turns 5 stops 8 aim, 4 rot
+; 236  .#.## ##.#. ##### ###.. #.##.  17 cells 13.5s: 8 shots 2 turns 6 stops 8 aim, 4 rot
+; 237  ...#. ...#. ..### ##### #####  15 cells 14.0s: 10 shots 0 turns 4 stops 10 aim, 4 rot
+; 238  .#... .#.## .#### ##### ##..#  16 cells 14.1s: 9 shots 2 turns 5 stops 9 aim, 4 rot
+; 239  ..#.. .##.# ##### ###.. .####  16 cells 14.6s: 9 shots 2 turns 6 stops 9 aim, 4 rot
+; 240  .##.. .#### ..### ....# #####  15 cells 14.7s: 10 shots 2 turns 4 stops 10 aim, 4 rot
+; 241  ....# ###.# ###.# ..### .###.  15 cells 15.2s: 10 shots 2 turns 5 stops 10 aim, 4 rot
+; 242  ...## #..#. #.##. ##### ###..  15 cells 15.3s: 10 shots 1 turns 6 stops 10 aim, 4 rot
+; 243  ..#.. .##.. .#### ####. ##.##  15 cells 15.7s: 10 shots 2 turns 6 stops 10 aim, 4 rot
+; 244  ....# ...## ##### ####. #.#..  14 cells 15.9s: 11 shots 1 turns 5 stops 11 aim, 4 rot
+; 245  .#... ##.## .###. ####. ..###  15 cells 16.2s: 10 shots 2 turns 7 stops 10 aim, 4 rot
+; 246  ...## ##.## .###. ##.#. .#.##  15 cells 16.6s: 10 shots 3 turns 7 stops 10 aim, 4 rot
+; 247  ..#.. ..##. ##### ..#.. #####  14 cells 16.8s: 11 shots 2 turns 6 stops 11 aim, 4 rot
+; 248  ....# ##..# ##### ##.#. ...##  14 cells 17.1s: 11 shots 3 turns 6 stops 11 aim, 4 rot
+; 249  ....# .#### .##.. ##### #....  13 cells 17.4s: 12 shots 2 turns 5 stops 12 aim, 4 rot
+; 250  ...#. .#.## ####. #.... ####.  13 cells 17.9s: 12 shots 2 turns 6 stops 12 aim, 4 rot
+; 251  ....# #..## ##### .#.#. ##...  13 cells 18.4s: 12 shots 2 turns 7 stops 12 aim, 4 rot
 ; 252  ...#. #..## ##.#. .#### ..##.  13 cells 18.9s: 12 shots 2 turns 8 stops 12 aim, 4 rot
-; 253  ..#.. ..##. ##### .##.. .##..  12 cells 19.5s: 13 shots 2 turns 7 stops 13 aim, 4 rot
+; 253  ...#. ##### ##.#. ...#. ...##  12 cells 19.5s: 13 shots 2 turns 7 stops 13 aim, 4 rot
 
 SHAPES_0
     byte $38, $78, $f8, $58, $18, $78, $78, $68, $78, $e8 ; 0
@@ -306,9 +306,9 @@ SHAPES_0
     byte $20, $70, $20, $08, $38, $10, $30, $60, $18, $40 ; 200
     byte $18, $20, $50, $30, $20, $18, $30, $10, $10, $18 ; 210
     byte $10, $18, $08, $30, $20, $40, $10, $10, $10, $60 ; 220
-    byte $10, $60, $78, $38, $38, $70, $18, $70, $78, $28 ; 230
-    byte $70, $38, $18, $70, $08, $38, $10, $18, $48, $38 ; 240
-    byte $50, $10, $60, $20 ; 250
+    byte $10, $60, $78, $f8, $38, $28, $78, $18, $18, $30 ; 230
+    byte $08, $60, $78, $18, $38, $50, $50, $28, $70, $18 ; 240
+    byte $38, $68, $60, $60 ; 250
 
 SHAPES_1
     byte $78, $78, $38, $f8, $f8, $78, $f8, $78, $c0, $78 ; 0
@@ -334,9 +334,9 @@ SHAPES_1
     byte $60, $10, $70, $18, $60, $38, $38, $38, $10, $40 ; 200
     byte $30, $20, $f0, $60, $60, $08, $38, $50, $10, $30 ; 210
     byte $38, $58, $58, $20, $38, $40, $30, $70, $38, $20 ; 220
-    byte $18, $38, $e0, $f0, $10, $38, $78, $40, $38, $f8 ; 230
-    byte $c0, $20, $70, $38, $f8, $38, $78, $18, $78, $08 ; 240
-    byte $50, $78, $30, $38 ; 250
+    byte $18, $38, $f8, $60, $38, $e8, $f0, $18, $f8, $78 ; 230
+    byte $c8, $68, $18, $78, $30, $f0, $78, $28, $70, $70 ; 240
+    byte $68, $38, $30, $60 ; 250
 
 SHAPES_2
     byte $f8, $78, $f0, $f8, $38, $f8, $58, $f8, $70, $18 ; 0
@@ -362,9 +362,9 @@ SHAPES_2
     byte $60, $78, $38, $70, $40, $10, $e0, $f8, $f0, $78 ; 200
     byte $38, $78, $60, $c0, $60, $58, $18, $f0, $70, $70 ; 210
     byte $08, $70, $50, $e0, $20, $78, $20, $20, $68, $30 ; 220
-    byte $10, $20, $30, $78, $f8, $f0, $f8, $f8, $70, $30 ; 230
-    byte $70, $f8, $78, $e0, $38, $60, $70, $d0, $30, $f8 ; 240
-    byte $78, $20, $18, $f8 ; 250
+    byte $10, $20, $60, $e0, $f8, $68, $38, $38, $30, $f8 ; 230
+    byte $e8, $78, $38, $f0, $38, $38, $20, $f8, $20, $70 ; 240
+    byte $28, $20, $18, $40 ; 250
 
 SHAPES_3
     byte $f8, $d8, $d8, $78, $f8, $30, $d8, $78, $f8, $f8 ; 0
@@ -390,9 +390,9 @@ SHAPES_3
     byte $f8, $e8, $38, $f8, $f0, $f0, $38, $20, $b8, $20 ; 200
     byte $70, $f0, $20, $f8, $78, $f8, $f0, $40, $78, $60 ; 210
     byte $f8, $c0, $f0, $38, $60, $68, $70, $f8, $48, $f8 ; 220
-    byte $f8, $20, $f0, $78, $f8, $70, $38, $78, $58, $30 ; 230
-    byte $f8, $10, $20, $f8, $28, $e0, $70, $78, $10, $70 ; 240
-    byte $e8, $f0, $f8, $60 ; 250
+    byte $f8, $20, $78, $78, $68, $f8, $e8, $f8, $70, $28 ; 230
+    byte $68, $18, $f0, $38, $70, $78, $f8, $68, $38, $50 ; 240
+    byte $e8, $70, $f8, $f8 ; 250
 
 SHAPES_4
     byte $b8, $d8, $d8, $68, $b8, $f0, $58, $e0, $f8, $b8 ; 0
@@ -418,6 +418,6 @@ SHAPES_4
     byte $c0, $40, $e0, $48, $58, $d8, $30, $30, $88, $f8 ; 200
     byte $c0, $c0, $78, $48, $c8, $20, $80, $78, $c0, $c0 ; 210
     byte $48, $60, $90, $e0, $f0, $c0, $d8, $80, $c0, $40 ; 220
-    byte $80, $e0, $f8, $60, $d0, $78, $28, $68, $c8, $f8 ; 230
-    byte $c8, $f8, $f8, $40, $68, $38, $e0, $e0, $f8, $40 ; 240
-    byte $40, $70, $50, $20 ; 250
+    byte $80, $e0, $58, $e8, $c8, $c8, $a0, $38, $78, $68 ; 230
+    byte $78, $f0, $90, $28, $e0, $48, $c8, $28, $e8, $d0 ; 240
+    byte $40, $e0, $50, $48 ; 250

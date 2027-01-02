@@ -200,7 +200,8 @@ TURN_REFUSED_UNITS = 1
 
 ; the shapes of game shift s (1 to NUM_SHIFTS - 1): its SHIFT_SHAPES picked
 ; at random for each game from its pool, the POOL_SIZE library shapes from
-; SHIFT_POOL (easiest first; a pool overlaps its neighbours'), and its boss,
+; SHIFT_POOL (easiest first; the pools don't overlap, so no shape comes up
+; in two shifts of a game), and its boss,
 ; fixed: SHIFT_BOSS, a shape of its own past the top of the next shift's
 ; pool (harder than any shape the shift or the next picks). The last
 ; POOL_FINALS shifts' bosses are the final bosses (scripts/final_bosses.py:
@@ -226,8 +227,8 @@ SHIFT_I SET 0
     byte NUM_SHAPES + SHIFT_I
 SHIFT_I SET SHIFT_I + 1
     REPEND
-    IF NUM_POOLS != NUM_SHIFTS - 1 || POOL_SIZE != 16 || BOSS_CHOICES != 1 || SHIFT_SHAPES > 8 || POOL_FINALS != FINAL_BOSSES
-        ECHO "the pools: a game shift each, POOL_SIZE 16, a fixed boss (BOSS_CHOICES 1: SHAPE_PICK), a final boss a final shift"
+    IF NUM_POOLS != NUM_SHIFTS - 1 || POOL_SIZE != 8 || BOSS_CHOICES != 1 || SHIFT_SHAPES > 8 || POOL_FINALS != FINAL_BOSSES
+        ECHO "the pools: a game shift each, POOL_SIZE 8 (a power of 2: SHAPE_PICK masks), a fixed boss (BOSS_CHOICES 1: SHAPE_PICK), a final boss a final shift"
         ERR
     ENDIF
   ENDM

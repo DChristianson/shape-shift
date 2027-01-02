@@ -393,11 +393,14 @@ def build_pools(shapes, diffs, n_pools, pool_size, choices, finals, n_pool_shape
     first n_pools - finals shifts, a step harder: just past the top of the
     next shift's pool (from the shapes between, not in the pools), so
     harder than every shape its shift or the next can pick. Shift s (from 1) draws from the
-    pool_size pool shapes from its start (overlapping its neighbours')."""
+    pool_size pool shapes from its start; the pools don't overlap, so no
+    shape comes up in two shifts of a game."""
     import random
     keep = pick_even(0, len(shapes), n_pool_shapes)
     starts = [round(k * (n_pool_shapes - pool_size) / (n_pools - 1))
               for k in range(n_pools)]
+    if any(b - a < pool_size for a, b in zip(starts, starts[1:])):
+        sys.exit('--pools: the pools overlap (fewer or smaller pools, or more pool shapes)')
     taken = set(keep)
     bosses = []
     for k in range(n_pools - finals):
@@ -574,7 +577,7 @@ def main():
     ap.add_argument('--pools', type=int, metavar='N',
                     help='a library for N shifts\' random picks (see build_pools)')
     ap.add_argument('--pool-shapes', type=int, default=232)
-    ap.add_argument('--pool-size', type=int, default=16)
+    ap.add_argument('--pool-size', type=int, default=8)
     ap.add_argument('--boss-choices', type=int, default=1)
     ap.add_argument('--pool-finals', type=int, default=2,
                     help="the last shifts, whose bosses are the final bosses")
