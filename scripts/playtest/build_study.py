@@ -2,13 +2,14 @@
 shapes it serves.
 
     python3 scripts/playtest/build_study.py SYM SHAPES_ASM OUT_JSON
-        [--per-tier 6] [--warmups 2] [--rom ROM]
+        [--per-tier 24] [--session-per-tier 6] [--warmups 2] [--rom ROM]
 
 From SYM (the ROM's symbol file): each logged field's offset in the RAM
 snapshot ($80 = 0). From SHAPES_ASM (_shapes.asm): the library's shapes
 from their comment lines (number, rows, tier, shapes.py's estimate). The
-study set is --per-tier shapes spread evenly over each tier; the warm-ups
-the easiest of tier 0 not in it. Each shape carries its column bytes (as
+study pool is --per-tier shapes spread evenly over each tier; a session
+plays --session-per-tier of each tier's, at random (the page's pick); the
+warm-ups the easiest of tier 0 not in the pool. Each shape carries its column bytes (as
 target_shape holds them), its blocks to shoot and the fewest turns any
 plan needs. From the ROM (SYM's .a26 unless --rom): each shift's board
 for the page to play, the first of positions 1-6 that doesn't start with a
@@ -106,7 +107,9 @@ def main():
     ap.add_argument('sym')
     ap.add_argument('shapes_asm')
     ap.add_argument('out')
-    ap.add_argument('--per-tier', type=int, default=6)
+    ap.add_argument('--per-tier', type=int, default=24, help='the study pool, a tier')
+    ap.add_argument('--session-per-tier', type=int, default=6,
+                    help="a session's study shapes, a tier (the page's ?shapes= overrides)")
     ap.add_argument('--warmups', type=int, default=2)
     ap.add_argument('--tutorial', type=int, default=3,
                     help="the game's own tutorial boards played first (0 none)")
@@ -139,6 +142,7 @@ def main():
         'shift_board': shift_boards(a.rom or os.path.splitext(a.sym)[0] + '.a26', sym),
         'regrow_bit': sym['SHIFT_REGROW'],          # tutor_flags: the page clears it in play
         'tutorial': a.tutorial,
+        'session_per_tier': a.session_per_tier,      # a session's picks from each tier's pool
         'warmups': warmups,
         'study': study,
     }
@@ -147,8 +151,8 @@ def main():
     with open(a.out, 'w') as f:
         json.dump(body, f, indent=1)
         f.write('\n')
-    sys.stderr.write('%s: %d study shapes (%s per tier), %d warm-ups, hash %s\n' % (
-        a.out, len(study), a.per_tier, len(warmups), body['study_hash']))
+    sys.stderr.write('%s: %d study shapes (%s per tier, %s a tier a session), %d warm-ups, hash %s\n' % (
+        a.out, len(study), a.per_tier, a.session_per_tier, len(warmups), body['study_hash']))
 
 
 if __name__ == '__main__':

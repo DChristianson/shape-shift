@@ -15,8 +15,11 @@ reaches its RAM access through private fields (see that folder's README).
 Serve `site/` (for example `python3 -m http.server -d site`) and open
 `/playtest/`. A session is the game's first 3 tutorial boards (its pages,
 aids and full tank: `build_study.py --tutorial N` sets how many, 0 none),
-then 2 practice shapes, then the 30 study shapes (6 from each tier) in a
-random order, on shift 1 (a still board; `?shift=N`, 1 to
+then 2 practice shapes, then 30 study shapes in a random order: 6 from
+each tier, picked at random from a pool of 120 (24 a tier, spread over the
+whole library; `build_study.py --per-tier`, `--session-per-tier`), so
+sessions together cover the pool (`?shapes=N` plays N, spread over the
+tiers; `?shapes=all` the whole pool), on shift 1 (a still board; `?shift=N`, 1 to
 24, for another shift's movement and speed). Each shift's boards are played
 on a position that doesn't start with a block missing, and the page turns
 regrowth off, so every study shape is played whole. The page keeps the title on TUTORIAL, and after the last tutorial
